@@ -55,7 +55,7 @@ export const FormHeader = ({
       <View style={styles.headerRow}>
         <View style={[styles.headerLeft, { gap: titleGap }]}>
           {onBack ? (
-            <GlassBackButton onPress={onBack} fill={SHOWS.white04} color={SHOWS.white} />
+            <GlassBackButton onPress={onBack} fill={SHOWS.white04} color={SHOWS.white64} />
           ) : null}
           <CustomText
             label={title}

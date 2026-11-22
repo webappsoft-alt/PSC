@@ -1,5 +1,6 @@
 import {StyleSheet, View} from "react-native";
 import React from "react";
+import moment from "moment";
 import CustomText from "../../../../components/CustomText";
 import fonts from "../../../../assets/fonts";
 import { Image } from "react-native";
@@ -9,19 +10,11 @@ import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import Text from "../../../../components/ScaledText";
 
+// client: dates never longer than "Tue, Nov 22 2026"
 const formatDate = (dateString) => {
   if (!dateString) return "N/A";
-
-  const date = new Date(dateString);
-
-  const options = {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  };
-
-  return date.toLocaleDateString("en-US", options);
+  const m = moment(dateString);
+  return m.isValid() ? m.format("ddd, MMM D YYYY") : "N/A";
 };
 
 const DateRow = ({ title, date, colors }) => {

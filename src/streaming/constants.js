@@ -170,7 +170,7 @@ export const getToken = async () => {
     executionEnvironment === "storeClient";
   if (isExpoGo) {
     ToastMessage(
-      "FCM token is not available in Expo Go. Use a development build (EAS).",
+      "Push unavailable in Expo Go",
       "error",
     );
     return null;
@@ -188,7 +188,7 @@ export const getToken = async () => {
           /simulator/i.test(Constants?.platform?.ios?.model || ""));
       if (isIOSSimulator) {
         ToastMessage(
-          "Push notifications don't work on the iOS Simulator. Please test on a physical device.",
+          "No push on the Simulator",
           "error",
         );
         return null;
@@ -258,7 +258,7 @@ export const getUserLocation = async () => {
     if (!isEnabled) {
       console.warn("[Location] Location services disabled");
       ToastMessage(
-        "Location services band hain — settings mein on karein",
+        "Location services are off",
         "warning",
       );
       return null;
@@ -328,7 +328,7 @@ export const getUserLocation = async () => {
     if (!coords) {
       console.warn("[Location] Saari attempts fail ho gayi");
       ToastMessage(
-        "Location nahi mili — location services check karein",
+        "Location not found",
         "warning",
       );
       return null;
@@ -354,7 +354,7 @@ export const getUserLocation = async () => {
     };
   } catch (error) {
     console.error("[Location] Unexpected top-level error:", error);
-    ToastMessage("Location error — location services enabled hain?", "warning");
+    ToastMessage("Location error", "warning");
     return null;
   }
 };
@@ -386,7 +386,7 @@ export const formatChatTimestamp = (isoString) => {
 export const formatDate = (dateString) => {
   const date = new Date(dateString);
   return new Intl.DateTimeFormat("en-US", {
-    month: "long",
+    month: "short",
     day: "numeric",
     year: "numeric",
   }).format(date);
@@ -424,7 +424,7 @@ export const formatRelativeDate = (dateString) => {
   } else if (isYesterday) {
     return "Yesterday";
   } else {
-    const options = { month: "long", day: "numeric", year: "numeric" };
+    const options = { month: "short", day: "numeric", year: "numeric" };
     return date.toLocaleDateString(undefined, options);
   }
 };

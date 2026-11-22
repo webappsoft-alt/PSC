@@ -756,8 +756,6 @@ const CreateShort = () => {
           disabled={isRecording || isUploading}
           fill="rgba(0,0,0,0.3)"
           iconSize={22}
-          color="#FFFFFF"
-          fullOpacity
         />
 
         <TouchableOpacity

@@ -49,6 +49,7 @@ import {
 import { GlassFill, SHOWS, capGap, capTop } from "./molecules/showsLayout";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
+import { titleCase } from "../../../utils/career";
 /**
  * Figma Shows › "Create-A-Show" (7580:13422) — "Create An Episode".
  * 375 wide, #121212, pad 116 (header 100 + 16) / 12 / 126; blocks 24 apart
@@ -302,7 +303,7 @@ const CreateEpisode = () => {
     try {
       const media = await uploadRef.current?.catch(() => null);
       if (!media?.preview) {
-        ToastMessage("The video could not be uploaded. Please pick it again.", "error");
+        ToastMessage("Video upload failed", "error");
         return;
       }
       const body = {
@@ -498,7 +499,8 @@ const CreateEpisode = () => {
               <InputField
                 label="Episode title"
                 value={title}
-                onChangeText={setTitle}
+                // client: names always capitalise the first letter of each word
+                onChangeText={(t) => setTitle(titleCase(t))}
                 placeholder="When times flies"
                 maxLength={120}
               />
@@ -708,7 +710,7 @@ const CreateEpisode = () => {
                 valueNode={
                   <View style={styles.currency}>
                     {/* Figma: 17 × 12 flag image · 8 · Medium 16 */}
-                    <FlagImage code={cur.flag} width={17} height={12} />
+                    <FlagImage code={cur.flag} size={12} />
                     <CustomText
                       label={cur.title}
                       fontSize={16}

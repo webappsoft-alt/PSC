@@ -100,7 +100,7 @@ const ScheduleMeeting = ({ route }) => {
     { key: "weekend", label: "This weekend", date: weekend(today, 0) },
     { key: "nextWeekend", label: "Next weekend", date: weekend(today, 1) },
     { key: "month", label: "This month", date: today.clone().endOf("month").startOf("day") },
-    { key: "nextMonth", label: today.clone().add(1, "month").format("MMMM"), date: today.clone().add(1, "month").startOf("month") },
+    { key: "nextMonth", label: today.clone().add(1, "month").format("MMM"), date: today.clone().add(1, "month").startOf("month") },
   ];
 
   // Figma: two months of 7-column grids starting on the 1st (no weekday row)
@@ -112,7 +112,7 @@ const ScheduleMeeting = ({ route }) => {
       for (let d = 0; d < first.daysInMonth(); d++) days.push(first.clone().add(d, "day"));
       // pad the last row with the first days of the next month (Figma shows them)
       while (days.length % 7) days.push(days[days.length - 1].clone().add(1, "day"));
-      out.push({ label: first.format("MMMM YYYY"), days, month: first.month() });
+      out.push({ label: first.format("MMM YYYY"), days, month: first.month() });
     }
     return out;
   }, []);

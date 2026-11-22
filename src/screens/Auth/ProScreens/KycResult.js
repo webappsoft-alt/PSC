@@ -130,13 +130,13 @@ const KYCResult = () => {
         if (result?.face_match?.status === "Approved") {
           await handleUpdate();
         } else {
-          ToastMessage("Face verification failed! Please try again.", "error");
+          ToastMessage("Face verification failed", "error");
           setLoader(false);
           setVerificationStatus("failed");
         }
       } else {
         ToastMessage(
-          "Document validation failed! Please upload carefully",
+          "Document validation failed",
           "error",
         );
         setLoader(false);

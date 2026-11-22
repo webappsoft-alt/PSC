@@ -1,11 +1,14 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useState } from "react";
+import { Image, Linking, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSelector } from "react-redux";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
+import FloatingSheet from "../../../../components/FloatingSheet";
 import ImageFastViewer from "../../../../components/ImageFastViewer";
+import { SheetAction } from "../../Home/molecules/RepostModal";
 import LogoAvatar, { LOGO_INSET, isLogoAvatar } from "../../../../components/LogoAvatar";
 import { titleCase } from "../../../../utils/career";
 import { useTheme } from "../../../../contexts/ThemeContext";
@@ -150,6 +153,19 @@ export default function ProfileCard({
     ? "No Bio Available"
     : "Add a bio....";
 
+  // location tap → ask whether to open Maps or Google Maps (client, Nov 2026)
+  const [mapsSheet, setMapsSheet] = useState(false);
+  const openInMaps = (app) => {
+    setMapsSheet(false);
+    const q = encodeURIComponent(cityLabel || "");
+    if (!q) return;
+    const url =
+      app === "google"
+        ? `https://www.google.com/maps/search/?api=1&query=${q}`
+        : `http://maps.apple.com/?q=${q}`;
+    Linking.openURL(url).catch(() => {});
+  };
+
   const handleMention = () =>
     navigation.navigate("CreatePost", { mentionUser: user });
 
@@ -233,7 +249,7 @@ export default function ProfileCard({
     user?.profile?.category ||
     "";
   const foundedLabel = user?.foundingDate
-    ? moment(user.foundingDate).format("D MMMM, YYYY")
+    ? moment(user.foundingDate).format("D MMM, YYYY")
     : "";
   const hasEducation = !!(
     education?.degree ||
@@ -390,7 +406,11 @@ export default function ProfileCard({
         )}
 
         {!!cityLabel && (
-          <View style={styles.infoRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setMapsSheet(true)}
+            style={styles.infoRow}
+          >
             {flagCode ? (
               <Image
                 source={{ uri: `https://flagcdn.com/w40/${flagCode}.png` }}
@@ -406,7 +426,7 @@ export default function ProfileCard({
               numberOfLines={1}
               containerStyle={styles.grow}
             />
-          </View>
+          </TouchableOpacity>
         )}
 
         <View style={[styles.infoRow, { gap: richRows ? 6 : 8 }]}>
@@ -549,6 +569,24 @@ export default function ProfileCard({
           )}
         </View>
       )}
+
+      {/* location tap: choose the maps app (shared sheet + 64-circle actions,
+          same pattern as the repost sheet) */}
+      <FloatingSheet
+        visible={mapsSheet}
+        onDismiss={() => setMapsSheet(false)}
+        title="Open Location In"
+        titleSize="sm"
+      >
+        <View style={styles.mapsRow}>
+          <SheetAction icon="map" label="Maps" onPress={() => openInMaps("apple")} />
+          <SheetAction
+            icon="travel_explore"
+            label="Google Maps"
+            onPress={() => openInMaps("google")}
+          />
+        </View>
+      </FloatingSheet>
     </View>
   );
 }
@@ -585,6 +623,12 @@ const PreviewAvatar = ({ item, size }) =>
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 12,
+  },
+  // same row as the repost sheet's actions (Figma: row gap 24, centred)
+  mapsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 24,
   },
   grow: {
     flex: 1,

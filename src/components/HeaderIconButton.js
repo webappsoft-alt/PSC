@@ -27,6 +27,9 @@ export default function HeaderIconButton({
   fullOpacity,
   hitSlop,
   accessibilityLabel,
+  // idle glyph strength (Figma value of the frame, default 64%); pressed is
+  // always 100% (rule: idle muted, pressed pure white)
+  idleOpacity = HEADER_ICON_OPACITY.inactive,
 }) {
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -35,8 +38,8 @@ export default function HeaderIconButton({
     : pressed
     ? HEADER_ICON_OPACITY.pressed
     : hovered
-    ? HEADER_ICON_OPACITY.hover
-    : HEADER_ICON_OPACITY.inactive;
+    ? Math.max(idleOpacity, HEADER_ICON_OPACITY.hover)
+    : idleOpacity;
 
   return (
     <Pressable
@@ -66,3 +69,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+/**
+ * Split a colour into an opaque colour + its alpha: "rgba(255,255,255,0.48)"
+ * → { color: "rgb(255,255,255)", alpha: 0.48 }; "#FFFFFF7A" likewise.
+ */
+export function splitAlpha(color) {
+  if (typeof color !== "string") return { color, alpha: null };
+  const c = color.trim();
+  const m = /^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/i.exec(c);
+  if (m) return { color: `rgb(${m[1]}, ${m[2]}, ${m[3]})`, alpha: Number(m[4]) };
+  const h = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(c);
+  if (h) return { color: `#${h[1]}`, alpha: parseInt(h[2], 16) / 255 };
+  return { color: c, alpha: null };
+}

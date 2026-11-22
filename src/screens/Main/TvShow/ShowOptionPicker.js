@@ -67,7 +67,7 @@ const ShowOptionPicker = ({ route }) => {
               last={index === kind.options.length - 1}
             >
               {option.flag ? (
-                <FlagImage code={option.flag} width={17} height={12} />
+                <FlagImage code={option.flag} size={12} />
               ) : null}
               <View style={styles.texts}>
                 <CustomText

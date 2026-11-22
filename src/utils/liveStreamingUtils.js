@@ -37,7 +37,7 @@ export const formatChatTimestamp = (isoString) => {
 export const formatDate = (dateString) => {
   const date = new Date(dateString);
   return new Intl.DateTimeFormat("en-US", {
-    month: "long",
+    month: "short",
     day: "numeric",
     year: "numeric",
   }).format(date);
@@ -76,7 +76,7 @@ export const formatRelativeDate = (dateString) => {
   } else if (isYesterday) {
     return "Yesterday";
   } else {
-    const options = { month: "long", day: "numeric", year: "numeric" };
+    const options = { month: "short", day: "numeric", year: "numeric" };
     return date.toLocaleDateString(undefined, options);
   }
 };

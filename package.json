@@ -70,7 +70,7 @@
     "react-native-modal": "^14.0.0-rc.1",
     "react-native-nitro-modules": "^0.35.9",
     "react-native-nitro-sound": "^0.2.5",
-    "react-native-pager-view": "^8.0.2",
+    "react-native-pager-view": "6.9.1",
     "react-native-permissions": "^5.5.1",
     "react-native-phone-number-input": "^2.1.0",
     "react-native-qrcode-svg": "^6.3.15",

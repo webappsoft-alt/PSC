@@ -17,6 +17,7 @@ import CustomInput from "./CustomInput";
 import CustomText from "./CustomText";
 import Icons from "./Icons";
 
+import FlagImage from "./FlagImage";
 const { height } = Dimensions.get("window");
 
 const CountryBottomSheet = ({
@@ -156,13 +157,8 @@ const CountryBottomSheet = ({
                           alignItems: "center",
                         }}
                       >
-                        <Image
-                          style={{ height: 20, width: 20, borderRadius: 4 }}
-                          source={{
-                            uri: `https://flagcdn.com/w40/${country.code.toLowerCase()}.png`,
-                          }}
-                          resizeMode="contain"
-                        />
+                        {/* client: flags are 1:1, 12×12, fully round, image fills */}
+                        <FlagImage code={country.code} size={12} />
                         <CustomText
                           label={country.label}
                           fontWeight="500"

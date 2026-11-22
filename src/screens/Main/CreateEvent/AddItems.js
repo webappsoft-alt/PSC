@@ -164,7 +164,7 @@ const AddItems = () => {
       }
     } catch (err) {
       console.log("Add product error:", err);
-      ToastMessage("An error occurred while adding the product");
+      ToastMessage("Couldn't add the product");
     } finally {
       setLoading(false);
     }

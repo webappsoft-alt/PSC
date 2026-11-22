@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { richEditSpans } from "./RichCaption";
 import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 
 import CustomText from "./CustomText";
 import Icons from "./Icons";
 import ImageFast from "./ImageFast";
+import InitialsFill from "./InitialsFill";
 
 import fonts from "../assets/fonts";
 import { Images } from "../assets/images";
@@ -56,6 +58,10 @@ const CustomInput = ({
   enableMentionHighlight = false,
   // picked people's names: "@First Last" is painted as one mention
   mentionNames = [],
+  // profile "Mention": the person shows INSIDE the box as a chip with
+  // their picture and name (client, Nov 2026)
+  mentionChips = [],
+  onRemoveMentionChip,
   // publish box: mic button (Figma 36 circle, white 4%, 18pt filled mic)
   onMicPress,
   micActive = false,
@@ -137,43 +143,29 @@ const CustomInput = ({
       });
     }
 
-    return (
-      <Text
-        style={[
-          styles.input,
-          {
-            width: secureTextEntry ? "91%" : isSwitch ? "80%" : "99%",
-            paddingVertical: paddingVertical,
-            paddingLeft: search ? 8 : 0,
-            color: error
-              ? "#EE1045"
-              : showSuccessColor
-              ? "#64CD75"
-              : colors.text,
-            position: "absolute",
-            pointerEvents: "none",
-          },
-          inputTextStyle,
-        ]}
-      >
-        {parts.map((part, index) => (
-          <Text
-            key={index}
-            style={{
-              color: part.isMention
-                ? "#007BFF"
-                : error
-                ? "#EE1045"
-                : showSuccessColor
-                ? "#64CD75"
-                : colors.text,
-            }}
-          >
+    // Rendered as the TextInput's own children (no overlay): an overlay
+    // Text wrapped differently from the field, so text ran to the edge and
+    // got cut (Nov 20 test). Caption effects are styled live as well.
+    const baseColor = error ? "#EE1045" : showSuccessColor ? "#64CD75" : colors.text;
+    const out = [];
+    parts.forEach((part, index) => {
+      if (part.isMention) {
+        out.push(
+          <Text key={`m${index}`} style={{ color: "#007BFF" }}>
             {part.text}
-          </Text>
-        ))}
-      </Text>
-    );
+          </Text>,
+        );
+        return;
+      }
+      richEditSpans(part.text).forEach((span, j) => {
+        out.push(
+          <Text key={`t${index}-${j}`} style={[{ color: baseColor }, span.style]}>
+            {span.text}
+          </Text>,
+        );
+      });
+    });
+    return out;
   };
 
   return (
@@ -234,6 +226,47 @@ const CustomInput = ({
             lineHeight={12 * 1.4}
           />
         )}
+        {mentionChips?.length > 0 && (
+          <View style={styles.mentionChipRow}>
+            {mentionChips.map((u, i) => (
+              <View
+                key={u?._id || u?.username || i}
+                style={[styles.mentionChip, { backgroundColor: colors.surfaceAlt }]}
+              >
+                <View style={styles.mentionChipAvatar}>
+                  {u?.profile?.avatar ? (
+                    <ImageFast
+                      source={{ uri: u.profile.avatar }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  ) : (
+                    <InitialsFill user={u} size={24} />
+                  )}
+                </View>
+                <CustomText
+                  label={
+                    `${u?.firstName || ""} ${u?.lastName || ""}`.trim() ||
+                    u?.username ||
+                    ""
+                  }
+                  fontSize={14}
+                  fontFamily={fonts.medium}
+                  color={colors.text}
+                />
+                {onRemoveMentionChip ? (
+                  <TouchableOpacity hitSlop={8} onPress={() => onRemoveMentionChip(u)}>
+                    <Icons
+                      family="MaterialSymbolsRounded"
+                      name="close"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
         <View style={[styles.mainContainer]}>
           {search ? (
             <Icons
@@ -259,9 +292,7 @@ const CustomInput = ({
                 width: secureTextEntry ? "91%" : isSwitch ? "80%" : prefix ? undefined : "99%",
                 paddingVertical: paddingVertical,
                 paddingLeft: search ? 8 : 0,
-                color: enableMentionHighlight
-                  ? "transparent"
-                  : error
+                color: error
                   ? "#EE1045"
                   : showSuccessColor
                   ? "#64CD75"
@@ -274,7 +305,7 @@ const CustomInput = ({
             }
             onFocus={handleFocus}
             onBlur={handleBlur}
-            value={value ?? ""}
+            value={enableMentionHighlight && value ? undefined : value ?? ""}
             onChangeText={(t) => onChangeText?.(t)}
             keyboardType={keyboardType}
             multiline={multiline}
@@ -291,10 +322,9 @@ const CustomInput = ({
             textAlignVertical={multiline ? "top" : textAlignVertical}
             autoCapitalize={autoCapitalize}
             autoFocus={autoFocus}
-          />
-
-          {/* Render highlighted text overlay */}
-          {enableMentionHighlight && renderTextWithMentions()}
+          >
+            {enableMentionHighlight && value ? renderTextWithMentions() : null}
+          </TextInput>
 
           {isClear && value?.length > 0 && (
             <ImageFast
@@ -472,6 +502,28 @@ const CustomInput = ({
 export default CustomInput;
 
 const styles = StyleSheet.create({
+  mentionChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+  },
+  mentionChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 100,
+    paddingVertical: 4,
+    paddingLeft: 4,
+    paddingRight: 8,
+    alignSelf: "flex-start",
+  },
+  mentionChipAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 100,
+    overflow: "hidden",
+  },
   mainContainer: {
     flexDirection: "row",
     alignItems: "center",

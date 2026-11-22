@@ -80,6 +80,7 @@ const Home = ({
   sharedTab,
   sharedTabNames,
   sharedElectionId,
+  sharedTag,
   feedFilters,
 }) => {
   const navigation = useNavigation();
@@ -343,6 +344,11 @@ const Home = ({
             endpoint += `&election=${sharedElectionId}`;
           }
 
+          // feed tag chip (#elonmusk) from the header
+          if (sharedTag) {
+            endpoint += `&hashtags=${encodeURIComponent(sharedTag)}`;
+          }
+
           if (selectedHashtag) {
             const tagObj = hashtags.find((h) => h._id === selectedHashtag);
             if (tagObj) {
@@ -427,6 +433,7 @@ const Home = ({
       tab,
       sharedTabNames,
       sharedElectionId,
+      sharedTag,
       feedFilters,
       feedLocation,
     ],
@@ -999,10 +1006,14 @@ const Home = ({
               />
             }
             removeClippedSubviews={true}
-            maxToRenderPerBatch={5}
-            updateCellsBatchingPeriod={50}
-            initialNumToRender={5}
-            windowSize={10}
+            // a fast flick outran the old window (5 screens, 5 posts a batch)
+            // and showed blank space until it caught up. Inactive posts no
+            // longer hold a video player (PostCard), so more of them can be
+            // kept ready ahead of the viewport.
+            maxToRenderPerBatch={10}
+            updateCellsBatchingPeriod={30}
+            initialNumToRender={6}
+            windowSize={21}
             contentContainerStyle={{
               paddingTop: listTopPadding,
               paddingBottom: 100 + (radioPlayerShown ? 72 : 0),

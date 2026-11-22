@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import { buildSubtitleLines, captionWords } from "../../../../utils/subtitles";
@@ -41,6 +41,83 @@ const Line = ({ label, color, numberOfLines }) => (
   />
 );
 
+/**
+ * shadcn "Blur Text" (client): each word comes in from above, out of a blur —
+ * defaults of the reference: by word, 200 ms apart, two 0.35 s steps
+ * {blur 10, opacity 0, y −50} → {blur 5, opacity 0.5, y 5} → {blur 0, 1, 0}.
+ * RN has no text blur filter, so the blur is a glow copy of the word
+ * (transparent glyphs + text shadow) that fades out as the sharp word fades in.
+ */
+const BLUR_WORD_DELAY = 200;
+const BLUR_STEP = 350;
+const BlurWord = ({ word, index, color, textStyle }) => {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    p.setValue(0);
+    const a = Animated.timing(p, {
+      toValue: 1,
+      duration: BLUR_STEP * 2,
+      delay: index * BLUR_WORD_DELAY,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    });
+    a.start();
+    return () => a.stop();
+  }, [p, index, word]);
+  const translateY = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-50, 5, 0] });
+  return (
+    <Animated.View style={{ transform: [{ translateY }] }}>
+      <Animated.Text
+        style={[
+          textStyle,
+          { color, opacity: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.25, 1] }) },
+        ]}
+      >
+        {word}
+      </Animated.Text>
+      <Animated.Text
+        pointerEvents="none"
+        style={[
+          textStyle,
+          StyleSheet.absoluteFill,
+          {
+            color: "transparent",
+            textShadowColor: color,
+            textShadowOffset: { width: 0, height: 0 },
+            textShadowRadius: 10,
+            opacity: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.5, 0] }),
+          },
+        ]}
+      >
+        {word}
+      </Animated.Text>
+    </Animated.View>
+  );
+};
+
+const BlurLine = ({ label, color }) => {
+  const words = String(label || "").split(/\s+/).filter(Boolean);
+  const textStyle = {
+    fontFamily: fonts.semiBold,
+    fontSize: 24,
+    lineHeight: TITLE_LINE,
+    letterSpacing: ls(24, -4),
+  };
+  return (
+    <View style={styles.blurLine}>
+      {words.map((w, i) => (
+        <BlurWord
+          key={`${i}-${w}`}
+          word={i < words.length - 1 ? `${w} ` : w}
+          index={i}
+          color={color}
+          textStyle={textStyle}
+        />
+      ))}
+    </View>
+  );
+};
+
 const TranscriptView = ({ source, positionMs = 0, placeholder }) => {
   const lines = useMemo(
     () => buildSubtitleLines(captionWords(source, source?.durationMs || 0)),
@@ -50,24 +127,12 @@ const TranscriptView = ({ source, positionMs = 0, placeholder }) => {
   const current = index >= 0 ? lines[index]?.text : placeholder;
   const next = index >= 0 ? lines[index + 1]?.text : null;
 
-  // the "next" line brightens into the current one
-  const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    fade.setValue(0.04);
-    Animated.timing(fade, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    }).start();
-  }, [index, fade]);
-
   if (!current) return null;
   return (
     // the view starts at the first line's cap top (Figma trimmed box)
     <View style={styles.wrap}>
-      <Animated.View style={{ opacity: fade }}>
-        <Line label={current} color={AUDIO.white} />
-      </Animated.View>
+      {/* key: a new phrase replays the blur-in */}
+      <BlurLine key={`${index}-${current}`} label={current} color={AUDIO.white} />
       {next ? (
         <View style={styles.next}>
           <Line label={next} color={AUDIO.white04} numberOfLines={2} />
@@ -105,6 +170,7 @@ export const LiveTranscript = ({ bus }) => {
 };
 
 const styles = StyleSheet.create({
+  blurLine: { flexDirection: "row", flexWrap: "wrap" },
   wrap: { marginTop: TITLE_CAP_TOP, marginBottom: TITLE_BASELINE },
   // Figma gap 32 between the two cap-trimmed lines
   next: { marginTop: 32 + TITLE_BASELINE + TITLE_CAP_TOP },

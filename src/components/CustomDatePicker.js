@@ -22,7 +22,7 @@ const CustomDatePicker = ({
   type = "date",
   maxDate,
   minDate,
-  dateFormat, // moment format for the shown date (default "MMMM D, YYYY")
+  dateFormat, // moment format for the shown date (default "MMM D, YYYY")
   backgroundColor,
   defaultError,
   width,
@@ -118,7 +118,7 @@ const CustomDatePicker = ({
                 label={
                   value && moment(value).isValid()
                     ? moment(value).format(
-                        type == "date" ? dateFormat || "MMMM D, YYYY" : "h:mm A",
+                        type == "date" ? dateFormat || "MMM D, YYYY" : "h:mm A",
                       )
                     : placeholder
                 }

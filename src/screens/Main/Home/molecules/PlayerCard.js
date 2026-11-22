@@ -40,6 +40,43 @@ import {
 import { COLORS } from "../../../../utils/COLORS";
 import Blur from "../../../../components/Blur";
 import moment from "moment";
+import {
+  activeSubtitleLine,
+  buildSubtitleLines,
+  captionWords,
+} from "../../../../utils/subtitles";
+
+/** One line of the mini player: a new phrase fades / slides in. */
+const LiveLine = ({ label, color }) => {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, {
+      toValue: 1,
+      duration: 250,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [v]);
+  return (
+    <Animated.View
+      style={{
+        flexShrink: 1,
+        opacity: v,
+        transform: [
+          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) },
+        ],
+      }}
+    >
+      <CustomText
+        label={label}
+        fontFamily={fonts.medium}
+        letterSpacing={-0.07}
+        color={color}
+        numberOfLines={1}
+      />
+    </Animated.View>
+  );
+};
 
 // builds a closed SVG path: wavy top edge -> filled down to the bottom
 const buildWavePath = (width, height, amplitude, waveLength) => {
@@ -187,7 +224,17 @@ const PlayerCard = () => {
   // outside that session and kept being silenced). `playRequest` remounts it
   // so the same radio opened again starts from the beginning.
   const videoRef = useRef(null);
-  const { muted } = useRadioPlayback();
+  const { muted, positionMs } = useRadioPlayback();
+  // the phrase being spoken (Whisper words, same lines as the radio detail
+  // transcript); the title when the radio has no transcript yet
+  const liveLines = useMemo(
+    () =>
+      buildSubtitleLines(
+        captionWords(playingRadioData, playingRadioData?.durationMs || 0),
+      ),
+    [playingRadioData],
+  );
+  const liveLine = isPlaying ? activeSubtitleLine(liveLines, positionMs) : null;
   useEffect(() => {
     radioPlayback.attach(videoRef);
     return () => radioPlayback.detach(videoRef);
@@ -348,15 +395,17 @@ const PlayerCard = () => {
                 </Animated.View>
               )}
             </View>
-            {isPscOfficial(playingRadioData?.userId) ? (
-              <PscChannelLogo size={38} borderRadius={8} />
-            ) : playingRadioData?.userId?.profile?.avatar ? (
+            {/* poster's profile picture (PSC account included); the PSC
+                mark only when that account has no picture */}
+            {playingRadioData?.userId?.profile?.avatar ? (
               <Image
                 source={{
                   uri: playingRadioData?.userId?.profile?.avatar,
                 }}
                 style={styles.image}
               />
+            ) : isPscOfficial(playingRadioData?.userId) ? (
+              <PscChannelLogo size={38} borderRadius={8} />
             ) : (
               <View
                 style={{
@@ -408,13 +457,11 @@ const PlayerCard = () => {
               <View style={styles.row}>
                 {/* one line like the TOP RADIOS card (Figma 14 Medium −0.5%);
                     a wrapped title overflowed the 56 card onto the wave */}
-                <CustomText
-                  label={playingRadioData?.title || "Untitled"}
-                  fontFamily={fonts.medium}
-                  letterSpacing={-0.07}
+                {/* key: a new phrase replays the fade-in */}
+                <LiveLine
+                  key={liveLine ? `line-${liveLine.text}` : "title"}
+                  label={liveLine?.text || playingRadioData?.title || "Untitled"}
                   color={colors.text}
-                  numberOfLines={1}
-                  containerStyle={{ flexShrink: 1 }}
                 />
               </View>
             </View>

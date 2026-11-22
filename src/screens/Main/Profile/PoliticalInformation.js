@@ -308,7 +308,9 @@ const styles = StyleSheet.create({
   },
   criterionRow: {
     flexDirection: "row",
-    alignItems: "center",
+    // client (Nov 2026): when the right value wraps, both sides stay
+    // aligned on their FIRST line (top), never centred/bottom
+    alignItems: "flex-start",
     gap: 6,
   },
   separator: {

@@ -6,7 +6,7 @@ import {
   View,
 } from "react-native";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Gesture,
   GestureDetector,
@@ -19,6 +19,12 @@ import Animated, {
 } from "react-native-reanimated";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import { findTopic, PSC_TOPIC_OPTIONS } from "../utils/feedTopics";
+import {
+  normalizeTag,
+  setFeedTagEnabled,
+  TOPIC_SUBCATEGORIES,
+  useFeedTags,
+} from "../utils/feedTags";
 import TopicLottie, { useDeferredReady } from "./TopicLottie";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../assets/fonts";
@@ -76,6 +82,9 @@ function DraggableTopicRow({
   playing,
   styles,
   colors,
+  hasSubs,
+  expanded,
+  onExpand,
 }) {
   const animatedStyle = useAnimatedStyle(() => {
     const active = dragIndex.value;
@@ -158,8 +167,63 @@ function DraggableTopicRow({
         />
       </View>
       <CustomSwitch value={enabled} setValue={(on) => onToggle(item.name, on)} />
+      {hasSubs ? (
+        // Figma Select-Topic-Feed: 32 circle white 4%, `keyboard_arrow_down`
+        // 16 white 64% (open); 8 after the switch
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={onExpand}
+          hitSlop={6}
+          style={styles.subToggle}
+          accessibilityLabel={expanded ? "Hide sub-categories" : "Show sub-categories"}
+        >
+          <Icons
+            family="MaterialSymbolsRounded"
+            name="keyboard_arrow_down"
+            size={16}
+            color="rgba(255, 255, 255, 0.64)"
+            style={{ transform: [{ rotate: expanded ? "0deg" : "-90deg" }] }}
+          />
+        </TouchableOpacity>
+      ) : null}
     </Animated.View>
   );
+}
+
+/**
+ * Figma Select-Topic-Feed sub-category rows (8560:14048): 1px white 4%
+ * separator · 44 row #000000, padding 16, gap 12 — `rss_feed` 20 gold · 8 ·
+ * Bold Italic 14 −4% uppercase · switch. On = the sub-category's tag is a
+ * feed tag chip ("#artificialintelligence").
+ */
+function SubcategoryRows({ topic, feedTags, styles }) {
+  return (TOPIC_SUBCATEGORIES[topic] || []).map((name) => {
+    const tag = normalizeTag(name);
+    return (
+      <View key={name}>
+        <View style={styles.subSeparator} />
+        <View style={styles.subRow}>
+          <View style={[styles.row, { flex: 1, gap: 8 }]}>
+            <Icons family="MaterialSymbolsRounded" name="rss_feed" size={20} color="#A19375" />
+            <CustomText
+              label={name}
+              color="#FFFFFF"
+              fontFamily={fonts.BoldItalic}
+              fontStyle="italic"
+              fontSize={14}
+              letterSpacing={-0.56}
+              textTransform="uppercase"
+              numberOfLines={1}
+            />
+          </View>
+          <CustomSwitch
+            value={feedTags.includes(tag)}
+            setValue={(on) => setFeedTagEnabled(tag, on)}
+          />
+        </View>
+      </View>
+    );
+  });
 }
 
 const FilterModal = ({
@@ -202,6 +266,10 @@ const FilterModal = ({
     playingTimer.current = setTimeout(() => setPlayingName(null), 1600);
   }, []);
   useEffect(() => () => playingTimer.current && clearTimeout(playingTimer.current), []);
+  const feedTags = useFeedTags();
+  // one topic's sub-categories open at a time (closed while dragging: the
+  // drag maths assumes 64pt rows)
+  const [expandedTopic, setExpandedTopic] = useState(null);
   const dragIndex = useSharedValue(-1);
   const dragTranslation = useSharedValue(0);
   const [dragging, setDragging] = useState(false);
@@ -275,6 +343,7 @@ const FilterModal = ({
   };
 
   const handleDragStart = useCallback(() => {
+    setExpandedTopic(null);
     setDragging(true);
     haptic("impactLight");
   }, []);
@@ -340,8 +409,8 @@ const FilterModal = ({
           >
             {toggleMode
               ? items.map((f, idx) => (
+                  <Fragment key={f.name}>
                   <DraggableTopicRow
-                    key={f.name}
                     item={f}
                     index={idx}
                     count={items.length}
@@ -358,7 +427,16 @@ const FilterModal = ({
                     playing={playingName === f.name}
                     styles={styles}
                     colors={colors}
+                    hasSubs={!!TOPIC_SUBCATEGORIES[f.name]}
+                    expanded={expandedTopic === f.name}
+                    onExpand={() =>
+                      setExpandedTopic((cur) => (cur === f.name ? null : f.name))
+                    }
                   />
+                  {expandedTopic === f.name ? (
+                    <SubcategoryRows topic={f.name} feedTags={feedTags} styles={styles} />
+                  ) : null}
+                  </Fragment>
                 ))
               : items.map((f, idx) => {
               const isSelected = multiSelect
@@ -372,7 +450,10 @@ const FilterModal = ({
                   onPress={() => handleItemToggle(f)}
                 >
                   <View style={styles.row}>
-                    {findTopic(f?.name)?.animation ? (
+                    {/* every PSC topic gets its icon slot: TopicLottie draws
+                        the Lottie, or the topic emoji while a topic has no
+                        Lottie yet (Finance) — it was left blank */}
+                    {findTopic(f?.name) ? (
                       <TopicLottie
                         name={f.name}
                         ready={lottieReady && idx < mountedIcons}
@@ -475,6 +556,25 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     borderBottomColor: isDark ? "#FFFFFF0A" : colors.border,
     padding: 16,
     height: ROW_HEIGHT,
+  },
+  subToggle: {
+    width: 32,
+    height: 32,
+    borderRadius: 100,
+    marginLeft: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  subSeparator: { height: 1, backgroundColor: "rgba(255, 255, 255, 0.04)" },
+  subRow: {
+    height: 44,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    backgroundColor: "#000000",
   },
   dragHandle: {
     width: 32,

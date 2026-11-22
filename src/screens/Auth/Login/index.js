@@ -78,7 +78,7 @@ const Login = () => {
       await applySession(dispatch, data?.user, data?.tokens);
       // signing in within the 30-day grace period cancelled the deletion
       if (data?.restored) {
-        ToastMessage("Welcome back! Your account deletion has been cancelled.", "success");
+        ToastMessage("Account deletion cancelled", "success");
       }
       navigation.reset({ index: 0, routes: [{ name: "WelcomeScreen" }] });
     } catch (err) {

@@ -198,7 +198,7 @@ const SelectionModal = ({
                 if (selectedValue === "Subscribers") {
                   if (!userData?.user?.profile?.isPro) {
                     ToastMessage(
-                      "Only Pro users can select subscribers option",
+                      "Subscribers is Pro only",
                       "error",
                     );
                     return;
@@ -206,7 +206,7 @@ const SelectionModal = ({
 
                   if (!userData?.user?.profile?.subscribePlanProductId) {
                     ToastMessage(
-                      "First save subscription price for your subscribers",
+                      "Set a subscription price first",
                       "error",
                     );
                     return;

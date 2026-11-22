@@ -166,8 +166,12 @@ export const Item = ({ logo, title, subtitle, dateRange, duration, location, des
           letterSpacing={ownText ? -0.56 : -0.24}
           fontFamily={ownText ? fonts.medium : fonts.regular}
           color={WHITE_48}
-          marginTop={-X(ownText ? 14 : 12)}
-          marginBottom={-X(ownText ? 14 : 12)}
+          // Figma (8038:12513): Medium 14 / 125% line height — approved by
+          // movebysola (Nov 20). Figma's 3-line box is 46 vs 3 × 17.5 = 52.5,
+          // so 3.25 is trimmed off each edge
+          lineHeight={ownText ? 14 * 1.25 : undefined}
+          marginTop={ownText ? -3.25 : -X(12)}
+          marginBottom={ownText ? -3.25 : -X(12)}
         />
       )}
       {!isOwner && <VerifiedRow verifiedBy={verifiedBy} />}
@@ -297,7 +301,6 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
               <AddRow label="Add your current position" onPress={() => openExperience({ current: true })} />
             )}
           </View>
-          <View style={styles.separator} />
         </>
       )}
 
@@ -310,7 +313,6 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
               {isOwner && <AddRow label="Add a new Experience" onPress={() => openExperience(null)} />}
             </View>
           </View>
-          <View style={styles.separator} />
         </>
       )}
 
@@ -339,7 +341,6 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
               {isOwner && <AddRow label="Add a new Education" onPress={() => openEducation(null)} />}
             </View>
           </View>
-          <View style={styles.separator} />
         </>
       )}
 
@@ -359,7 +360,6 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
               {isOwner && <AddRow label="Add a new Language" onPress={() => setLangSheet({ index: -1 })} />}
             </View>
           </View>
-          <View style={styles.separator} />
         </>
       )}
 
@@ -405,7 +405,10 @@ const styles = StyleSheet.create({
   empty: { height: 200 },
   grow: { flex: 1 },
   section: { padding: 16 },
-  separator: { height: 1, backgroundColor: WHITE_4 },
+  // client (Nov 2026): "We are not using separator for sections but gaps" —
+  // no line of any kind between Current Position / Experience / Education /
+  // Language / Skills; each section's own 16pt padding (Figma section
+  // padding) leaves a clean 32pt gap between them
   titleRow: { flexDirection: "row", alignItems: "center", gap: 16, height: 16 },
   editBtn: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
   list: { gap: 12 },

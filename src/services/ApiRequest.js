@@ -58,7 +58,7 @@ const handleApiError = (error, operation, url) => {
     throw errorInfo;
   } else if (error.request) {
     console.log(`${operation} Network Error:`, error.message);
-    ToastMessage("Network error. Please check your connection.", "error");
+    ToastMessage("Network error", "error");
 
     const errorInfo = {
       status: 0,

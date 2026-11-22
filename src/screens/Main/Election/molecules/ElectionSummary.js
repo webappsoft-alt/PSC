@@ -236,7 +236,7 @@ export const Schedule = ({ schedule }) => {
   const items = (Array.isArray(schedule) ? schedule : [])
     .filter((s) => s && (s.label || s.date))
     .map((s) => {
-      const date = s.date && moment(s.date).isValid() ? moment(s.date).format("MMMM D, YYYY") : "";
+      const date = s.date && moment(s.date).isValid() ? moment(s.date).format("MMM D, YYYY") : "";
       return [s.label, date].filter(Boolean).join(": ");
     });
   if (!items.length) return null;

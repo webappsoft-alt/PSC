@@ -75,6 +75,7 @@ import {
 import FeedFilterSheet, {
   DEFAULT_FEED_FILTERS,
 } from "../screens/Main/Home/molecules/FeedFilterSheet";
+import { removeFeedTag, useFeedTags } from "../utils/feedTags";
 import FilterModal from "../components/CarFilterModal";
 import {
   enabledTopicNames,
@@ -107,16 +108,22 @@ const PagerPage = ({
   pagerChrome,
   pagerDrag,
   gap = true,
-  // iOS: react-native-pager-view 8 (SwiftUI TabView) lays every page out one
-  // status-bar inset lower. Full-bleed pages (Matching) undo that so their
-  // content spans the real screen, edge to edge, behind the status bar.
+  // react-native-pager-view 6 (UIPageViewController) lays pages out at the
+  // real screen top. The screens were built around v8's SwiftUI TabView,
+  // which shifted every page one status-bar inset lower, so that shift is
+  // reproduced here; `bleedTop` pages span the real screen edge to edge
+  // (they opted out of the shift under v8 too).
   bleedTop = false,
+  // the page's own floating header (Feed/Shorts), drawn inside the card so
+  // it clips, insets and scales with it
+  header = null,
   // PagerView clones each page with an absolute-fill style
   style,
   children,
 }) => {
   const { top: safeTop } = useSafeAreaInsets();
-  const bleed = bleedTop && Platform.OS === "ios" ? safeTop : 0;
+  const { colors } = useTheme();
+  const bleed = !bleedTop && Platform.OS === "ios" ? safeTop : 0;
   // 1 when this page is centred, 0 one page away (Viral's 1 - progress)
   const closeness = pageScroll.interpolate({
     inputRange: [index - 1, index, index + 1],
@@ -139,12 +146,33 @@ const PagerPage = ({
           borderRadius: Animated.multiply(pagerChrome, PAGE_RADIUS_MAX),
           // Viral: Home only rounds; the other pages also inset and scale
           marginHorizontal: gap ? Animated.multiply(pagerChrome, PAGE_GAP) : 0,
-          marginTop: -bleed,
-          marginBottom: bleed,
           transform: gap ? [{ scale }] : [],
         }}
       >
-        {children}
+        {/* The v8 status-bar shift happened INSIDE a full-bleed page, so
+            during a swipe every page card had the same height (client
+            Instagram ref). Shifting the card itself made non-bleed pages
+            look "shrunk at the top" next to full-bleed ones (client
+            screenshot, Nov 22 16:24): the shift now lives inside the card
+            and the exposed strip is painted with the app background, like
+            v8 painted it with the screen's own background. */}
+        {bleed > 0 ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: bleed,
+              backgroundColor: colors.background,
+            }}
+          />
+        ) : null}
+        <View style={{ flex: 1, marginTop: bleed, marginBottom: -bleed }}>
+          {children}
+        </View>
+        {header}
       </Animated.View>
     </View>
   );
@@ -280,11 +308,28 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // filters the feed to that election; picking a topic / For You clears it
   const [elections, setElections] = useState([]);
   const [electionId, setElectionId] = useState(null);
+  // feed tag chip ("#elonmusk ×"): picking one filters the feed by that tag;
+  // a topic / For You / election clears it (and picking it clears those)
+  const feedTags = useFeedTags();
+  const [feedTag, setFeedTag] = useState(null);
   const tab = tabState;
   const setTab = useCallback((next) => {
     setElectionId(null);
+    setFeedTag(null);
     setTabState(next);
   }, []);
+  const pickFeedTag = useCallback((t) => {
+    setElectionId(null);
+    setTabState(null);
+    setFeedTag(t);
+  }, []);
+  const dropFeedTag = useCallback((t) => {
+    setFeedTag((cur) => (cur === t ? null : cur));
+    removeFeedTag(t);
+  }, []);
+  useEffect(() => {
+    if (feedTag && !feedTags.includes(feedTag)) setFeedTag(null);
+  }, [feedTag, feedTags]);
   useEffect(() => {
     apiGet("elections/active")
       .then((r) => setElections(Array.isArray(r?.data?.data) ? r.data.data : []))
@@ -292,6 +337,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   }, []);
   const pickElection = useCallback((id) => {
     setTabState(null);
+    setFeedTag(null);
     setElectionId(id);
   }, []);
   // "+" chip → the app's existing topic sheet in toggle mode: a switch per
@@ -383,6 +429,8 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // pan gesture — the Matching cards — can swallow the swipe after the
   // pager already reported "dragging": the page stayed shrunk for seconds)
   const chromeOnRef = useRef(false);
+  // last onPageScroll values, for the idle snap below
+  const lastPagerScrollRef = useRef({ position: HOME_PAGE_INDEX, offset: 0 });
   const chromeWatchdogRef = useRef(null);
   const chromeMovedRef = useRef(false);
   const releaseChrome = useCallback(
@@ -391,10 +439,10 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         clearTimeout(chromeWatchdogRef.current);
         chromeWatchdogRef.current = null;
       }
-      if (!chromeOnRef.current) return;
+      const wasOn = chromeOnRef.current;
       chromeOnRef.current = false;
       pagerDrag.stopAnimation();
-      if (animated) {
+      if (animated && wasOn) {
         Animated.timing(pagerDrag, {
           toValue: 0,
           duration: 250,
@@ -403,6 +451,10 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           if (finished) pagerChrome.setValue(0);
         });
       } else {
+        // always hard-reset, even when the chrome was already marked off:
+        // an interrupted release (a "settling" timing cutting in) left
+        // pagerChrome at 1 and the page stayed inset/shrunk (recording,
+        // Nov 20) — "idle" now unconditionally restores the page
         pagerDrag.setValue(0);
         pagerChrome.setValue(0);
       }
@@ -424,16 +476,42 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         if (chromeWatchdogRef.current) clearTimeout(chromeWatchdogRef.current);
         chromeWatchdogRef.current = setTimeout(() => releaseChrome(true), 600);
       } else if (state === "settling") {
-        Animated.timing(pagerDrag, {
-          toValue: 0,
-          duration: 250,
-          useNativeDriver: false,
-        }).start();
+        // only while the chrome is still on — an unguarded timing here cut
+        // into the release animation and left the page stuck inset
+        if (chromeOnRef.current) {
+          Animated.timing(pagerDrag, {
+            toValue: 0,
+            duration: 250,
+            useNativeDriver: false,
+          }).start();
+        }
       } else if (state === "idle") {
         releaseChrome(false);
+        // A cancelled swipe never emits onPageSelected (UIPageViewController
+        // reports completed=false), so the last onPageScroll could leave the
+        // progress values a few points off the page — and the header copies
+        // are anchored to them. Snap everything to the nearest page on idle.
+        const last = lastPagerScrollRef.current;
+        const page =
+          last.offset > 0.5 ? last.position + 1 : last.position;
+        pagerProgress.setValue(page);
+        pageScroll.setValue(page);
+        pagerProgressShared.setValue(page);
+        pagerPositionNative.setValue(page);
+        pagerOffsetNative.setValue(0);
       }
     },
-    [pagerChrome, pagerDrag, setChipFollow, releaseChrome],
+    [
+      pagerChrome,
+      pagerDrag,
+      setChipFollow,
+      releaseChrome,
+      pagerProgress,
+      pageScroll,
+      pagerProgressShared,
+      pagerPositionNative,
+      pagerOffsetNative,
+    ],
   );
 
   const animateHeader = useCallback(
@@ -519,10 +597,20 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   const handlePageScroll = useCallback(
     (e) => {
       const { position, offset } = e.nativeEvent;
+      lastPagerScrollRef.current = { position, offset };
       const val = position + offset;
       pagerProgress.setValue(val);
       pageScroll.setValue(val);
       pagerProgressShared.setValue(val);
+      // pager-view 6 on the new architecture never delivers onPageScroll to
+      // the NATIVE Animated.event mirror (v8's SwiftUI path did): the header
+      // slide/opacity, its blur gate, the camera drawer and the tab chip all
+      // read these two native values and sat still mid-swipe (client
+      // screenshots, Nov 22). This JS listener does fire every frame, and a
+      // JS setValue on a native-driven value reaches the native driver, so
+      // the mirror is fed from here.
+      pagerPositionNative.setValue(position);
+      pagerOffsetNative.setValue(offset);
       if (chromeOnRef.current) {
         if (offset === 0 && chromeMovedRef.current) {
           // back on a page after moving: release the chrome, "idle" or not
@@ -535,13 +623,24 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         }
       }
 
-      const nextIsCameraActive = (position === 0 || offset > 0) && isFocused;
+      // the camera page is visible only while position 0 is on screen.
+      // `offset > 0` was true during EVERY page swipe, so each drag
+      // started the camera session mid-swipe and dropped it on settle
+      // (main-thread stalls while the pager decelerates).
+      const nextIsCameraActive = position === 0 && isFocused;
       if (isCameraActiveRef.current !== nextIsCameraActive) {
         isCameraActiveRef.current = nextIsCameraActive;
         setIsCameraActive(nextIsCameraActive);
       }
     },
-    [isFocused, pagerProgress, pagerProgressShared, releaseChrome],
+    [
+      isFocused,
+      pagerProgress,
+      pagerProgressShared,
+      pagerPositionNative,
+      pagerOffsetNative,
+      releaseChrome,
+    ],
   );
   // native mirror of the scroll for the tab chip; the JS handler above still
   // runs as the listener (header fade, page cards, camera)
@@ -585,16 +684,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     outputRange: [0, 1, 1, 0],
     extrapolate: "clamp",
   });
-  const headerTranslateX = pagerNative.interpolate({
-    inputRange: [0, 1, 2, 3],
-    outputRange: [
-      Dimensions.get("window").width,
-      0,
-      0,
-      -Dimensions.get("window").width,
-    ],
-    extrapolate: "clamp",
-  });
+
 
   // X-drawer: camera page (0) ← feed page (1); 0 = drawer fully open
   const cameraDrawerOpacity = pagerNative.interpolate({
@@ -693,8 +783,13 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     [headerOpacity, headerAnim, headerPageGate],
   );
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+  // The Feed/Shorts header lives INSIDE each page card (Instagram / the
+  // client recording, Nov 22 16:48): rendered per page, it is clipped by
+  // the card's rounded corners and insets/scales with the card, so the
+  // gutter between Feed and Shorts is identical to every other screen
+  // pair, top to bottom — an overlay (static or sliding copies) always
+  // read as chips gliding across the seam.
+  const renderPageHeader = () => (
       <Animated.View
         style={{
           position: "absolute",
@@ -702,8 +797,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           left: 0,
           right: 0,
           zIndex: 10,
-          opacity: headerContainerOpacity,
-          transform: [{ translateX: headerTranslateX }],
+          opacity: headerAnim,
           paddingTop: insets.top,
           pointerEvents: "box-none",
         }}
@@ -755,9 +849,16 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           elections={elections}
           electionId={electionId}
           onElectionPress={pickElection}
+          feedTags={feedTags}
+          activeTag={feedTag}
+          onTagPress={pickFeedTag}
+          onTagRemove={dropFeedTag}
         />
       </Animated.View>
+  );
 
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AnimatedPagerView
         ref={attachPagerRef}
         style={styles.pager}
@@ -769,20 +870,8 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         onPageScroll={onPageScrollNative}
         onPageScrollStateChanged={handlePageScrollStateChanged}
       >
-        {/* Page 0 - Camera */}
-        {/* iOS insets pager pages by the status bar (see PagerPage
-            bleedTop): undo it, or the camera starts 59pt low and its
-            shutter row is pushed off the bottom of the screen */}
-        <View
-          key="camera"
-          style={[
-            styles.pagerPage,
-            Platform.OS === "ios" && {
-              marginTop: -insets.top,
-              marginBottom: insets.top,
-            },
-          ]}
-        >
+        {/* Page 0 - Camera (full-bleed: no status-bar shift) */}
+        <View key="camera" style={styles.pagerPage} collapsable={false}>
           {/* makeitanimated "X Drawer" (client): the camera is the drawer
               behind the feed — it fades in with a gentle vertical slide
               while a dim overlay lifts in step with the swipe; the feed
@@ -817,7 +906,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
-          gap={false}
+          header={renderPageHeader()}
         >
           <Home
             route={route}
@@ -827,6 +916,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
             sharedTab={tab}
             sharedTabNames={enabledTopics}
             sharedElectionId={electionId}
+            sharedTag={feedTag}
             feedFilters={feedFilters}
           />
         </PagerPage>
@@ -838,6 +928,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
+          header={renderPageHeader()}
         >
           <Shorts
             pagerProgress={pagerProgress}
@@ -1200,15 +1291,19 @@ export const TabBarVisibilityProvider = ({ children }) => {
   }, []);
 
   const setPagerScrollEnabled = useCallback((enabled) => {
+    // Only the `scrollEnabled` PROP is used: pager-view 6 declares the
+    // imperative setScrollEnabled command in JS but its iOS Fabric view
+    // never implements it — every call crashed the app with
+    // doesNotRecognizeSelector (all four Nov 22 .ips crash reports:
+    // post media carousel / Matching card pans locking the pager).
     if (enabled) {
       if (!pagerLockedRef.current) return;
       pagerLockedRef.current = false;
-      pagerRefHolder.current?.setScrollEnabled?.(true);
       setPagerScrollEnabledState(true);
     } else {
       if (pagerLockedRef.current) return;
       pagerLockedRef.current = true;
-      pagerRefHolder.current?.setScrollEnabled?.(false);
+      setPagerScrollEnabledState(false);
     }
   }, []);
 
@@ -1581,6 +1676,22 @@ const CustomTabBar = ({ state, navigation }) => {
     inputRange: [0, 1],
     outputRange: [NATIVE_GLASS ? 0 : 0.5, 1],
   });
+
+  // client (Nov 2026): the bottom progressive blur also stays on while the
+  // floating "+" is on — it no longer lives inside the bar container (which
+  // slides away on scroll); it shows while the bar OR the "+" is up, and
+  // still only while content sits under it (navBlurAnim)
+  const barShownAnim = tabTranslateY.interpolate({
+    inputRange: [0, 300],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+  const navBlurGate = Animated.add(barShownAnim, plusAnim).interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+  const navBlurOpacity = Animated.multiply(navBlurAnim, navBlurGate);
 
   useEffect(() => {
     setOptimisticActivePage(activePagerPage);
@@ -2314,6 +2425,38 @@ const CustomTabBar = ({ state, navigation }) => {
         </View>
       )}
 
+      {/* Figma nav container (Home-Feed 7981:4119): progressive background
+          blur (0 → 16 across the 32pt band above the bar, full under it)
+          + one linear #121212 0% (band top) → 100% (screen bottom)
+          — a frosted overlay over the content, and only while the page's
+          content sits under it (client rule). Drawn OUTSIDE the sliding bar
+          container so it also stays while the floating "+" is on (client,
+          Nov 2026).
+          Under the iOS 26 glass the dark fill is left out and the blur uses
+          the near-tint-free ultra-thin material: UIGlassEffect picks light
+          / dark from the luminance of the pixels behind it, and a dark
+          fill there kept it reading "dark" over light media. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.navProgressive,
+          {
+            // bar top = 50 + offset above the screen bottom (container
+            // 70 + offset, bar drawn 20 below its top): end the blur there
+            height: NAV_PROGRESSIVE_HEIGHT + tabBarBottomOffset - 10,
+            zIndex: 998,
+            opacity: navBlurOpacity,
+          },
+        ]}
+      >
+        <FooterProgressiveBlur
+          // the container already holds the 32pt band above the bar
+          fade={32}
+          overhang={0}
+          tintMode="linear"
+          fillAlpha={1}
+        />
+      </Animated.View>
       <Animated.View
         style={[
           styles.tabMainContainer,
@@ -2326,35 +2469,6 @@ const CustomTabBar = ({ state, navigation }) => {
           },
         ]}
       >
-        {/* Figma nav container (Home-Feed 7981:4119): progressive background
-            blur (0 → 16 across the 32pt band above the bar, full under it)
-            + one linear #121212 0% (band top) → 100% (screen bottom)
-            — a frosted overlay over the content, and only while the page's
-            content sits under it (client rule).
-            Under the iOS 26 glass the dark fill is left out and the blur uses
-            the near-tint-free ultra-thin material: UIGlassEffect picks light
-            / dark from the luminance of the pixels behind it, and a dark
-            fill there kept it reading "dark" over light media. */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.navProgressive,
-            {
-              // bar top = 50 + offset above the screen bottom (container
-              // 70 + offset, bar drawn 20 below its top): end the blur there
-              height: NAV_PROGRESSIVE_HEIGHT + tabBarBottomOffset - 10,
-              opacity: navBlurAnim,
-            },
-          ]}
-        >
-          <FooterProgressiveBlur
-            // the container already holds the 32pt band above the bar
-            fade={32}
-            overhang={0}
-            tintMode="linear"
-            fillAlpha={1}
-          />
-        </Animated.View>
         <BarShell
           style={[
             styles.tabContentContainer,

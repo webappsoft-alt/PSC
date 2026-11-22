@@ -116,6 +116,11 @@ const FinalizeProfile = () => {
         showsHorizontalScrollIndicator={false}
         style={styles.cardsScroll}
         contentContainerStyle={styles.cardsContent}
+        // client (Nov 2026): carousels never leave a card cropped at the
+        // screen edge — scroll snaps card by card (120 card + 8 gap)
+        snapToInterval={128}
+        snapToAlignment="start"
+        decelerationRate="fast"
       >
         {completionData.cards.map((item) => {
           return (
@@ -127,6 +132,13 @@ const FinalizeProfile = () => {
                   navigation.navigate("AddPicture");
                 } else if (item?.id == 6) {
                   navigation.navigate("VerifyIdentity", { fromProfile: true });
+                } else if (item?.id == 4) {
+                  // client (Nov 2026): LINK SOCIALS scrolls to the Links
+                  // (Socials) section of the edit form
+                  navigation.navigate("AccountInfo", {
+                    scrollTo: "socials",
+                    scrollStamp: Date.now(),
+                  });
                 } else {
                   navigation.navigate("AccountInfo");
                 }
@@ -199,11 +211,13 @@ const styles = StyleSheet.create({
   },
   cardsScroll: {
     marginTop: 20 - 4.2,
-    marginRight: -12,
+    // bleed to both screen edges so scrolled-away cards clip at the screen,
+    // not at the section's 12pt padding box
+    marginHorizontal: -12,
   },
   cardsContent: {
     gap: 8,
-    paddingRight: 12,
+    paddingHorizontal: 12,
   },
   card: {
     height: 132,

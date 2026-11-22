@@ -504,12 +504,18 @@ const Profile = ({ isFocusedPage }) => {
         <FinalizeProfile />
 
         {SORTABLE_TABS.includes(tab) && (
-          <ProfileSortRow
-            sortKey={sortKey}
-            onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
-            layout={postLayout}
-            onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
-          />
+          // the compact scrolled header carries its own sort row, so this
+          // one fades out with the text tabs — "Most Recent" never twice
+          <Animated.View
+            style={{ opacity: compact.anim ? compact.anim.textTabsOpacity : 1 }}
+          >
+            <ProfileSortRow
+              sortKey={sortKey}
+              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
+              layout={postLayout}
+              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
+            />
+          </Animated.View>
         )}
 
         <TabFade key={`tab-${tab}-${postLayout}`}>

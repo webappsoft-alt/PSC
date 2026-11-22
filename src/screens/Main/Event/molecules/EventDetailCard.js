@@ -26,7 +26,7 @@ const EventDetailCard = ({
     : "31";
 
   const startDateFormatted = item?.startDate
-    ? moment(item.startDate).format("DD MMMM").toUpperCase()
+    ? moment(item.startDate).format("DD MMM").toUpperCase()
     : "";
 
   const mainImage = item?.media?.[0]?.url;

@@ -448,7 +448,7 @@ const ShowDetail = () => {
       <View style={styles.page}>
         <ShowDetailSkeleton />
         <View style={[styles.header, { height: headerHeight, paddingTop: insets.top + 8 }]}>
-          <GlassBackButton fill={SHOWS.white16} color={SHOWS.white} fullOpacity onPress={() => navigation.goBack()} />
+          <GlassBackButton fill={SHOWS.white16} onPress={() => navigation.goBack()} />
         </View>
       </View>
     );
@@ -695,7 +695,7 @@ const ShowDetail = () => {
         ) : null}
 
         <BuyingProtection
-          onLearnMore={() => ToastMessage("Buying protection applies to every PSC purchase", "info")}
+          onLearnMore={() => ToastMessage("Every PSC purchase is protected", "info")}
         />
         <PromoCodeBlock
           promo={show?.promo}
@@ -758,7 +758,7 @@ const ShowDetail = () => {
           {/* solid PSC header with the progressive edge (as Conversation settings) */}
           <HeaderProgressiveBlur color={SHOWS.section} />
         </Animated.View>
-        <GlassBackButton fill={SHOWS.white16} color={SHOWS.white} fullOpacity onPress={() => navigation.goBack()} />
+        <GlassBackButton fill={SHOWS.white16} onPress={() => navigation.goBack()} />
         <Fit
           size={20}
           box={14}

@@ -1,5 +1,11 @@
 import { BlurView } from "@react-native-community/blur";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Dimensions,
@@ -11,6 +17,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Reanimated, {
@@ -23,6 +30,8 @@ import fonts from "../assets/fonts";
 import { useTheme } from "../contexts/ThemeContext";
 import { COLORS } from "../utils/COLORS";
 import CustomText from "./CustomText";
+import GlobalToast from "./GlobalToast";
+import { HEADER_ICON_OPACITY, splitAlpha } from "./HeaderIconButton";
 import Icons from "./Icons";
 import UserBadge from "./UserBadge";
 
@@ -183,63 +192,80 @@ const FloatingSheet = ({
                     blurAmount={6}
                     reducedTransparencyFallbackColor="#2A2A2A"
                   />
-                  <Reanimated.View style={morph && measured ? [styles.morphCard, cardStyle] : null}>
-                  <View
-                    onLayout={morph ? onInnerLayout : undefined}
-                    style={[
-                      styles.inner,
-                      { backgroundColor: colors.background, gap },
-                      innerStyle,
-                      morph && measured && styles.morphInner,
-                    ]}
+                  <Reanimated.View
+                    style={
+                      morph && measured ? [styles.morphCard, cardStyle] : null
+                    }
                   >
-                    <StepWrap morph={morph} gap={gap} style={stepStyle}>
-                    {/* Figma text boxes are tight (subtitle box 10pt), so the
+                    <View
+                      onLayout={morph ? onInnerLayout : undefined}
+                      style={[
+                        styles.inner,
+                        { backgroundColor: colors.background, gap },
+                        innerStyle,
+                        morph && measured && styles.morphInner,
+                      ]}
+                    >
+                      <StepWrap morph={morph} gap={gap} style={stepStyle}>
+                        {/* Figma text boxes are tight (subtitle box 10pt), so the
                         20pt gap reads as subtitle-centre → next-centre 30pt.
                         RN line boxes are taller; pull the next block up. */}
-                    {header ? (
-                      header
-                    ) : (
-                    <View style={{ marginBottom: subtitle ? subtitleTrim : 0 }}>
-                      <View
-                        style={[
-                          styles.header,
-                          // Figma repost/share header: pad L16 (inner is 12)
-                          titleSize === "sm" && { paddingLeft: 4 },
-                        ]}
-                      >
-                        <CustomText
-                          label={title}
-                          // Figma: SemiBold 24 / 120% / −2% (lg)
-                          // Figma: SemiBold 16 / 120% / −2% (sm)
-                          fontSize={titleSize === "sm" ? 16 : 24}
-                          letterSpacing={titleSize === "sm" ? -0.32 : -0.48}
-                          fontFamily={fonts.semiBold}
-                          color={colors.text}
-                        />
-                        <SheetCloseButton onPress={onDismiss} size={closeIconSize} color={closeIconColor} />
-                      </View>
-                      {subtitle ? (
-                        <CustomText
-                          label={subtitle}
-                          // Figma: Medium 14 / −0.5px @64%
-                          fontSize={14}
-                          letterSpacing={-0.5}
-                          fontFamily={fonts.medium}
-                          color={COLORS.gray64}
-                        />
-                      ) : null}
+                        {header ? (
+                          header
+                        ) : (
+                          <View
+                            style={{
+                              marginBottom: subtitle ? subtitleTrim : 0,
+                            }}
+                          >
+                            <View
+                              style={[
+                                styles.header,
+                                // Figma repost/share header: pad L16 (inner is 12)
+                                titleSize === "sm" && { paddingLeft: 4 },
+                              ]}
+                            >
+                              <CustomText
+                                label={title}
+                                // Figma: SemiBold 24 / 120% / −2% (lg)
+                                // Figma: SemiBold 16 / 120% / −2% (sm)
+                                fontSize={titleSize === "sm" ? 16 : 24}
+                                letterSpacing={
+                                  titleSize === "sm" ? -0.32 : -0.48
+                                }
+                                fontFamily={fonts.semiBold}
+                                color={colors.text}
+                              />
+                              <SheetCloseButton
+                                onPress={onDismiss}
+                                size={closeIconSize}
+                                color={closeIconColor}
+                              />
+                            </View>
+                            {subtitle ? (
+                              <CustomText
+                                label={subtitle}
+                                // Figma: Medium 14 / −0.5px @64%
+                                fontSize={14}
+                                letterSpacing={-0.5}
+                                fontFamily={fonts.medium}
+                                color={COLORS.gray64}
+                              />
+                            ) : null}
+                          </View>
+                        )}
+                        {children}
+                      </StepWrap>
                     </View>
-                    )}
-                    {children}
-                    </StepWrap>
-                  </View>
                   </Reanimated.View>
                 </View>
               </Animated.View>
             </TouchableWithoutFeedback>
           </KeyboardAvoidingView>
         </TouchableWithoutFeedback>
+        {/* toasts fired while the sheet is open render in the modal's own
+            window, above the blur, instead of behind it */}
+        <GlobalToast />
       </View>
     </Modal>
   );
@@ -247,10 +273,19 @@ const FloatingSheet = ({
 
 /** Step-morph sheets wrap their content to fade it; others render as before. */
 const StepWrap = ({ morph, gap, style, children }) =>
-  morph ? <Reanimated.View style={[{ gap }, style]}>{children}</Reanimated.View> : <>{children}</>;
+  morph ? (
+    <Reanimated.View style={[{ gap }, style]}>{children}</Reanimated.View>
+  ) : (
+    <>{children}</>
+  );
 
 /** Figma sheet footer: Reset All (white 4%) + Confirm (white), h48 r100. */
-export const SheetActions = ({ onReset, onConfirm, confirmLabel = "Confirm", resetLabel = "Reset All" }) => {
+export const SheetActions = ({
+  onReset,
+  onConfirm,
+  confirmLabel = "Confirm",
+  resetLabel = "Reset All",
+}) => {
   const { colors } = useTheme();
   return (
     <View style={styles.actions}>
@@ -297,24 +332,64 @@ export const SheetSectionLabel = ({ label }) => (
 );
 
 /** Figma: 32px translucent circle with a 18px icon (close / more / person_add). */
-export const SheetIconButton = ({ name, onPress, family = "MaterialSymbolsRounded", size = 18, color }) => {
+export const SheetIconButton = ({
+  name,
+  onPress,
+  family = "MaterialSymbolsRounded",
+  size = 18,
+  color,
+}) => {
   const { colors, isDark } = useTheme();
   // "muted" = Figma Chat sheets: icon @64%
-  const iconColor = color === "muted" ? (isDark ? "rgba(255, 255, 255, 0.64)" : "rgba(18, 18, 18, 0.64)") : color;
+  const iconColor =
+    color === "muted"
+      ? isDark
+        ? "rgba(255, 255, 255, 0.64)"
+        : "rgba(18, 18, 18, 0.64)"
+      : color;
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.7}
       style={[styles.close, { backgroundColor: colors.surfaceAlt }]}
     >
-      <Icons family={family} name={name} size={size} color={iconColor || colors.text} />
+      <Icons
+        family={family}
+        name={name}
+        size={size}
+        color={iconColor || colors.text}
+      />
     </TouchableOpacity>
   );
 };
 
-export const SheetCloseButton = ({ onPress, size, color }) => (
-  <SheetIconButton name="close" onPress={onPress} size={size || 18} color={color} />
-);
+/**
+ * Sheet close (Figma Filters sheet: 32 circle, `close` @64%): idle glyph at
+ * its Figma strength (64%, or the alpha of `color`), pure white / ink while
+ * pressed — same rule as the back button.
+ */
+export const SheetCloseButton = ({ onPress, size, color }) => {
+  const { colors, isDark } = useTheme();
+  const [pressed, setPressed] = useState(false);
+  const base = color && color !== "muted" ? color : isDark ? "#FFFFFF" : "#121212";
+  const { color: glyph, alpha } = splitAlpha(base);
+  const idle = alpha != null ? alpha : HEADER_ICON_OPACITY.inactive;
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      style={[styles.close, { backgroundColor: colors.surfaceAlt }]}
+    >
+      <View style={{ opacity: pressed ? 1 : idle }}>
+        <Icons family="MaterialSymbolsRounded" name="close" size={size || 18} color={glyph} />
+      </View>
+    </Pressable>
+  );
+};
 
 /**
  * Figma "Post-more-options" / "Post-creator-summary" header: 32 avatar · gap 8 ·
@@ -334,11 +409,7 @@ export const SheetUserHeader = ({
   const Wrapper = onPressUser ? TouchableOpacity : View;
   return (
     <View style={[styles.header, styles.userHeader]}>
-      <Wrapper
-        activeOpacity={0.7}
-        onPress={onPressUser}
-        style={styles.userRow}
-      >
+      <Wrapper activeOpacity={0.7} onPress={onPressUser} style={styles.userRow}>
         {avatar ? (
           <Image source={{ uri: avatar }} style={styles.avatar} />
         ) : (
@@ -459,7 +530,11 @@ export const SheetOptionRow = ({
 };
 
 /** Figma: full-width white Confirm button, h48 r100, Medium 16. */
-export const SheetPrimaryButton = ({ label = "Confirm", onPress, disabled }) => (
+export const SheetPrimaryButton = ({
+  label = "Confirm",
+  onPress,
+  disabled,
+}) => (
   <TouchableOpacity
     activeOpacity={0.8}
     onPress={onPress}

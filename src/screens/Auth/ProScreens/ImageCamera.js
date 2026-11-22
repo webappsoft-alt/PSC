@@ -179,8 +179,6 @@ const ImageCamera = ({ onCapture, onClose }) => {
                 onPress={onClose}
                 fill="transparent"
                 iconSize={20}
-                color="#FFFFFF"
-                fullOpacity
                 backdrop={
                   <BlurView
                     blurType="dark"

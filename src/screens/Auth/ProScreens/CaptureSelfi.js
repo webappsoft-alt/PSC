@@ -135,8 +135,6 @@ const CaptureSelfi = () => {
           onPress={handleBack}
           fill="#FFFFFF29"
           iconSize={26}
-          color={COLORS.white}
-          fullOpacity
           style={styles.backIcon}
         />
         <CustomText

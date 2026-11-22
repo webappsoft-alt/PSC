@@ -1,4 +1,5 @@
 import { BlurView } from "@react-native-community/blur";
+import { RichCaptionText, renderRichText } from "../../../components/RichCaption";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import LottieView from "lottie-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
+  Text,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
@@ -655,8 +657,15 @@ const CommentScreen = ({ route }) => {
               <Image source={Images.moreIcon} style={[styles.moreIcon, { tintColor: colors.text }]} />
             </View>
           </View>
-          <CustomText
-            label={description}
+          {/* caption effects (components/RichCaption) */}
+          <RichCaptionText
+            text={Array.isArray(description) ? description[0] || "" : String(description || "")}
+            render={(t) =>
+              renderRichText(t, {
+                color: colors.text,
+                onHashtag: (tag) => navigation.navigate("PostFilter", { hashtag: tag }),
+              })
+            }
             fontSize={16}
             color={colors.textSecondary}
             marginTop={8}

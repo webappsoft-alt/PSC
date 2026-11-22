@@ -1,4 +1,5 @@
 import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
+import { normalizeTag } from "../../../utils/feedTags";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
@@ -459,6 +460,11 @@ const CreatePost = ({ route }) => {
     transformedPost?.collaborators ||
       (route?.params?.mentionUser?._id ? [route.params.mentionUser] : []),
   );
+  // Profile "Mention": the person shows inside the WHAT'S HAPPENING box as
+  // a chip with their picture and name (client, Nov 2026)
+  const [mentionChipUser, setMentionChipUser] = useState(
+    route?.params?.mentionUser?._id ? route.params.mentionUser : null,
+  );
   const [sponsors, setSponsors] = useState(transformedPost?.sponsors || []);
   // a new poll opens with its default starting / ending date + hour
   const [pollDefaults] = useState(() => (isPoll ? pollDefaultDates() : null));
@@ -815,14 +821,18 @@ const CreatePost = ({ route }) => {
       // Check if already have 3 tags
       if (hashtags.length >= 3) {
         ToastMessage(
-          "You can only add up to 3 tags. Remove a tag to add a new one.",
+          "3 tags maximum",
           "error",
         );
         return;
       }
 
-      // Remove '#' if user added it, we'll add it when displaying
-      const tag = currentHashtag.trim().replace("#", "");
+      // tags are lowercase with no spaces (client): "Elon MuSk" → "elonmusk"
+      const tag = normalizeTag(currentHashtag);
+      if (!tag) {
+        setCurrentHashtag("");
+        return;
+      }
 
       // Check if hashtag already exists
       if (!hashtags.includes(tag)) {
@@ -830,6 +840,32 @@ const CreatePost = ({ route }) => {
       }
       setCurrentHashtag("");
     }
+  };
+
+  // Comma or Enter ends a tag (several comma-separated parts → several tags,
+  // max 3). Spaces can be typed and are removed when the tag is added, so
+  // "Elon MuSk," → #elonmusk (client: tags are lowercase, no spaces).
+  const handleHashtagInput = (text) => {
+    if (!text.includes(",")) {
+      setCurrentHashtag(text.replace(/#/g, ""));
+      return;
+    }
+    const pieces = text.split(",");
+    const rest = pieces.pop(); // after the last comma: still typing
+    let next = [...hashtags];
+    let full = false;
+    pieces.forEach((piece) => {
+      const tag = normalizeTag(piece);
+      if (!tag || next.includes(tag)) return;
+      if (next.length >= 3) {
+        full = true;
+        return;
+      }
+      next.push(tag);
+    });
+    if (next.length !== hashtags.length) setHashtags(next);
+    if (full) ToastMessage("3 tags maximum", "error");
+    setCurrentHashtag(rest.replace(/#/g, "").replace(/^\s+/, ""));
   };
 
   const handleRemoveHashtag = (index) => {
@@ -1235,6 +1271,15 @@ const CreatePost = ({ route }) => {
                 publishPost
                 enableMentionHighlight
                 mentionNames={textMentions.map((m) => m.name)}
+                mentionChips={mentionChipUser ? [mentionChipUser] : []}
+                onRemoveMentionChip={() => {
+                  setCollaborators((prev) =>
+                    prev.filter(
+                      (u) => String(u?._id) !== String(mentionChipUser?._id),
+                    ),
+                  );
+                  setMentionChipUser(null);
+                }}
                 onMicPress={dictation.toggle}
                 micActive={dictation.listening}
               />
@@ -1718,7 +1763,8 @@ const CreatePost = ({ route }) => {
             <View style={styles.hashtagInput}>
               <CustomInput
                 value={currentHashtag}
-                onChangeText={setCurrentHashtag}
+                // comma / Enter adds the tag (spaces removed, lowercase)
+                onChangeText={handleHashtagInput}
                 placeholder="Add hashtag"
                 onSubmitEditing={handleAddHashtag}
                 withLabel={"Hashtags"}

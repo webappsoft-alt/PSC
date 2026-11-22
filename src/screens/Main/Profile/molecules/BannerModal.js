@@ -274,7 +274,8 @@ const BannerModal = ({ isVisible, onClose, user, onHidePress }) => {
                   fontSize={15}
                 />
                 <CustomText
-                  label={isHidden ? "Show User’s banner" : "Hide User’s banner"}
+                  // client: the person's name, never "User"
+                  label={`${isHidden ? "Show" : "Hide"} ${user?.firstName || username}’s banner`}
                   color={colors.textSecondary}
                   fontSize={14}
                   marginTop={2}

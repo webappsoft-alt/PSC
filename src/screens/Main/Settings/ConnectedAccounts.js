@@ -63,7 +63,7 @@ const ConnectedAccounts = () => {
   const handleAccountSelect = async (account) => {
     if (loadingId) return;
     if (!account?.refreshToken) {
-      ToastMessage("Session expired. Please sign in with password.", "error");
+      ToastMessage("Session expired", "error");
       navigation.navigate("Login");
       return;
     }
@@ -137,7 +137,7 @@ const ConnectedAccounts = () => {
     } catch (error) {
       console.log("Error refreshing token:", error);
       ToastMessage(
-        "Failed to sign in with this account. Please log in again.",
+        "Sign-in failed",
         "error"
       );
     } finally {

@@ -78,10 +78,16 @@ export const getToken = async () => {
 export const uploadAndGetUrl = async (file) => {
   try {
     const formData = new FormData();
+    // react-native-image-crop-picker returns `mime` / `filename` (not
+    // `type` / `name`): send the real type so a transparent PNG stays a PNG
+    const mime = file?.type || file?.mime || "image/jpeg";
     formData.append("image", {
       uri: file?.path || file?.fileCopyUri || file?.uri || "",
-      type: file?.type || "image/jpeg",
-      name: file?.name || "photo.jpg",
+      type: mime,
+      name:
+        file?.name ||
+        file?.filename ||
+        (mime === "image/png" ? "photo.png" : "photo.jpg"),
     });
     const res = await axios.post(
       `${endPoints.BASE_URL}upload-image`,
@@ -638,7 +644,7 @@ export const formatTime = (dateString) => {
 export const formatDate = (dateString) => {
   const date = new Date(dateString);
   return new Intl.DateTimeFormat("en-US", {
-    month: "long",
+    month: "short",
     day: "numeric",
     year: "numeric",
   }).format(date);
@@ -666,7 +672,7 @@ export const formatRelativeDate = (dateString) => {
   } else if (isYesterday) {
     return "Yesterday";
   } else {
-    const options = { month: "long", day: "numeric", year: "numeric" };
+    const options = { month: "short", day: "numeric", year: "numeric" };
     return date.toLocaleDateString(undefined, options);
   }
 };

@@ -2325,8 +2325,6 @@ const MeetingView = ({
               <GlassBackButton
                 onPress={leaveMeeting}
                 iconSize={16}
-                color={COLORS.white}
-                fullOpacity
                 style={styles.headerCircle}
               />
 

@@ -765,19 +765,28 @@ const CustomModalGooglePlaces = ({
         onPress={() => handlePredictionPress(item)}
         disabled={isLoadingCurrentLocation}
       >
-        <View style={styles.row}>
-          <View style={{}}>
+        <View style={[styles.row, { flex: 1, paddingRight: 8 }]}>
+          <View style={{ flex: 1 }}>
             <CustomText
-              label={item?.description || item?.address}
+              label={
+                item?.structured_formatting?.main_text ||
+                item?.description ||
+                item?.address
+              }
               fontFamily={fonts.medium}
               fontSize={16}
+              letterSpacing={-0.5}
+              numberOfLines={1}
             />
             <CustomText
               label={
                 item?.structured_formatting?.secondary_text || item?.city || ""
               }
               fontFamily={fonts.medium}
+              fontSize={14}
+              letterSpacing={-0.5}
               color={colors.textSecondary}
+              numberOfLines={1}
             />
           </View>
         </View>

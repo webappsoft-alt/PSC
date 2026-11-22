@@ -269,7 +269,7 @@ const SelectShow = ({ route }) => {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search your shows..."
+            placeholder="Sci-Fi..."
             placeholderTextColor={SHOWS.white48}
             selectionColor={SHOWS.gold}
             autoCorrect={false}

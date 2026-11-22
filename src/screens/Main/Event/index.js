@@ -21,7 +21,9 @@ import ScreenWrapper, {
   ScreenHeaderSpacer,
   ScreenFlatList,
 } from "../../../components/ScreenWrapper";
+import GlassBackButton from "../../../components/GlassBackButton";
 import SearchInput from "../../../components/SearchInput";
+import TopicChips from "../SearchScreen/molecules/TopicChips";
 import TopTab from "../../../components/TopTab";
 import { useTabBarVisibility } from "../../../navigation/TabStack";
 import { get } from "../../../services/ApiRequest";
@@ -215,12 +217,22 @@ const Event = () => {
         <View style={{ paddingHorizontal: 12 }}>
           {/* Search bar with filter badge */}
           <View>
+            {/* Figma Events (7989:6494): search pill 40 + the filter as the
+                shared glass circle (40, white 4% + blur, `tune` 20 @64%) —
+                it works, so it is never drawn in a disabled grey (client) */}
             <SearchInput
               placeholder={"Search event..."}
               isCross
               isChange
-              source={Images.filterOutline}
-              CrossPressBack={() => setOpenFilter(true)}
+              height={40}
+              rightAccessory={
+                <GlassBackButton
+                  icon="tune"
+                  iconSize={20}
+                  onPress={() => setOpenFilter(true)}
+                  accessibilityLabel="Filters"
+                />
+              }
             />
             {isFilterActive && (
               <View style={styles.filterBadge} pointerEvents="none" />
@@ -295,47 +307,15 @@ const Event = () => {
             </View>
           )}
 
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingVertical: 12,
-            }}
-          >
-            <TouchableOpacity
-              onPress={() => setTab(null)}
-              activeOpacity={0.7}
-              style={{
-                backgroundColor: tab === null ? colors.text : colors.white04,
-                height: 34,
-                width: 40,
-                justifyContent: "center",
-                alignItems: "center",
-                borderRadius: 8,
-              }}
-            >
-              <Icons
-                family="MaterialCommunityIcons"
-                name="compass"
-                size={22}
-                color={
-                  tab === null
-                    ? isDark
-                      ? COLORS.black
-                      : colors.background
-                    : colors.text
-                }
-              />
-            </TouchableOpacity>
-            <TopTab
-              rounded
-              tab={tab}
-              setTab={setTab}
-              borderRadius={8}
-              tabNames={TAB_NAMES}
-            />
-          </View>
+          {/* client: "Tabs use now the same as Feed across all the app" —
+              the shared Feed chips (For You pill + uppercase italic topics),
+              bleeding to the screen edge like the Feed's chip row */}
+          <TopicChips
+            topics={TAB_NAMES}
+            value={tab === null ? null : TAB_NAMES[tab]}
+            onChange={(t) => setTab(t == null ? null : TAB_NAMES.indexOf(t))}
+            style={styles.chipsRow}
+          />
         </View>
       )}
     >
@@ -350,11 +330,12 @@ const Event = () => {
         }
         renderItem={({ item, index }) =>
           loading ? (
-            <EventDetailCardSkeleton borderTopWidth={index === 0 ? 6 : 4} />
+            // client: 1px between the header and every section
+            <EventDetailCardSkeleton borderTopWidth={1} />
           ) : (
             <EventDetailCard
               item={item}
-              borderTopWidth={index === 0 ? 6 : 4}
+              borderTopWidth={1}
               onCardPress={() =>
                 navigation.navigate("EventDetail", { id: item._id })
               }
@@ -445,6 +426,11 @@ const createStyles = (colors, isDark) =>
       zIndex: 10,
       borderWidth: 1.5,
       borderColor: isDark ? COLORS.black : colors.background,
+    },
+    chipsRow: {
+      marginHorizontal: -12,
+      paddingVertical: 12,
+      flexGrow: 0,
     },
     activeFiltersRow: {
       flexDirection: "row",

@@ -1,7 +1,7 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { Formik } from "formik";
 import moment from "moment";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +18,7 @@ import CustomButton from "../../../components/CustomButton";
 import CustomDatePicker from "../../../components/CustomDatePicker";
 import CustomDropdown from "../../../components/CustomDropdown";
 import CustomInput from "../../../components/CustomInput";
+import CustomModalGooglePlaces from "../../../components/CustomModalGooglePlaces";
 import CustomPhoneInput from "../../../components/CustomPhoneInput";
 import CustomText from "../../../components/CustomText";
 import Divider from "../../../components/Divider";
@@ -29,6 +30,7 @@ import ScreenWrapper, {
   ScreenHeaderSpacer,
   ScreenFlatList,
   ScreenFooterSpacer,
+  useScreenHeaderInset,
 } from "../../../components/ScreenWrapper";
 import UploadImageCustom from "../../../components/UploadImageCustom";
 import { put } from "../../../services/ApiRequest";
@@ -82,6 +84,702 @@ const validationSchema = Yup.object().shape({
   mentionCollaborate: Yup.string(),
 });
 
+// Module-level (stable identity). Declared inside AccountInfo it was a NEW
+// component type on every render: React remounted the whole form, the list
+// jumped back to the top mid-scroll and the Links scroll was thrown away
+// (recordings, Nov 20).
+const AccountInfoForm = ({
+  values,
+  errors,
+  touched,
+  handleChange,
+  handleBlur,
+  setFieldValue,
+  navigation,
+  renderHeader,
+  accountTypes,
+  categories,
+  genders,
+  countries,
+  degrees,
+  privacyOptions,
+  colors,
+  handledScrollStampRef,
+}) => {
+  const route = useRoute();
+  const listRef = useRef(null);
+  // CITY opens the app's location screen (cities only — client, Nov 2026)
+  const [cityPickerVisible, setCityPickerVisible] = useState(false);
+
+  // full-screen country select pops back with the pick
+  useEffect(() => {
+    const picked = route?.params?.pickedCountry;
+    if (picked) {
+      setFieldValue("country", picked);
+      navigation.setParams({ pickedCountry: undefined });
+    }
+  }, [route?.params?.pickedCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const formData = [
+    {
+      id: "accountType",
+      type: "dropdown",
+      label: "ACCOUNT TYPE",
+      value: values.accountType,
+      setValue: (val) => setFieldValue("accountType", val),
+      data: accountTypes,
+    },
+    {
+      id: "category",
+      type: "dropdown",
+      label: "CATEGORY",
+      value: values.category,
+      setValue: (val) => setFieldValue("category", val),
+      data: categories,
+    },
+    {
+      id: "membership",
+      type: "membershipRow",
+      label: "OFFER A MEMBERSHIP",
+      value: values.offerMembership,
+    },
+    {
+      id: "aboutMeHeader",
+      type: "sectionHeader",
+      title: "About Me",
+    },
+    {
+      id: "aboutMeInfo",
+      type: "info",
+      text: "Introduce yourself. Who are you, where do you live and what do you love? Profiles with great descriptions get more attention. Don't worry about language; our app will translate it for you.",
+    },
+    {
+      id: "aboutMe",
+      type: "aboutMe",
+      label: "TELL US MORE ABOUT YOU",
+      value: values.aboutMe,
+      setValue: handleChange("aboutMe"),
+      placeholder: "Tell us about yourself...",
+      cardInfo: `${values.aboutMe.length}/200 characters.`,
+      error: touched.aboutMe && errors.aboutMe ? errors.aboutMe : undefined,
+    },
+    {
+      id: "mainInfoHeader",
+      type: "sectionHeader",
+      title: "Main Information",
+    },
+    {
+      id: "country",
+      type: "dropdown",
+      label: "COUNTRY OF RESIDENCE",
+      value: values.country,
+      setValue: (val) => setFieldValue("country", val),
+      data: countries,
+      // client (Nov 2026): country uses the full-screen select screen
+      // (Figma Select-* pattern), never the option modal
+      onPress: () =>
+        navigation.navigate("SelectJobTitle", {
+          options: countries,
+          placeholder: "Search a country...",
+          returnTo: "AccountInfo",
+          paramKey: "pickedCountry",
+          value: values.country,
+        }),
+      cardInfo: "186 days Spent in this country",
+      error: touched.country && errors.country ? errors.country : undefined,
+    },
+    {
+      id: "city",
+      type: "dropdown",
+      label: "CITY",
+      value: values.city,
+      data: [],
+      // client (Nov 2026): city opens the usual location screen (already
+      // filtered to cities, no streets)
+      onPress: () => setCityPickerVisible(true),
+      cardInfo: `${values.city.length}/27 characters`,
+      error: touched.city && errors.city ? errors.city : undefined,
+    },
+    {
+      id: "firstName",
+      type: "input",
+      label: "FULL FIRSTNAME",
+      value: values.firstName,
+      setValue: handleChange("firstName"),
+      cardInfo: `${values.firstName.length}/27 characters`,
+      error:
+        touched.firstName && errors.firstName ? errors.firstName : undefined,
+    },
+    {
+      id: "surname",
+      type: "input",
+      label: "FULL SURNAME",
+      value: values.surname,
+      setValue: handleChange("surname"),
+      cardInfo: `${values.surname.length}/27 characters`,
+      error: touched.surname && errors.surname ? errors.surname : undefined,
+    },
+    {
+      id: "gender",
+      type: "dropdown",
+      label: "GENDER",
+      value: values.gender,
+      setValue: (val) => setFieldValue("gender", val),
+      data: genders,
+      error: touched.gender && errors.gender ? errors.gender : undefined,
+    },
+    {
+      id: "username",
+      type: "input",
+      label: "USERNAME",
+      value: values.username,
+      setValue: handleChange("username"),
+      cardInfo: "Should be Unique",
+      error:
+        touched.username && errors.username ? errors.username : undefined,
+      disabled: true,
+    },
+    {
+      id: "birthDate",
+      type: "datePicker",
+      label: "BIRTH DATE",
+      value: values.birthDate,
+      setValue: (val) => setFieldValue("birthDate", val),
+      // client: 16+ only (the backend rejects a younger date too)
+      maxDate: moment().subtract(16, "years").toDate(),
+      verified: true,
+      verifiedText: "Valid legal age.",
+    },
+    {
+      id: "contactInfoHeader",
+      type: "sectionHeader",
+      title: "Contact information",
+    },
+    {
+      id: "phoneNumber",
+      type: "phoneInput",
+      label: "PHONE NUMBER",
+      value: values.phoneNumber,
+      verified: true,
+      verifiedText: "Verified phone number.",
+      setValue: (val) => setFieldValue("phoneNumber", val),
+      error:
+        touched.phoneNumber && errors.phoneNumber
+          ? errors.phoneNumber
+          : undefined,
+    },
+    {
+      id: "emailAddress",
+      type: "verified",
+      label: "EMAIL ADDRESS",
+      value: values.emailAddress,
+      setValue: handleChange("emailAddress"),
+      verified: true,
+      verifiedText: "Verified email address.",
+      error:
+        touched.emailAddress && errors.emailAddress
+          ? errors.emailAddress
+          : undefined,
+      disabled: true,
+    },
+    {
+      id: "occupationHeader",
+      type: "sectionHeader",
+      title: "Occupation",
+    },
+    {
+      id: "companyName",
+      type: "input",
+      label: "COMPANY NAME",
+      value: values.companyName,
+      setValue: handleChange("companyName"),
+      placeholder: "Enter company name",
+      marginBottom: 12,
+      error:
+        touched.companyName && errors.companyName
+          ? errors.companyName
+          : undefined,
+    },
+    {
+      id: "jobTitle",
+      type: "input",
+      label: "JOB TITLE",
+      value: values.jobTitle,
+      setValue: handleChange("jobTitle"),
+      placeholder: "Enter job title",
+      marginBottom: 12,
+      error:
+        touched.jobTitle && errors.jobTitle ? errors.jobTitle : undefined,
+    },
+    {
+      id: "startingDate",
+      type: "datePicker",
+      label: "STARTING DATE",
+      value: values.startingDate,
+      setValue: (val) => setFieldValue("startingDate", val),
+    },
+    {
+      id: "educationHeader",
+      type: "sectionHeader",
+      title: "Education",
+    },
+    {
+      id: "schoolName",
+      type: "input",
+      label: "SCHOOL NAME",
+      value: values.schoolName,
+      setValue: handleChange("schoolName"),
+      placeholder: "Enter school name",
+      marginBottom: 12,
+      cardInfo: `${(values.schoolName || "").length}/27 characters`,
+      error:
+        touched.schoolName && errors.schoolName
+          ? errors.schoolName
+          : undefined,
+    },
+    {
+      id: "primaryMajor",
+      type: "input",
+      label: "PRIMARY MAJOR",
+      value: values.primaryMajor,
+      setValue: handleChange("primaryMajor"),
+      placeholder: "Enter primary major",
+      marginBottom: 12,
+      error:
+        touched.primaryMajor && errors.primaryMajor
+          ? errors.primaryMajor
+          : undefined,
+    },
+    {
+      id: "secondaryMajor",
+      type: "input",
+      label: "SECONDARY MAJOR",
+      value: values.secondaryMajor,
+      setValue: handleChange("secondaryMajor"),
+      placeholder: "Enter secondary major",
+      marginBottom: 12,
+      error:
+        touched.secondaryMajor && errors.secondaryMajor
+          ? errors.secondaryMajor
+          : undefined,
+    },
+    {
+      id: "degree",
+      type: "dropdown",
+      label: "DEGREE",
+      value: values.degree,
+      setValue: (val) => setFieldValue("degree", val),
+      placeholder: "Select degree",
+      data: degrees,
+      error: touched.degree && errors.degree ? errors.degree : undefined,
+    },
+    {
+      id: "graduationYear",
+      type: "datePicker",
+      label: "GRADUATION YEAR",
+      value: values.graduationYear,
+      setValue: (val) => setFieldValue("graduationYear", val),
+    },
+    {
+      id: "privacyHeader",
+      type: "sectionHeader",
+      title: "Privacy",
+    },
+    {
+      id: "privacyDescription",
+      type: "sectionDescription",
+      text: "You can fine tune these settings to create a better experience for you on Linkable.",
+    },
+    {
+      id: "whoCanSeeProfile",
+      type: "privacyDropdown",
+      label: "WHO CAN SEE MY PROFILE",
+      value: values.whoCanSeeProfile,
+      setValue: (val) => setFieldValue("whoCanSeeProfile", val),
+      data: privacyOptions,
+      infoText: "Manage who can view your profile.",
+      error:
+        touched.whoCanSeeProfile && errors.whoCanSeeProfile
+          ? errors.whoCanSeeProfile
+          : undefined,
+    },
+    {
+      id: "interactWithPosts",
+      type: "privacyDropdown",
+      label: "INTERACT WITH MY POSTS",
+      value: values.interactWithPosts,
+      setValue: (val) => setFieldValue("interactWithPosts", val),
+      data: privacyOptions,
+      infoText: "Manage visibility over likes,comments, reposts & shares.",
+      error:
+        touched.interactWithPosts && errors.interactWithPosts
+          ? errors.interactWithPosts
+          : undefined,
+    },
+    {
+      id: "mentionCollaborate",
+      type: "privacyDropdown",
+      label: "MENTION/COLLABORATE",
+      value: values.mentionCollaborate,
+      setValue: (val) => setFieldValue("mentionCollaborate", val),
+      data: privacyOptions,
+      infoText: "Username has invited you to collaborat in a post!",
+      error:
+        touched.mentionCollaborate && errors.mentionCollaborate
+          ? errors.mentionCollaborate
+          : undefined,
+    },
+    {
+      id: "socialsHeader",
+      type: "sectionHeader",
+      title: "Socials",
+    },
+    {
+      id: "jokerProfile",
+      type: "socialProfile",
+      label: "Joker Profile",
+      value: values.jokerProfile,
+      setValue: (val) => setFieldValue("jokerProfile", val),
+    },
+    {
+      id: "linkableProfile",
+      type: "socialProfile",
+      label: "Linkable Profile",
+      value: values.linkableProfile,
+      setValue: (val) => setFieldValue("linkableProfile", val),
+    },
+    {
+      id: "moveProfile",
+      type: "socialProfile",
+      label: "move Profile",
+      value: values.moveProfile,
+      setValue: (val) => setFieldValue("moveProfile", val),
+    },
+    {
+      id: "bandMateProfile",
+      type: "socialProfile",
+      label: "BandMate Profile",
+      value: values.bandMateProfile,
+      setValue: (val) => setFieldValue("bandMateProfile", val),
+    },
+  ];
+
+  const renderItem = ({ item }) => {
+    switch (item.type) {
+      case "dropdown":
+        return (
+          <CustomDropdown
+            withLabel={item.label}
+            value={item.value}
+            setValue={item.setValue}
+            data={item.data}
+            placeholder={item.placeholder}
+            cardInfo={item.cardInfo}
+            marginBottom={12}
+            error={item.error}
+            onPress={item.onPress}
+          />
+        );
+
+      case "membershipRow":
+        return (
+          <>
+            <TouchableOpacity style={styles.membershipRow}>
+              <View>
+                <CustomText
+                  label={item.label}
+                  fontSize={12}
+                  fontFamily={fonts.medium}
+                  color={colors.textSecondary}
+                  textTransform="uppercase"
+                  marginBottom={4}
+                />
+                <CustomText
+                  label={item.value}
+                  fontSize={16}
+                  fontFamily={fonts.regular}
+                />
+              </View>
+              <Icons
+                family="Feather"
+                name="chevron-right"
+                size={20}
+                color={colors.textSecondary}
+              />
+            </TouchableOpacity>
+            <ErrorComponent
+              marginTop={1}
+              errorTitle={
+                "Offer original & exclusive content to your beloved fans in exchange of financial support."
+              }
+            />
+          </>
+        );
+
+      case "info":
+        return (
+          <CustomText
+            label={item.text}
+            fontSize={14}
+            color={colors.textSecondary}
+            marginBottom={16}
+          />
+        );
+
+      case "aboutMe":
+        return (
+          <CustomInput
+            withLabel={item.label}
+            value={item.value}
+            onChangeText={item.setValue}
+            onBlur={handleBlur("aboutMe")}
+            multiline
+            height={120}
+            placeholder={item.placeholder}
+            cardInfo={item.cardInfo}
+            marginBottom={8}
+            error={item.error}
+          />
+        );
+
+      case "sectionHeader":
+        return (
+          <>
+            <Divider marginVertical={14} color={COLORS.white04} />
+            <CustomText
+              label={item.title}
+              fontSize={16}
+              fontFamily={fonts.medium}
+              marginBottom={8}
+            />
+          </>
+        );
+
+      case "input":
+        return (
+          <CustomInput
+            withLabel={item.label}
+            value={item.value}
+            onChangeText={item.setValue}
+            onBlur={handleBlur(item.id)}
+            placeholder={item.placeholder}
+            cardInfo={item.cardInfo}
+            Isicon={item.hasArrow}
+            marginBottom={
+              item.marginBottom !== undefined ? item.marginBottom : 6
+            }
+            errorMarginBottom={8}
+            error={item.error}
+            editable={!item.disabled}
+          />
+        );
+
+      case "datePicker":
+        return (
+          <View style={styles.verifiedInputContainer}>
+            <CustomDatePicker
+              withLabel={item.label}
+              value={item.value}
+              setValue={item.setValue}
+              isIcon={item.isIcon}
+              maxDate={item.maxDate}
+            />
+            {item.verified && (
+              <View style={[styles.verifiedBadge, { marginTop: 2 }]}>
+                <Image
+                  source={Images.checkGreen}
+                  style={{ height: 12, width: 12 }}
+                />
+                <CustomText
+                  label={item.verifiedText}
+                  fontSize={12}
+                  color={colors.textSecondary}
+                  marginLeft={4}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </View>
+        );
+
+      case "verified":
+        return (
+          <View style={styles.verifiedInputContainer}>
+            <CustomInput
+              withLabel={item.label}
+              value={item.value}
+              onChangeText={item.setValue}
+              onBlur={handleBlur(item.id)}
+              placeholder={item.placeholder}
+              Isicon
+              error={item.error}
+              editable={!item.disabled}
+              marginBottom={2}
+            />
+            {item.verified && (
+              <View style={styles.verifiedBadge}>
+                <Image
+                  source={Images.checkGreen}
+                  style={{ height: 12, width: 12 }}
+                />
+                <CustomText
+                  label={item.verifiedText}
+                  fontSize={12}
+                  color={colors.textSecondary}
+                  marginLeft={4}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </View>
+        );
+
+      case "phoneInput":
+        return (
+          <View style={styles.verifiedInputContainer}>
+            <CustomPhoneInput
+              withLabel={item.label}
+              value={item.value}
+              setValue={item.setValue}
+              error={item.error}
+              marginBottom={4}
+            />
+            {item.verified && (
+              <View style={[styles.verifiedBadge, { marginBottom: 8 }]}>
+                <Image
+                  source={Images.checkGreen}
+                  style={{ height: 12, width: 12 }}
+                />
+                <CustomText
+                  label={item.verifiedText}
+                  fontSize={12}
+                  color={colors.textSecondary}
+                  marginLeft={4}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </View>
+        );
+
+      case "privacyDropdown":
+        return (
+          <CustomDropdown
+            withLabel={item.label}
+            value={item.value}
+            setValue={item.setValue}
+            data={item.data}
+            marginBottom={8}
+            cardInfo={item.infoText}
+            error={item.error}
+          />
+        );
+
+      case "socialProfile":
+        return (
+          <CustomInput
+            withLabel={item.label}
+            value={item.value}
+            onChangeText={item.setValue}
+            onBlur={handleBlur(item.id)}
+          />
+        );
+
+      case "sectionDescription":
+        return (
+          <CustomText
+            label={item.text}
+            fontSize={14}
+            color={colors.textSecondary}
+            marginBottom={8}
+          />
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  // "Link Socials" on the profile scrolls straight to the Links/Socials
+  // section (client, Nov 2026). Guarded by a stamp ref in AccountInfo —
+  // never navigation.setParams, which re-rendered the screen, remounted
+  // this inline form and threw the list back to the top (recording).
+  const socialsIndex = formData.findIndex((f) => f.id === "socialsHeader");
+  const headerInset = useScreenHeaderInset();
+  useEffect(() => {
+    const stamp = route?.params?.scrollStamp;
+    if (route?.params?.scrollTo !== "socials" || !stamp) return;
+    if (handledScrollStampRef.current === stamp) return;
+    handledScrollStampRef.current = stamp;
+    const t = setTimeout(() => {
+      if (socialsIndex >= 0) {
+        listRef.current?.scrollToIndex({
+          index: socialsIndex,
+          animated: true,
+          viewPosition: 0,
+          viewOffset: headerInset,
+        });
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [route?.params?.scrollStamp]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <>
+    <ScreenFlatList
+      ref={listRef}
+      // content ends above the floating footer
+      ListFooterComponent={<ScreenFooterSpacer />}
+      data={formData}
+      renderItem={renderItem}
+      keyExtractor={(item) => item.id}
+      ListHeaderComponent={
+        <>
+          <ScreenHeaderSpacer />
+          {renderHeader()}
+        </>
+      }
+      onScrollToIndexFailed={(info) => {
+        listRef.current?.scrollToOffset({
+          offset: info.averageItemLength * info.index,
+          animated: true,
+        });
+        setTimeout(
+          () =>
+            listRef.current?.scrollToIndex({
+              index: info.index,
+              animated: true,
+              viewPosition: 0,
+              viewOffset: headerInset,
+            }),
+          400,
+        );
+      }}
+      // the whole form renders at once — batch rendering showed the
+      // screen filling in section by section (recording, Nov 20)
+      initialNumToRender={formData.length}
+      maxToRenderPerBatch={formData.length}
+      windowSize={21}
+      removeClippedSubviews={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.listContent}
+    />
+    {/* mounted only while open: on mount it fetches the device location
+        and nearby cities, which must not run on every form render */}
+    {cityPickerVisible && (
+      <CustomModalGooglePlaces
+        isVisible={cityPickerVisible}
+        onClose={() => setCityPickerVisible(false)}
+        onLocationSelect={(loc) => {
+          if (loc?.city) setFieldValue("city", loc.city);
+          if (loc?.country) setFieldValue("country", loc.country);
+        }}
+      />
+    )}
+    </>
+  );
+};
+
 const AccountInfo = () => {
   const { colors } = useTheme();
   const navigation = useNavigation();
@@ -94,6 +792,9 @@ const AccountInfo = () => {
   const [activeImageType, setActiveImageType] = useState(null);
   const [uploadingUserImage, setUploadingUserImage] = useState(false);
   const [uploadingFriendImage, setUploadingFriendImage] = useState(false);
+  // which scroll-to-Links request was already honoured (lives here, not in
+  // AccountInfoForm, which remounts on every parent render)
+  const handledScrollStampRef = useRef(null);
 
   useEffect(() => {
     if (userData?.profile?.avatar) {
@@ -317,7 +1018,7 @@ const AccountInfo = () => {
           marginBottom={20}
         />
         <CustomText
-          label={userData?.createdAt ? ` ${moment(userData.createdAt).format("MMMM D, YYYY")}` : ""}
+          label={userData?.createdAt ? ` ${moment(userData.createdAt).format("MMM D, YYYY")}` : ""}
           fontSize={12}
           marginBottom={20}
         />
@@ -407,599 +1108,6 @@ const AccountInfo = () => {
     </>
   );
 
-  const AccountInfoForm = ({
-    values,
-    errors,
-    touched,
-    handleChange,
-    handleBlur,
-    setFieldValue,
-  }) => {
-    const formData = [
-      {
-        id: "accountType",
-        type: "dropdown",
-        label: "ACCOUNT TYPE",
-        value: values.accountType,
-        setValue: (val) => setFieldValue("accountType", val),
-        data: accountTypes,
-      },
-      {
-        id: "category",
-        type: "dropdown",
-        label: "CATEGORY",
-        value: values.category,
-        setValue: (val) => setFieldValue("category", val),
-        data: categories,
-      },
-      {
-        id: "membership",
-        type: "membershipRow",
-        label: "OFFER A MEMBERSHIP",
-        value: values.offerMembership,
-      },
-      {
-        id: "aboutMeHeader",
-        type: "sectionHeader",
-        title: "About Me",
-      },
-      {
-        id: "aboutMeInfo",
-        type: "info",
-        text: "Introduce yourself. Who are you, where do you live and what do you love? Profiles with great descriptions get more attention. Don't worry about language; our app will translate it for you.",
-      },
-      {
-        id: "aboutMe",
-        type: "aboutMe",
-        label: "TELL US MORE ABOUT YOU",
-        value: values.aboutMe,
-        setValue: handleChange("aboutMe"),
-        placeholder: "Tell us about yourself...",
-        cardInfo: `${values.aboutMe.length}/200 characters.`,
-        error: touched.aboutMe && errors.aboutMe ? errors.aboutMe : undefined,
-      },
-      {
-        id: "mainInfoHeader",
-        type: "sectionHeader",
-        title: "Main Information",
-      },
-      {
-        id: "country",
-        type: "dropdown",
-        label: "COUNTRY OF RESIDENCE",
-        value: values.country,
-        setValue: (val) => setFieldValue("country", val),
-        data: countries,
-        cardInfo: "186 days Spent in this country",
-        error: touched.country && errors.country ? errors.country : undefined,
-      },
-      {
-        id: "city",
-        type: "input",
-        label: "CITY",
-        value: values.city,
-        setValue: handleChange("city"),
-        hasArrow: true,
-        cardInfo: `${values.city.length}/27 characters`,
-        error: touched.city && errors.city ? errors.city : undefined,
-      },
-      {
-        id: "firstName",
-        type: "input",
-        label: "FULL FIRSTNAME",
-        value: values.firstName,
-        setValue: handleChange("firstName"),
-        cardInfo: `${values.firstName.length}/27 characters`,
-        error:
-          touched.firstName && errors.firstName ? errors.firstName : undefined,
-      },
-      {
-        id: "surname",
-        type: "input",
-        label: "FULL SURNAME",
-        value: values.surname,
-        setValue: handleChange("surname"),
-        cardInfo: `${values.surname.length}/27 characters`,
-        error: touched.surname && errors.surname ? errors.surname : undefined,
-      },
-      {
-        id: "gender",
-        type: "dropdown",
-        label: "GENDER",
-        value: values.gender,
-        setValue: (val) => setFieldValue("gender", val),
-        data: genders,
-        error: touched.gender && errors.gender ? errors.gender : undefined,
-      },
-      {
-        id: "username",
-        type: "input",
-        label: "USERNAME",
-        value: values.username,
-        setValue: handleChange("username"),
-        cardInfo: "Should be Unique",
-        error:
-          touched.username && errors.username ? errors.username : undefined,
-        disabled: true,
-      },
-      {
-        id: "birthDate",
-        type: "datePicker",
-        label: "BIRTH DATE",
-        value: values.birthDate,
-        setValue: (val) => setFieldValue("birthDate", val),
-        // client: 16+ only (the backend rejects a younger date too)
-        maxDate: moment().subtract(16, "years").toDate(),
-        verified: true,
-        verifiedText: "Valid legal age.",
-      },
-      {
-        id: "contactInfoHeader",
-        type: "sectionHeader",
-        title: "Contact information",
-      },
-      {
-        id: "phoneNumber",
-        type: "phoneInput",
-        label: "PHONE NUMBER",
-        value: values.phoneNumber,
-        verified: true,
-        verifiedText: "Verified phone number.",
-        setValue: (val) => setFieldValue("phoneNumber", val),
-        error:
-          touched.phoneNumber && errors.phoneNumber
-            ? errors.phoneNumber
-            : undefined,
-      },
-      {
-        id: "emailAddress",
-        type: "verified",
-        label: "EMAIL ADDRESS",
-        value: values.emailAddress,
-        setValue: handleChange("emailAddress"),
-        verified: true,
-        verifiedText: "Verified email address.",
-        error:
-          touched.emailAddress && errors.emailAddress
-            ? errors.emailAddress
-            : undefined,
-        disabled: true,
-      },
-      {
-        id: "occupationHeader",
-        type: "sectionHeader",
-        title: "Occupation",
-      },
-      {
-        id: "companyName",
-        type: "input",
-        label: "COMPANY NAME",
-        value: values.companyName,
-        setValue: handleChange("companyName"),
-        placeholder: "Enter company name",
-        marginBottom: 12,
-        error:
-          touched.companyName && errors.companyName
-            ? errors.companyName
-            : undefined,
-      },
-      {
-        id: "jobTitle",
-        type: "input",
-        label: "JOB TITLE",
-        value: values.jobTitle,
-        setValue: handleChange("jobTitle"),
-        placeholder: "Enter job title",
-        marginBottom: 12,
-        error:
-          touched.jobTitle && errors.jobTitle ? errors.jobTitle : undefined,
-      },
-      {
-        id: "startingDate",
-        type: "datePicker",
-        label: "STARTING DATE",
-        value: values.startingDate,
-        setValue: (val) => setFieldValue("startingDate", val),
-      },
-      {
-        id: "educationHeader",
-        type: "sectionHeader",
-        title: "Education",
-      },
-      {
-        id: "schoolName",
-        type: "input",
-        label: "SCHOOL NAME",
-        value: values.schoolName,
-        setValue: handleChange("schoolName"),
-        placeholder: "Enter school name",
-        marginBottom: 12,
-        cardInfo: `${(values.schoolName || "").length}/27 characters`,
-        error:
-          touched.schoolName && errors.schoolName
-            ? errors.schoolName
-            : undefined,
-      },
-      {
-        id: "primaryMajor",
-        type: "input",
-        label: "PRIMARY MAJOR",
-        value: values.primaryMajor,
-        setValue: handleChange("primaryMajor"),
-        placeholder: "Enter primary major",
-        marginBottom: 12,
-        error:
-          touched.primaryMajor && errors.primaryMajor
-            ? errors.primaryMajor
-            : undefined,
-      },
-      {
-        id: "secondaryMajor",
-        type: "input",
-        label: "SECONDARY MAJOR",
-        value: values.secondaryMajor,
-        setValue: handleChange("secondaryMajor"),
-        placeholder: "Enter secondary major",
-        marginBottom: 12,
-        error:
-          touched.secondaryMajor && errors.secondaryMajor
-            ? errors.secondaryMajor
-            : undefined,
-      },
-      {
-        id: "degree",
-        type: "dropdown",
-        label: "DEGREE",
-        value: values.degree,
-        setValue: (val) => setFieldValue("degree", val),
-        placeholder: "Select degree",
-        data: degrees,
-        error: touched.degree && errors.degree ? errors.degree : undefined,
-      },
-      {
-        id: "graduationYear",
-        type: "datePicker",
-        label: "GRADUATION YEAR",
-        value: values.graduationYear,
-        setValue: (val) => setFieldValue("graduationYear", val),
-      },
-      {
-        id: "privacyHeader",
-        type: "sectionHeader",
-        title: "Privacy",
-      },
-      {
-        id: "privacyDescription",
-        type: "sectionDescription",
-        text: "You can fine tune these settings to create a better experience for you on Linkable.",
-      },
-      {
-        id: "whoCanSeeProfile",
-        type: "privacyDropdown",
-        label: "WHO CAN SEE MY PROFILE",
-        value: values.whoCanSeeProfile,
-        setValue: (val) => setFieldValue("whoCanSeeProfile", val),
-        data: privacyOptions,
-        infoText: "Manage who can view your profile.",
-        error:
-          touched.whoCanSeeProfile && errors.whoCanSeeProfile
-            ? errors.whoCanSeeProfile
-            : undefined,
-      },
-      {
-        id: "interactWithPosts",
-        type: "privacyDropdown",
-        label: "INTERACT WITH MY POSTS",
-        value: values.interactWithPosts,
-        setValue: (val) => setFieldValue("interactWithPosts", val),
-        data: privacyOptions,
-        infoText: "Manage visibility over likes,comments, reposts & shares.",
-        error:
-          touched.interactWithPosts && errors.interactWithPosts
-            ? errors.interactWithPosts
-            : undefined,
-      },
-      {
-        id: "mentionCollaborate",
-        type: "privacyDropdown",
-        label: "MENTION/COLLABORATE",
-        value: values.mentionCollaborate,
-        setValue: (val) => setFieldValue("mentionCollaborate", val),
-        data: privacyOptions,
-        infoText: "Username has invited you to collaborat in a post!",
-        error:
-          touched.mentionCollaborate && errors.mentionCollaborate
-            ? errors.mentionCollaborate
-            : undefined,
-      },
-      {
-        id: "socialsHeader",
-        type: "sectionHeader",
-        title: "Socials",
-      },
-      {
-        id: "jokerProfile",
-        type: "socialProfile",
-        label: "Joker Profile",
-        value: values.jokerProfile,
-        setValue: (val) => setFieldValue("jokerProfile", val),
-      },
-      {
-        id: "linkableProfile",
-        type: "socialProfile",
-        label: "Linkable Profile",
-        value: values.linkableProfile,
-        setValue: (val) => setFieldValue("linkableProfile", val),
-      },
-      {
-        id: "moveProfile",
-        type: "socialProfile",
-        label: "move Profile",
-        value: values.moveProfile,
-        setValue: (val) => setFieldValue("moveProfile", val),
-      },
-      {
-        id: "bandMateProfile",
-        type: "socialProfile",
-        label: "BandMate Profile",
-        value: values.bandMateProfile,
-        setValue: (val) => setFieldValue("bandMateProfile", val),
-      },
-    ];
-
-    const renderItem = ({ item }) => {
-      switch (item.type) {
-        case "dropdown":
-          return (
-            <CustomDropdown
-              withLabel={item.label}
-              value={item.value}
-              setValue={item.setValue}
-              data={item.data}
-              placeholder={item.placeholder}
-              cardInfo={item.cardInfo}
-              marginBottom={12}
-              error={item.error}
-            />
-          );
-
-        case "membershipRow":
-          return (
-            <>
-              <TouchableOpacity style={styles.membershipRow}>
-                <View>
-                  <CustomText
-                    label={item.label}
-                    fontSize={12}
-                    fontFamily={fonts.medium}
-                    color={colors.textSecondary}
-                    textTransform="uppercase"
-                    marginBottom={4}
-                  />
-                  <CustomText
-                    label={item.value}
-                    fontSize={16}
-                    fontFamily={fonts.regular}
-                  />
-                </View>
-                <Icons
-                  family="Feather"
-                  name="chevron-right"
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              </TouchableOpacity>
-              <ErrorComponent
-                marginTop={1}
-                errorTitle={
-                  "Offer original & exclusive content to your beloved fans in exchange of financial support."
-                }
-              />
-            </>
-          );
-
-        case "info":
-          return (
-            <CustomText
-              label={item.text}
-              fontSize={14}
-              color={colors.textSecondary}
-              marginBottom={16}
-            />
-          );
-
-        case "aboutMe":
-          return (
-            <CustomInput
-              withLabel={item.label}
-              value={item.value}
-              onChangeText={item.setValue}
-              onBlur={handleBlur("aboutMe")}
-              multiline
-              height={120}
-              placeholder={item.placeholder}
-              cardInfo={item.cardInfo}
-              marginBottom={8}
-              error={item.error}
-            />
-          );
-
-        case "sectionHeader":
-          return (
-            <>
-              <Divider marginVertical={14} color={COLORS.white04} />
-              <CustomText
-                label={item.title}
-                fontSize={16}
-                fontFamily={fonts.medium}
-                marginBottom={8}
-              />
-            </>
-          );
-
-        case "input":
-          return (
-            <CustomInput
-              withLabel={item.label}
-              value={item.value}
-              onChangeText={item.setValue}
-              onBlur={handleBlur(item.id)}
-              placeholder={item.placeholder}
-              cardInfo={item.cardInfo}
-              Isicon={item.hasArrow}
-              marginBottom={
-                item.marginBottom !== undefined ? item.marginBottom : 6
-              }
-              errorMarginBottom={8}
-              error={item.error}
-              editable={!item.disabled}
-            />
-          );
-
-        case "datePicker":
-          return (
-            <View style={styles.verifiedInputContainer}>
-              <CustomDatePicker
-                withLabel={item.label}
-                value={item.value}
-                setValue={item.setValue}
-                isIcon={item.isIcon}
-                maxDate={item.maxDate}
-              />
-              {item.verified && (
-                <View style={[styles.verifiedBadge, { marginTop: 2 }]}>
-                  <Image
-                    source={Images.checkGreen}
-                    style={{ height: 12, width: 12 }}
-                  />
-                  <CustomText
-                    label={item.verifiedText}
-                    fontSize={12}
-                    color={colors.textSecondary}
-                    marginLeft={4}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              )}
-            </View>
-          );
-
-        case "verified":
-          return (
-            <View style={styles.verifiedInputContainer}>
-              <CustomInput
-                withLabel={item.label}
-                value={item.value}
-                onChangeText={item.setValue}
-                onBlur={handleBlur(item.id)}
-                placeholder={item.placeholder}
-                Isicon
-                error={item.error}
-                editable={!item.disabled}
-                marginBottom={2}
-              />
-              {item.verified && (
-                <View style={styles.verifiedBadge}>
-                  <Image
-                    source={Images.checkGreen}
-                    style={{ height: 12, width: 12 }}
-                  />
-                  <CustomText
-                    label={item.verifiedText}
-                    fontSize={12}
-                    color={colors.textSecondary}
-                    marginLeft={4}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              )}
-            </View>
-          );
-
-        case "phoneInput":
-          return (
-            <View style={styles.verifiedInputContainer}>
-              <CustomPhoneInput
-                withLabel={item.label}
-                value={item.value}
-                setValue={item.setValue}
-                error={item.error}
-                marginBottom={4}
-              />
-              {item.verified && (
-                <View style={[styles.verifiedBadge, { marginBottom: 8 }]}>
-                  <Image
-                    source={Images.checkGreen}
-                    style={{ height: 12, width: 12 }}
-                  />
-                  <CustomText
-                    label={item.verifiedText}
-                    fontSize={12}
-                    color={colors.textSecondary}
-                    marginLeft={4}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              )}
-            </View>
-          );
-
-        case "privacyDropdown":
-          return (
-            <CustomDropdown
-              withLabel={item.label}
-              value={item.value}
-              setValue={item.setValue}
-              data={item.data}
-              marginBottom={8}
-              cardInfo={item.infoText}
-              error={item.error}
-            />
-          );
-
-        case "socialProfile":
-          return (
-            <CustomInput
-              withLabel={item.label}
-              value={item.value}
-              onChangeText={item.setValue}
-              onBlur={handleBlur(item.id)}
-            />
-          );
-
-        case "sectionDescription":
-          return (
-            <CustomText
-              label={item.text}
-              fontSize={14}
-              color={colors.textSecondary}
-              marginBottom={8}
-            />
-          );
-
-        default:
-          return null;
-      }
-    };
-
-    return (
-      <ScreenFlatList
-        // content ends above the floating footer
-        ListFooterComponent={<ScreenFooterSpacer />}
-        data={formData}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={
-          <>
-            <ScreenHeaderSpacer />
-            {renderHeader()}
-          </>
-        }
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-      />
-    );
-  };
 
   return (
     <Formik
@@ -1041,7 +1149,19 @@ const AccountInfo = () => {
             </View>
           )}
         >
-          <AccountInfoForm {...formikProps} />
+          <AccountInfoForm
+            {...formikProps}
+            navigation={navigation}
+            renderHeader={renderHeader}
+            accountTypes={accountTypes}
+            categories={categories}
+            genders={genders}
+            countries={countries}
+            degrees={degrees}
+            privacyOptions={privacyOptions}
+            colors={colors}
+            handledScrollStampRef={handledScrollStampRef}
+          />
           <UploadImageCustom
             imageModal={imageModal}
             setImageModal={setImageModal}

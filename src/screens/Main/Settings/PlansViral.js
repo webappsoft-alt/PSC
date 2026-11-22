@@ -144,7 +144,7 @@ const PlansViral = () => {
       // }
 
       if (!connected) {
-        ToastMessage("Store connection failed. Please try again.", "error");
+        ToastMessage("Store connection failed", "error");
         return;
       }
 

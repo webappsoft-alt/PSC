@@ -201,7 +201,7 @@ const CompanyAboutTab = ({ user }) => {
   }
 
   const facts = [
-    data.facts.founded && { icon: "founded", label: "Founded", value: moment(data.facts.founded).format("D MMMM, YYYY") },
+    data.facts.founded && { icon: "founded", label: "Founded", value: moment(data.facts.founded).format("D MMM, YYYY") },
     data.facts.headquarters && { icon: "hq", label: "Headquarters", value: data.facts.headquarters },
     data.facts.industry && { icon: "industry", label: "Industry", value: titleCase(data.facts.industry) },
     data.facts.type && { icon: "type", label: "Type", value: data.facts.type },

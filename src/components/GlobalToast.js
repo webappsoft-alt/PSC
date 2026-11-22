@@ -21,6 +21,7 @@ import { COLORS } from "../utils/COLORS";
 import CustomText from "./CustomText";
 import Blur from "./Blur";
 import Icons from "./Icons";
+import { registerToastHost } from "../utils/ToastMessage";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -31,12 +32,14 @@ const GlobalToast = forwardRef((props, ref) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  useImperativeHandle(ref, () => ({
-    show: (msg, toastType = "success") => {
-      const id = Date.now() + Math.random();
-      setToasts((prev) => [...prev, { id, message: msg, type: toastType }]);
-    },
-  }));
+  const show = useCallback((msg, toastType = "success") => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message: msg, type: toastType }]);
+  }, []);
+
+  useImperativeHandle(ref, () => ({ show }), [show]);
+  // innermost mounted host wins (a host inside an open Modal)
+  useEffect(() => registerToastHost({ show }), [show]);
 
   return (
     <View style={styles.toastContainer} pointerEvents="box-none">
@@ -142,21 +145,27 @@ const ToastItem = ({ toast, index, onHide }) => {
           <View style={styles.textContainer}>
             <View style={styles.icon}>
               <View style={styles.iconDot} />
+              {/* Material Symbols glyphs sit low in RN's line box — same
+                  centring as the shared GlassBackButton (box 1.2× size,
+                  lifted 0.1× size) so the tick lines up with the text */}
               <Icons
                 family="MaterialSymbolsRoundedFilled"
                 name={toast.type == "error" ? "cancel" : "check_circle"}
                 size={16}
                 color={toast.type == "error" ? COLORS.red1 : "#23B672"}
+                style={styles.iconGlyph}
               />
             </View>
             <CustomText
               label={toast.message}
               fontSize={13}
-              lineHeight={18}
               letterSpacing={-0.2}
               fontFamily={fonts.medium}
               color={COLORS.white}
-              numberOfLines={3}
+              // client: alerts are never two-liners — one line; server-side
+              // messages that are still too long end in an ellipsis
+              numberOfLines={1}
+              ellipsizeMode="tail"
               containerStyle={styles.message}
             />
           </View>
@@ -221,6 +230,15 @@ const styles = StyleSheet.create({
     height: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  iconGlyph: {
+    position: "absolute",
+    left: 0,
+    top: -1.6,
+    width: 16,
+    height: 19.2,
+    lineHeight: 19.2,
+    textAlign: "center",
   },
   iconDot: {
     position: "absolute",

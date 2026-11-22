@@ -147,7 +147,7 @@ const UploadImageCustom = ({
           await Linking.openURL(settingsUrl);
         } else {
           ToastMessage(
-            "Unable to open settings. Please open them manually.",
+            "Couldn't open Settings",
             "error",
           );
         }
@@ -156,7 +156,7 @@ const UploadImageCustom = ({
       }
     } catch (error) {
       ToastMessage(
-        "An unexpected error occurred while opening settings.",
+        "Couldn't open Settings",
         "error",
       );
     }

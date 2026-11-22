@@ -42,6 +42,9 @@ const SearchInput = ({
   width,
   source,
   height,
+  // optional node drawn instead of the PNG circle (e.g. the shared glass
+  // `tune` button) — keeps the isCross clear-× behaviour
+  rightAccessory,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const navigation = useNavigation();
@@ -165,7 +168,8 @@ const SearchInput = ({
           </View>
         )}
       </View>
-      {isCross && (
+      {isCross && rightAccessory ? rightAccessory : null}
+      {isCross && !rightAccessory && (
         <TouchableOpacity
           onPress={CrossPressBack}
           style={{ overflow: "hidden", borderRadius: 99 }}

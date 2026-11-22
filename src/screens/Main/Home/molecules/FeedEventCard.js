@@ -118,7 +118,7 @@ const FeedEventCard = ({ event }) => {
           <View style={styles.texts}>
             {!!start && (
               <CustomText
-                label={`Coming on ${start.format("MMMM D, YYYY")}`.toUpperCase()}
+                label={`Coming on ${start.format("MMM D, YYYY")}`.toUpperCase()}
                 fontSize={14}
                 fontFamily={fonts.medium}
                 color="#FFFFFF"

@@ -71,8 +71,6 @@ const AgeRatingModal = ({
               onPress={onDisable}
               fill="#FFFFFF14"
               iconSize={26}
-              color={COLORS.white}
-              fullOpacity
               style={styles.backIcon}
             />
 

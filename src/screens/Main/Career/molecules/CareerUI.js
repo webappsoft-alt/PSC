@@ -1,11 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
-import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import fonts from "../../../../assets/fonts";
 import CustomSwitch from "../../../../components/CustomSwitch";
 import CustomText from "../../../../components/CustomText";
 import GlassBackButton from "../../../../components/GlassBackButton";
+import GradientBorder from "../../../../components/GradientBorder";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 import { GlassFill } from "../../BandMateMatching/molecules/matchLayout";
@@ -84,42 +86,119 @@ export const SearchPill = ({
   // white 64%, `cancel` 22 always shown
   placeholderColor = WHITE_48,
   paddingHorizontal = 16,
+  paddingLeft,
+  paddingRight,
   gap = 8,
   clearSize,
   clearAlways = false,
   clearFamily = MS,
   clearColor = WHITE_64,
   onClear,
-}) => (
-  <View style={[styles.searchPill, { height, paddingHorizontal, gap }]}>
-    <GlassFill borderRadius={100} />
-    <Icons family={MS} name="search" size={iconSize} color={WHITE_64} />
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={placeholderColor}
-      autoFocus={autoFocus}
-      autoCorrect={false}
-      returnKeyType={onSubmitEditing ? "done" : "search"}
-      onSubmitEditing={onSubmitEditing}
-      blurOnSubmit={!onSubmitEditing}
-      style={[styles.searchInput, { fontSize, letterSpacing }]}
-    />
-    {(!!value || clearAlways) && (
-      <TouchableOpacity
-        onPress={() => {
-          onChangeText("");
-          onClear?.();
-        }}
-        hitSlop={8}
-        activeOpacity={0.6}
+  showIcon = true,
+  iconColor = WHITE_64,
+  // rotating suggestions shown in place of a static placeholder (Search)
+  suggestions,
+  // travelling outline colours (GradientBorder, outline only)
+  outline,
+}) => {
+  const rotating = Array.isArray(suggestions) && suggestions.length > 0 && !value;
+  // hidden on the keystroke itself (native value), not one render later: the
+  // first letter used to sit on top of the suggestion (Nov 20 test)
+  const shown = useRef(new Animated.Value(value ? 0 : 1)).current;
+  const handleChange = (t) => {
+    shown.setValue(t ? 0 : 1);
+    onChangeText(t);
+  };
+  return (
+    <View
+      style={[
+        styles.searchPill,
+        { height, paddingHorizontal, gap },
+        paddingLeft != null && { paddingLeft },
+        paddingRight != null && { paddingRight },
+      ]}
+    >
+      <GlassFill borderRadius={100} />
+      {outline ? <GradientBorder colors={outline} borderRadius={100} strokeWidth={1} fill={null} /> : null}
+      {showIcon && <Icons family={MS} name="search" size={iconSize} color={iconColor} />}
+      <View style={styles.inputWrap}>
+        {rotating ? (
+          <RotatingPlaceholder
+            shown={shown}
+            items={suggestions}
+            fontSize={fontSize}
+            letterSpacing={letterSpacing}
+            color={placeholderColor}
+          />
+        ) : null}
+        <TextInput
+          value={value}
+          onChangeText={handleChange}
+          placeholder={rotating ? undefined : placeholder}
+          placeholderTextColor={placeholderColor}
+          autoFocus={autoFocus}
+          autoCorrect={false}
+          returnKeyType={onSubmitEditing ? "done" : "search"}
+          onSubmitEditing={onSubmitEditing}
+          blurOnSubmit={!onSubmitEditing}
+          style={[styles.searchInput, { fontSize, letterSpacing }]}
+        />
+      </View>
+      {(!!value || clearAlways) && (
+        <TouchableOpacity
+          onPress={() => {
+            handleChange("");
+            onClear?.();
+          }}
+          hitSlop={8}
+          activeOpacity={0.6}
+        >
+          <Icons family={clearFamily} name="cancel" size={clearSize || iconSize} color={clearColor} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
+
+/**
+ * Placeholder that cycles through suggestions ("Michael Jordan..." in
+ * Figma Search-Posts): each one rises in and fades out every 3 s.
+ */
+const ROTATE_MS = 3000;
+const RotatingPlaceholder = ({ items, shown, fontSize, letterSpacing, color }) => {
+  const [index, setIndex] = useState(0);
+  const anim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (items.length < 2) return undefined;
+    const id = setInterval(() => {
+      Animated.timing(anim, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+        setIndex((i) => (i + 1) % items.length);
+        Animated.timing(anim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+      });
+    }, ROTATE_MS);
+    return () => clearInterval(id);
+  }, [items, anim]);
+  const label = items[index % items.length];
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.rotating,
+        {
+          opacity: shown ? Animated.multiply(anim, shown) : anim,
+          transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
+        },
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        style={{ fontFamily: fonts.medium, fontSize, letterSpacing, color }}
       >
-        <Icons family={clearFamily} name="cancel" size={clearSize || iconSize} color={clearColor} />
-      </TouchableOpacity>
-    )}
-  </View>
-);
+        {`${label}...`}
+      </Text>
+    </Animated.View>
+  );
+};
 
 /** Section title — Medium 18 −0.5% */
 export const SectionTitle = ({ label, letterSpacing = -0.09 }) => (
@@ -379,6 +458,8 @@ const styles = StyleSheet.create({
     borderRadius: 100,
     overflow: "hidden",
   },
+  inputWrap: { flex: 1, height: "100%", justifyContent: "center" },
+  rotating: { ...StyleSheet.absoluteFillObject, justifyContent: "center" },
   searchInput: {
     flex: 1,
     padding: 0,
@@ -421,7 +502,10 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: "#FFFFFF" },
   // Figma "Frame 10" (Add-An-Experience): solid #121212, 1pt #262626 line
   // above it (the page's section gap), padding 12/12/34
-  footer: { paddingHorizontal: 12, paddingTop: 12, backgroundColor: INK, borderTopWidth: 1, borderTopColor: SHEET_BG },
+  // transparent like the post-creation footer: the ScreenWrapper's shared
+  // progressive footer blur shows through (a solid #121212 slab + top border
+  // hid it on Add/Edit Education & Experience)
+  footer: { paddingHorizontal: 12, paddingTop: 12 },
   footerGlass: { backgroundColor: "rgba(255, 255, 255, 0.01)", borderTopWidth: 0 },
   footerBtn: {
     height: 48,

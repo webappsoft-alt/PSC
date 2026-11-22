@@ -38,6 +38,10 @@ const CommentOption = ({
   const styles = createStyles(colors, isDark);
   // Check if the logged-in user is the comment author
   const isOwner = userData?._id === commentUserId;
+  // client: the person's name, never "User"
+  const personName =
+    (displayName && !["Display Name", "User"].includes(displayName) ? displayName : "") ||
+    username;
   // Menu options for comment owner
   const ownerOptions = [
     {
@@ -101,14 +105,14 @@ const CommentOption = ({
       id: "hideComment",
       icon: Images.hideBg, // Replace with hide icon
       label: "Hide this comment",
-      subtitle: "Hide User's comment",
+      subtitle: `Hide ${personName}’s comment`,
       onPress: onHideComment,
       showArrow: true,
     },
     {
       id: "hideUserComments",
       icon: Images.hideBg, // Replace with hide icon
-      label: "Hide User's comments",
+      label: `Hide ${personName}’s comments`,
       subtitle: "Hide future comments",
       onPress: onHideUserComments,
       showArrow: true,

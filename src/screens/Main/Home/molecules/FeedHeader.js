@@ -142,6 +142,11 @@ const FeedHeader = ({
   elections = [],
   electionId = null,
   onElectionPress,
+  // feed tags (Search "+" / Pick Your Interests sub-categories) → "#tag ×"
+  feedTags = [],
+  activeTag = null,
+  onTagPress,
+  onTagRemove,
 }) => {
   const navigation = useNavigation();
   const { colors, themeMode } = useTheme();
@@ -225,8 +230,8 @@ const FeedHeader = ({
     if (onSetPage) onSetPage(2);
   };
 
-  const isTopicActive = (index) => !electionId && tab === index;
-  const forYouActive = tab === null && !electionId;
+  const isTopicActive = (index) => !electionId && !activeTag && tab === index;
+  const forYouActive = tab === null && !electionId && !activeTag;
 
   return (
     <View style={styles.container}>
@@ -453,6 +458,40 @@ const FeedHeader = ({
           />
         </TouchableOpacity>
 
+        {/* feed tags — Figma Home-Feed chip (8574:7064 / picked 8574:7078):
+            32 r100, pad L10 R8, gap 2 — tag Medium 14 −4% (no "#"),
+            `close` in a 16 box; idle white 4% / white 64%, picked white /
+            #121212 */}
+        {feedTags.map((t) => {
+          const active = activeTag === t;
+          const ink = active ? "#121212" : COLORS.gray64;
+          return (
+            <TouchableOpacity
+              key={`tag-${t}`}
+              activeOpacity={0.7}
+              onPress={() => onTagPress?.(active ? null : t)}
+              style={[styles.tagChip, { backgroundColor: active ? COLORS.white : colors.surfaceAlt }]}
+            >
+              <CustomText
+                label={t}
+                fontSize={14}
+                letterSpacing={-0.56}
+                fontFamily={fonts.medium}
+                color={ink}
+              />
+              <TouchableOpacity
+                onPress={() => onTagRemove?.(t)}
+                hitSlop={8}
+                activeOpacity={0.6}
+                style={styles.tagRemove}
+                accessibilityLabel={`Remove #${t}`}
+              >
+                <Icons family="MaterialSymbolsRounded" name="close" size={16} color={ink} />
+              </TouchableOpacity>
+            </TouchableOpacity>
+          );
+        })}
+
         {/* election chips (Figma Home-Feed): flag 14 · BoldItalic 14 −4%
             caps; idle = white 4% + 1px blue → white → red outline whose
             (solid, Figma stroke 1px inside);
@@ -613,6 +652,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  tagChip: {
+    height: FEED_HEADER_CHIPS_HEIGHT,
+    borderRadius: 100,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: 10,
+    paddingRight: 8,
+  },
+  tagRemove: { marginLeft: 2, width: 16, height: 16, alignItems: "center", justifyContent: "center" },
   topicChip: {
     height: FEED_HEADER_CHIPS_HEIGHT,
     borderRadius: 8,

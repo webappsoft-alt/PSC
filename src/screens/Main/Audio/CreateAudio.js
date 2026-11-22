@@ -191,7 +191,7 @@ const CreateAudio = () => {
     if (currentHashtag.trim()) {
       if (hashtags.length >= 3) {
         ToastMessage(
-          "You can only add up to 3 tags. Remove a tag to add a new one.",
+          "3 tags maximum",
           "error",
         );
         return;

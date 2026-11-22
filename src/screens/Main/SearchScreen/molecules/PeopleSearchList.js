@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -26,11 +27,13 @@ import { del, get, post } from "../../../../services/ApiRequest";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import { TAB_NAMES } from "./PostTab";
 import TopicChips from "./TopicChips";
+import { FeedTagRow, useTagMatches } from "./TagResults";
 
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
 const INK = "#121212";
 const W4 = "rgba(255, 255, 255, 0.04)";
 const W64 = "rgba(255, 255, 255, 0.64)";
+const W48 = "rgba(255, 255, 255, 0.48)";
 const MS = "MaterialSymbolsRounded";
 const PAGE = 20;
 
@@ -269,7 +272,108 @@ export const RowSkeleton = ({ avatarSize = 56 }) => (
  * total Medium 14 −0.07 white 64% + `group` 20) · list (padding 16/12, rows
  * 8 apart split by 1pt white 4%). Data: GET relationships/search-people.
  */
-const PeopleSearchList = ({ query, topic, onTopic, isActive }) => {
+/**
+ * Figma Search-People typed results (8574:5589):
+ *  person  — padding 12 / 16, gap 8, top-aligned: 32 round avatar · column
+ *            gap 6: name Medium 16 −0.5% · "CEO" white + " at" white 48% +
+ *            logo 10×16 r2 + company (Medium 14 −0.5%, gap 2) · `groups` 16
+ *            white 48% + "1.4k following" (Medium 10, number white / word
+ *            white 64%) · 40 circle white 4% `add` 20 white 64%
+ *  company — padding 16, centred: square 32 logo · name · category Medium 14
+ *            white 48% · 3pt dot · `groups` 16 + "1.4k working" · following
+ */
+const Stat10 = ({ value, word }) => (
+  <T fs={10} ls={-0.05} ff={fonts.medium}>
+    <Text>{`${compact(value)} `}</Text>
+    <Text style={{ color: W64 }}>{word}</Text>
+  </T>
+);
+
+export const SearchResultRow = ({ user, following, onToggle, onPress }) => {
+  const isCompany = user.role === "company";
+  const name =
+    [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
+  const job = user.occupation?.jobTitle;
+  const employer = user.profile?.employer;
+  const avatar = user.profile?.avatar;
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={onPress}
+      style={[styles.resRow, isCompany ? styles.resCompany : styles.resPerson]}
+    >
+      <View style={[styles.resMain, isCompany && styles.resMainCompany]}>
+        {avatar ? (
+          <ImageFast
+            source={{ uri: avatar }}
+            style={isCompany ? styles.resLogo : styles.resAvatar}
+          />
+        ) : (
+          <View
+            style={[
+              isCompany ? styles.resLogo : styles.resAvatar,
+              styles.center,
+              { backgroundColor: user.profile?.profileColor || W4 },
+            ]}
+          >
+            <CustomText label={initials(user)} fontSize={12} fontFamily={fonts.semiBold} color="#FFFFFF" />
+          </View>
+        )}
+        <View style={styles.resCol}>
+          <View style={styles.nameWrap}>
+            <T fs={16} ls={-0.08} ff={fonts.medium} label={name} numberOfLines={1} containerStyle={styles.shrink} />
+            <UserBadge user={user} size={14} showUnverified={false} />
+          </View>
+          {isCompany ? (
+            (!!user.profile?.category || user.workingCount > 0) && (
+              <View style={styles.resLine4}>
+                {!!user.profile?.category && (
+                  <T fs={14} ls={-0.07} ff={fonts.medium} color={W48} label={user.profile.category} numberOfLines={1} containerStyle={styles.shrink} />
+                )}
+                {!!user.profile?.category && <View style={styles.dot3w} />}
+                <View style={styles.resLine4}>
+                  <Icons family="MaterialSymbolsRoundedFilled" name="groups" size={16} color={W48} />
+                  <Stat10 value={user.workingCount || 0} word="working" />
+                </View>
+              </View>
+            )
+          ) : job ? (
+            <View style={styles.resLine2}>
+              <T fs={14} ls={-0.07} ff={fonts.medium} numberOfLines={1} containerStyle={styles.shrink}>
+                <Text>{job}</Text>
+                {employer?.name ? <Text style={{ color: W48 }}>{" at"}</Text> : null}
+              </T>
+              {employer?.name ? (
+                <>
+                  {employer.logo ? (
+                    <ImageFast source={{ uri: employer.logo }} style={styles.resEmployerLogo} />
+                  ) : null}
+                  <T fs={14} ls={-0.07} ff={fonts.medium} label={employer.name} numberOfLines={1} containerStyle={styles.shrink} />
+                </>
+              ) : null}
+            </View>
+          ) : null}
+          <View style={styles.resLine4}>
+            <Icons family="MaterialSymbolsRoundedFilled" name="groups" size={16} color={W48} />
+            <Stat10 value={user.followersCount || 0} word="following" />
+          </View>
+        </View>
+      </View>
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={onToggle}
+        style={styles.follow}
+        accessibilityLabel={following ? "Unfollow" : "Follow"}
+      >
+        <Icons family={MS} name={following ? "check" : "add"} size={20} color={W64} />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+};
+
+const PeopleSearchList = ({ query, tagQuery, topic, onTopic, isActive }) => {
+  // Figma Search-People (8574:5589): typing puts the query's #tag on top
+  const { top: tagRow } = useTagMatches(tagQuery, isActive);
   const navigation = useNavigation();
   const headerInset = useScreenHeaderInset();
   const me = useSelector((s) => s.users.userData);
@@ -295,6 +399,8 @@ const PeopleSearchList = ({ query, topic, onTopic, isActive }) => {
           limit: String(PAGE),
         });
         if (topic) params.set("topic", topic);
+        // typed results show "1.4k working" on company rows
+        if (query) params.set("counts", "1");
         const r = await get(`relationships/search-people?${params.toString()}`);
         if (id !== req.current) return;
         const d = r?.data?.data || {};
@@ -364,6 +470,13 @@ const PeopleSearchList = ({ query, topic, onTopic, isActive }) => {
       ListHeaderComponent={
         <>
           <ScreenHeaderSpacer />
+          {tagRow ? (
+            <>
+              <FeedTagRow item={tagRow} />
+              <View style={styles.tagRule} />
+            </>
+          ) : (
+          <>
           {/* client: the category tabs are the same as the Home feed's chips */}
           <View style={styles.topicsRow}>
             <TopicChips topics={TAB_NAMES} value={topic} onChange={onTopic} />
@@ -390,12 +503,25 @@ const PeopleSearchList = ({ query, topic, onTopic, isActive }) => {
             </View>
           </View>
           <View style={styles.band} />
+          </>
+          )}
           {/* Figma 2276:954: the list frame starts with 16pt top padding */}
-          <View style={styles.listTop} />
+          {tagRow ? null : <View style={styles.listTop} />}
         </>
       }
       contentContainerStyle={styles.listContent}
-      renderItem={({ item, index }) => (
+      renderItem={({ item, index }) =>
+        tagRow ? (
+          <View style={styles.resCell}>
+            {index > 0 && <View style={styles.tagRule} />}
+            <SearchResultRow
+              user={item}
+              following={isFollowing(item)}
+              onToggle={() => toggle(item)}
+              onPress={() => open(item)}
+            />
+          </View>
+        ) : (
         <View style={styles.cell}>
           {index > 0 && <View style={styles.rule} />}
           <PersonRow
@@ -482,6 +608,20 @@ const styles = StyleSheet.create({
   },
   count: { flexDirection: "row", alignItems: "center", gap: 4 },
   band: { height: 1, backgroundColor: "#262626" },
+  tagRule: { height: 1, backgroundColor: W4 },
+  resCell: { backgroundColor: INK },
+  resRow: { flexDirection: "row", gap: 8 },
+  resPerson: { paddingVertical: 12, paddingHorizontal: 16, alignItems: "flex-start" },
+  resCompany: { padding: 16, alignItems: "center" },
+  resMain: { flex: 1, flexDirection: "row", gap: 8, alignItems: "flex-start" },
+  resMainCompany: { alignItems: "flex-start" },
+  resAvatar: { width: 32, height: 32, borderRadius: 100, overflow: "hidden" },
+  resLogo: { width: 32, height: 32, overflow: "hidden" },
+  resCol: { flex: 1, gap: 6 },
+  resLine2: { flexDirection: "row", alignItems: "center", gap: 2 },
+  resLine4: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 },
+  resEmployerLogo: { width: 10, height: 16, borderRadius: 2 },
+  dot3w: { width: 3, height: 3, borderRadius: 100, backgroundColor: W48 },
   listTop: { height: 16, backgroundColor: INK },
   cell: { paddingHorizontal: 12, backgroundColor: INK },
   rule: { height: 1, backgroundColor: W4, marginVertical: 8 },

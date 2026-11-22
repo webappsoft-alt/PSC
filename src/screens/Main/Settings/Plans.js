@@ -163,7 +163,7 @@ const Plans = () => {
         ToastMessage("Item purchased and updated successfully", "success");
       } else {
         ToastMessage(
-          "Purchase successful, but failed to update account",
+          "Purchase done, account not updated",
           "error",
         );
       }
@@ -189,7 +189,7 @@ const Plans = () => {
     if (!selectedOffer) return;
 
     if (!connected) {
-      ToastMessage("Store connection failed. Please try again.", "error");
+      ToastMessage("Store connection failed", "error");
       return;
     }
 

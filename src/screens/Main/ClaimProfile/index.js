@@ -61,7 +61,7 @@ const ClaimProfile = () => {
     if (isReport) return;
     if (!params.token) {
       ToastMessage(
-        "Profiles can only be claimed through a PSC invitation",
+        "Claiming is by invitation only",
         "error"
       );
       navigation.canGoBack() && navigation.goBack();
@@ -167,7 +167,7 @@ const ClaimProfile = () => {
         });
         return;
       }
-      ToastMessage("Profile claimed — sign in with your email", "success");
+      ToastMessage("Profile claimed, please sign in", "success");
       navigation.canGoBack() && navigation.goBack();
     } catch (e) {
       ToastMessage(errText(e, "Could not save the password"), "error");

@@ -43,6 +43,9 @@ const SelectJobTitle = ({ route }) => {
   const returnTo = route?.params?.returnTo || "AddExperience";
   const paramKey = route?.params?.paramKey || "pickedTitle";
   const isDegree = route?.params?.mode === "degree";
+  // static mode (client, Nov 2026 — e.g. Country of residence): a fixed
+  // options list, searched locally; typing never offers a new entry
+  const staticOptions = route?.params?.options || null;
   const placeholder = route?.params?.placeholder || "Search a job title...";
   const defaults = isDegree ? DEFAULT_DEGREES : DEFAULT_TITLES;
   const [value, setValue] = useState(route?.params?.value || "");
@@ -55,6 +58,10 @@ const SelectJobTitle = ({ route }) => {
     const t = setTimeout(async () => {
       try {
         const term = query.trim().toLowerCase();
+        if (staticOptions) {
+          setTitles(staticOptions.filter((d) => !term || d.toLowerCase().includes(term)));
+          return;
+        }
         const base = defaults.filter((d) => !term || d.toLowerCase().includes(term));
         if (isDegree) {
           setTitles(base);
@@ -78,7 +85,7 @@ const SelectJobTitle = ({ route }) => {
 
   const term = query.trim();
   const rows = [
-    ...(term && !titles.some((t) => t.toLowerCase() === term.toLowerCase()) ? [term] : []),
+    ...(term && !staticOptions && !titles.some((t) => t.toLowerCase() === term.toLowerCase()) ? [term] : []),
     ...(value && !titles.includes(value) && value.toLowerCase() !== term.toLowerCase() ? [value] : []),
     ...titles,
   ];

@@ -106,8 +106,6 @@ const SelectPickupOnMap = () => {
               onPress={() => navigation.goBack()}
               fill={tint(0.04)}
               size={48}
-              color={colors.text}
-              fullOpacity
             />
             <View style={{ flex: 1 }}>
               <CustomButton title="Confirm Address" height={48} fontSize={16} onPress={confirm} />

@@ -44,6 +44,13 @@ const EditModal = ({
     ? postCaption[0]
     : postCaption;
   const caption = captionRaw || "Caption goes here.";
+  // client: the person's name, never "User" — Figma Post-more-options shows
+  // "Hide Viktor's post" (first name; display name / username as fallback)
+  const personName =
+    user?.firstName?.trim() ||
+    (displayName && displayName !== "Display Name" ? displayName : "") ||
+    user?.username ||
+    username;
 
   const handleReport = () => {
     Alert.alert(
@@ -127,7 +134,7 @@ const EditModal = ({
               icon="visibility_off"
               iconFamily="MaterialSymbolsRoundedFilled"
               title="Hide this post"
-              subtitle="Hide User's post"
+              subtitle={`Hide ${personName}’s post`}
               trailing="radio"
               selected={selectedOption === "hidePost"}
               onPress={() => {
@@ -140,8 +147,8 @@ const EditModal = ({
             <SheetOptionRow
               icon="visibility_off"
               iconFamily="MaterialSymbolsRoundedFilled"
-              title="Hide User's posts"
-              subtitle="Hide User's future posts"
+              title={`Hide ${personName}’s posts`}
+              subtitle={`Hide ${personName}’s future posts`}
               trailing="radio"
               selected={selectedOption === "hideUser"}
               onPress={() => {

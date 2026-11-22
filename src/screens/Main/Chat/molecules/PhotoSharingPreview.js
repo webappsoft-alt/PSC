@@ -74,8 +74,6 @@ const PhotoSharingPreview = ({ media, onCancel, onSend, onReplace }) => {
               onPress={onCancel}
               fill="rgba(18, 18, 18, 0.08)"
               iconSize={20}
-              color="#FFFFFF"
-              fullOpacity
             />
             <CustomText label="Cancel" fontSize={32} fontFamily={fonts.medium} letterSpacing={-0.64} color="#FFFFFF" onPress={onCancel} />
           </View>

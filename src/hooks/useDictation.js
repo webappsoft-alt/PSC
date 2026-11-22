@@ -119,7 +119,7 @@ const useDictation = ({ getBaseText, onText, locale = "en-US" }) => {
     if (wantedRef.current) return;
     const ok = await requestMic();
     if (!ok) {
-      ToastMessage("Microphone permission is needed to dictate", "error");
+      ToastMessage("Microphone access needed", "error");
       return;
     }
     baseRef.current = getBaseText?.() || "";

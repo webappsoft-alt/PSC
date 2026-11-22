@@ -1289,8 +1289,6 @@ const StoryViewer = ({
             <View style={styles.leftHeader}>
               <GlassBackButton
                 onPress={handleGoBack}
-                color="#FFFFFF"
-                fullOpacity
               />
 
               <TouchableOpacity

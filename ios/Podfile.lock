@@ -2144,7 +2144,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-pager-view (8.0.4):
+  - react-native-pager-view (6.9.1):
     - boost
     - DoubleConversion
     - fast_float
@@ -2172,7 +2172,6 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - SocketRocket
-    - SwiftUIIntrospect (~> 1.0)
     - Yoga
   - react-native-render-html (6.3.4):
     - React-Core
@@ -3530,7 +3529,6 @@ PODS:
     - StripeCore (= 24.11.1)
   - swift-vibrant (1.0.0)
   - SwiftAudioEx (1.1.0)
-  - SwiftUIIntrospect (1.3.0)
   - TOCropViewController (2.7.4)
   - VisionCamera (4.7.3):
     - VisionCamera/Core (= 4.7.3)
@@ -3696,7 +3694,6 @@ SPEC REPOS:
     - StripeUICore
     - swift-vibrant
     - SwiftAudioEx
-    - SwiftUIIntrospect
     - TOCropViewController
     - WebRTC-SDK
 
@@ -4019,7 +4016,7 @@ SPEC CHECKSUMS:
   react-native-image-palette: 978f407f7d81244deb6d0e331b9dca065d078db0
   react-native-maps: 79610ffcd0ec2ca8e0cefb48aa8ae7c62a75d7cc
   react-native-netinfo: 5ef54a9296ddbc03892ea2ee3bae43fe9b137d77
-  react-native-pager-view: 0a33d39e18144235e91d806549d7c5d2f0c3c403
+  react-native-pager-view: 6f8684fc8ce2d5246ae9a347444b291c17e3125d
   react-native-render-html: 984dfe2294163d04bf5fe25d7c9f122e60e05ebe
   react-native-safe-area-context: f4fbd2557f270096ab97fabc0a88f5dc7fae5cd6
   react-native-slider: 5a5be2166504021463b0acf01378659801dc12ec
@@ -4093,7 +4090,6 @@ SPEC CHECKSUMS:
   StripeUICore: 814828b4235e5be53f2a0443c71639e1a6a52f74
   swift-vibrant: 3def73c5c281db74f420ec386590d9c1c5b0995c
   SwiftAudioEx: f6aa653770f3a0d3851edaf8d834a30aee4a7646
-  SwiftUIIntrospect: fee9aa07293ee280373a591e1824e8ddc869ba5d
   TOCropViewController: 80b8985ad794298fb69d3341de183f33d1853654
   VisionCamera: 3ea10c46a5c612f5f89fb46a54bef4a0de8b58a7
   WebRTC-SDK: dff00a3892bc570b6014e046297782084071657e

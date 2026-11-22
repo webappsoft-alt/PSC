@@ -230,7 +230,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
           await Linking.openURL(settingsUrl);
         } else {
           ToastMessage(
-            "Unable to open settings. Please open them manually.",
+            "Couldn't open Settings",
             "error",
           );
         }
@@ -239,7 +239,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
       }
     } catch (error) {
       ToastMessage(
-        "An unexpected error occurred while opening settings.",
+        "Couldn't open Settings",
         "error",
       );
     }
@@ -980,8 +980,6 @@ const CameraScreen = ({ isCameraActive = true }) => {
             onPress={handleClose}
             fill="rgba(0, 0, 0, 0.5)"
             iconSize={20}
-            color="#FFFFFF"
-            fullOpacity
           />
           <CustomText
             label={"Back"}

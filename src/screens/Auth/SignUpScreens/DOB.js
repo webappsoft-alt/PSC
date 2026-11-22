@@ -67,7 +67,7 @@ const DOB = forwardRef(({ stepKey, state, next, setBtnDisabled }, ref) => {
       />
       <AuthTextField
         onPress={() => setOpen(true)}
-        value={date ? moment(date).format("MMMM D, YYYY") : ""}
+        value={date ? moment(date).format("MMM D, YYYY") : ""}
         placeholder="E.g. October 30, 2009"
         valueFamily={fonts.regular}
         error={error}

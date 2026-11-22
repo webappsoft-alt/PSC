@@ -891,8 +891,6 @@ const StoryViewerById = ({ route, navigation }) => {
               <View style={styles.leftHeader}>
                 <GlassBackButton
                   onPress={() => navigation.goBack()}
-                  color="#FFFFFF"
-                  fullOpacity
                 />
 
                 <TouchableOpacity

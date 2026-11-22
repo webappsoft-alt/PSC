@@ -17,6 +17,7 @@ import CustomText from "../../../components/CustomText";
 import HeaderProgressiveBlur from "../../../components/HeaderProgressiveBlur";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
 import LinearGradient from "react-native-linear-gradient";
+import { getPalette } from "@somesoap/react-native-image-palette";
 import Divider from "../../../components/Divider";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
@@ -47,6 +48,29 @@ const EventDetail = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   const { colors, isDark } = useTheme();
+  // client: the header's progressive blur adapts to the cover image's
+  // colour. Dark swatch first so the white title / icons stay readable.
+  const coverUri = detail?.media?.[0]?.url;
+  const [headerTint, setHeaderTint] = useState(null);
+  useEffect(() => {
+    if (!coverUri) {
+      setHeaderTint(null);
+      return;
+    }
+    let alive = true;
+    getPalette(coverUri)
+      .then((p) => alive && setHeaderTint(p?.darkVibrant || p?.darkMuted || p?.dominant || null))
+      .catch(() => alive && setHeaderTint(null));
+    return () => {
+      alive = false;
+    };
+  }, [coverUri]);
+  const tintA = (a) => {
+    const hex = /^#([0-9a-f]{6})$/i.exec(headerTint || "");
+    if (!hex) return isDark ? `rgba(18, 18, 18, ${a})` : `rgba(250, 250, 250, ${a})`;
+    const n = parseInt(hex[1], 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  };
   const styles = createStyles(colors, isDark);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Overview");
@@ -414,11 +438,8 @@ const EventDetail = ({ navigation }) => {
         />
         <LinearGradient
           pointerEvents="none"
-          colors={
-            isDark
-              ? ["rgba(18, 18, 18, 0.64)", "rgba(18, 18, 18, 0)"]
-              : ["rgba(250, 250, 250, 0.64)", "rgba(250, 250, 250, 0)"]
-          }
+          // Figma Linear 64% → 0%, in the cover's colour (client)
+          colors={[tintA(0.64), tintA(0)]}
           style={StyleSheet.absoluteFill}
         />
         {/* once the page scrolls the header turns into the solid PSC header
@@ -430,7 +451,7 @@ const EventDetail = ({ navigation }) => {
             opacity: headerBgOpacity,
           }}
         >
-          <HeaderProgressiveBlur color={colors.background} />
+          <HeaderProgressiveBlur color={headerTint || colors.background} />
         </Animated.View>
         <View style={styles.flexRow}>
           <View style={[styles.flexRow, { flex: 1, marginRight: 50 }]}>

@@ -32,6 +32,7 @@ import SelectLocation from "./molecules/SelectLocation";
 import SwitchOption from "./molecules/SwitchOption";
 import TimingDetails from "./molecules/TimingDetails";
 
+import { titleCase } from "../../../utils/career";
 const topics = PSC_TOPIC_OPTIONS;
 
 const ageRatingFilters = [
@@ -264,7 +265,8 @@ const CreateEvent = () => {
         <CustomInput
           withLabel={"EVENT NAME"}
           value={form.eventName}
-          onChangeText={(t) => updateField("eventName", t)}
+          // client: names always capitalise the first letter of each word
+          onChangeText={(t) => updateField("eventName", titleCase(t))}
           placeholder={"Summer Music Festival 2026"}
         />
         <OptionSelector

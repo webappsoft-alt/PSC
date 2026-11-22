@@ -8,6 +8,7 @@ import Icons from "./Icons";
 import { COLORS } from "../utils/COLORS";
 import fonts from "../assets/fonts";
 
+import FlagImage from "./FlagImage";
 const CountryPicker = ({
   selectedCountry,
   onCountrySelect,
@@ -45,17 +46,11 @@ const CountryPicker = ({
           />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {selectedCountry && (
-              <Image
-                source={{
-                  uri: `https://flagcdn.com/w40/${selectedCountry.code.toLowerCase()}.png`,
-                }}
-                style={{
-                  height: 20,
-                  width: 20,
-                  marginRight: 10,
-                  borderRadius: 4,
-                }}
-                resizeMode="contain"
+              // client: flags are 1:1, 12×12, fully round, image fills
+              <FlagImage
+                code={selectedCountry.code}
+                size={12}
+                style={{ marginRight: 10 }}
               />
             )}
 

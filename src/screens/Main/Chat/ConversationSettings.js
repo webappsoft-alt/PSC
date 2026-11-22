@@ -352,7 +352,7 @@ const ConversationSettings = ({ route }) => {
   // optimistic update; roll back if the server refuses
   const save = async (patchBody, optimistic) => {
     if (!data) {
-      ToastMessage("Send a message first to change chat settings", "error");
+      ToastMessage("Send a message first", "error");
       return;
     }
     const before = data;
@@ -843,7 +843,7 @@ const ConversationSettings = ({ route }) => {
                       value: s.disappearAfter || 0,
                     })
                   : ToastMessage(
-                      "Send a message first to change chat settings",
+                      "Send a message first",
                       "error",
                     )
               }
@@ -886,7 +886,7 @@ const ConversationSettings = ({ route }) => {
                       value: s.theme || "",
                     })
                   : ToastMessage(
-                      "Send a message first to change chat settings",
+                      "Send a message first",
                       "error",
                     )
               }

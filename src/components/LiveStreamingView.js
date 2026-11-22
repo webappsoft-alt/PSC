@@ -443,7 +443,6 @@ const CountdownOverlay = ({
             onPress={onBack}
             iconSize={20}
             color={isDark ? COLORS.white : colors.text}
-            fullOpacity
             style={cdStyles.circleBtn}
           />
           <Text style={[cdStyles.backText, { color: isDark ? COLORS.white : colors.text }]}>Back</Text>
@@ -460,7 +459,6 @@ const CountdownOverlay = ({
           onPress={onBack}
           icon="close"
           color={isDark ? COLORS.white : colors.text}
-          fullOpacity
           accessibilityLabel="Close"
           style={cdStyles.circleBtn}
         />
@@ -1550,7 +1548,6 @@ const MeetingView = ({
                   onPress={handleBack}
                   iconSize={20}
                   color={isDark ? COLORS.white : colors.text}
-                  fullOpacity
                   style={styles.circleBtn}
                 />
                 <Text style={[styles.backLabel, { color: isDark ? COLORS.white : colors.text }]}>Back</Text>
@@ -1559,7 +1556,6 @@ const MeetingView = ({
                 onPress={handleBack}
                 icon="close"
                 color={isDark ? COLORS.white : colors.text}
-                fullOpacity
                 accessibilityLabel="Close"
                 style={styles.circleBtn}
               />

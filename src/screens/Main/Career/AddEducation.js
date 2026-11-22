@@ -17,7 +17,6 @@ import {
   INK,
   LogoBox,
   MS,
-  SHEET_BG,
   SectionTitle,
   WHITE_4,
   WHITE_48,
@@ -250,9 +249,10 @@ export default AddEducation;
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  // #121212 sections split by 1pt #262626 lines (Figma page fill), status
-  // bar / header stay #121212
-  page: { gap: 1, paddingTop: 1, paddingBottom: 1, backgroundColor: SHEET_BG },
+  // client (Nov 2026, on this form): "We are not using separator for
+  // sections but gaps" — overrides the Figma's 1pt #262626 dividers. One
+  // #121212 page; each section's 16pt vertical padding leaves a 32pt gap
+  page: { backgroundColor: INK },
   section: { backgroundColor: INK, paddingVertical: 16, paddingHorizontal: 12, gap: 20 },
   fields: { gap: 8 },
   fieldGroup: { gap: 6 },

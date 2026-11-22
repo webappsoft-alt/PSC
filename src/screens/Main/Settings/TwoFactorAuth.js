@@ -60,7 +60,7 @@ const TwoFactorAuth = () => {
     } catch (error) {
       console.log("Error updating 2FA status:", error);
       setEmailPinEnabled(!nextState);
-      ToastMessage("Failed to update two-factor authentication", "error");
+      ToastMessage("Two-factor update failed", "error");
     } finally {
       setLoading(false);
     }

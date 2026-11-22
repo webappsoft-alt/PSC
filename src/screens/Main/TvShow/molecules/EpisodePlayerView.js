@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Platform,
   Pressable,
   StyleSheet,
   TouchableOpacity,
@@ -21,6 +22,11 @@ import Reanimated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Video from "react-native-video";
+import {
+  accelerometer,
+  SensorTypes,
+  setUpdateIntervalForType,
+} from "react-native-sensors";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import UserBadge from "../../../../components/UserBadge";
@@ -117,7 +123,31 @@ const EpisodePlayerView = ({
   const [paused, setPaused] = useState(true);
   const [muted, setMuted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [landscape, setLandscape] = useState(false);
+  // landscape follows the device (client: no fullscreen button — Figma has
+  // none): held sideways → "Fullscreen-landscape mode", upright → portrait.
+  // 1 / −1 = which way the phone is turned, 0 = portrait
+  const [landscapeDir, setLandscapeDir] = useState(0);
+  const landscape = landscapeDir !== 0;
+  useEffect(() => {
+    setUpdateIntervalForType(SensorTypes.accelerometer, 250);
+    // iOS reports the gravity vector, Android the reaction (opposite sign)
+    const sign = Platform.OS === "ios" ? 1 : -1;
+    const sub = accelerometer.subscribe(
+      ({ x, y }) => {
+        const gx = x * sign;
+        const ax = Math.abs(x);
+        const ay = Math.abs(y);
+        // hysteresis: clearly sideways to enter, clearly upright to leave
+        setLandscapeDir((cur) => {
+          if (ax > ay * 1.4) return gx > 0 ? 1 : -1;
+          if (ay > ax * 1.4) return 0;
+          return cur;
+        });
+      },
+      () => {},
+    );
+    return () => sub?.unsubscribe?.();
+  }, []);
   const [uiVisible, setUiVisible] = useState(true);
   const [durationS, setDurationS] = useState(0);
   const positionRef = useRef(0);
@@ -309,7 +339,7 @@ const EpisodePlayerView = ({
         position: "absolute",
         left: (W - H) / 2,
         top: (H - W) / 2,
-        transform: [{ rotate: "90deg" }],
+        transform: [{ rotate: landscapeDir < 0 ? "-90deg" : "90deg" }],
       }
     : { width: W, height: H };
   const padTop = landscape ? 16 : insets.top + 12;
@@ -385,7 +415,7 @@ const EpisodePlayerView = ({
           {locked ? (
             <>
               <View style={styles.headerRow}>
-                <GlassBackButton onPress={onBack} fill={SHOWS.white04} color={SHOWS.white} fullOpacity />
+                <GlassBackButton onPress={onBack} fill={SHOWS.white04} />
                 <View style={styles.flex}>
                   <CustomText
                     label={episode?.title || ""}
@@ -423,12 +453,8 @@ const EpisodePlayerView = ({
             </>
           ) : (
             <View style={styles.headerRow}>
-              <GlassBackButton
-                onPress={landscape ? () => setLandscape(false) : onBack}
-                fill={SHOWS.white04}
-                color={SHOWS.white}
-                fullOpacity
-              />
+              {/* the shared back button, standard glyph (never pure white) */}
+              <GlassBackButton onPress={onBack} fill={SHOWS.white04} />
               <View style={[styles.flex, styles.row, { gap: 8 }]}>
                 <View style={styles.avatarRing}>
                   <Avatar uri={creator?.profile?.avatar} color={creator?.profile?.profileColor} size={32} />
@@ -572,17 +598,9 @@ const EpisodePlayerView = ({
                 <Transport icon={paused ? "play_arrow" : "pause"} onPress={togglePlay} />
                 <Transport icon="fast_forward" onPress={() => seekBy(SEEK_STEP)} />
               </View>
-              <View style={[styles.row, { gap: 8 }]}>
-                <Circle40
-                  icon={landscape ? "fullscreen_exit" : "fullscreen"}
-                  iconSize={20}
-                  onPress={() => {
-                    setLandscape((v) => !v);
-                    showUi();
-                  }}
-                />
-                <Circle40 icon="skip_next" iconSize={20} filled onPress={() => seekBy(durationS)} />
-              </View>
+              {/* Figma (7580:14103): volume · transport · skip — no
+                  fullscreen button (client) */}
+              <Circle40 icon="skip_next" iconSize={20} filled onPress={() => seekBy(durationS)} />
             </View>
             <GestureDetector gesture={barGesture}>
               <Reanimated.View

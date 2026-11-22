@@ -138,8 +138,6 @@ const ViewerModal = ({ isVisible, onDisable, viewersCount, postId }) => {
                 onPress={onDisable}
                 fill="rgba(255, 255, 255, 0.04)"
                 iconSize={26}
-                color={COLORS.white}
-                fullOpacity
                 style={styles.backIcon}
               />
 

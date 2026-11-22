@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { BlurView } from "@react-native-community/blur";
 import { useTheme } from "../contexts/ThemeContext";
-import HeaderIconButton from "./HeaderIconButton";
+import HeaderIconButton, { HEADER_ICON_OPACITY, splitAlpha } from "./HeaderIconButton";
 import Icons from "./Icons";
 
 /**
@@ -63,10 +63,20 @@ const GlassBackButton = ({
   disabled,
   style,
   accessibilityLabel = "Back",
+  // custom glyph (e.g. a Figma vector) drawn in the iconSize box instead
+  // of the Material Symbols icon
+  glyph,
 }) => {
   const { isDark } = useTheme();
+  // A translucent `color` (Figma "white 64%" / "48%") is the idle strength:
+  // the glyph itself stays opaque and fades by the button's opacity, so it
+  // turns pure white while pressed. (Before, the 64% idle opacity was
+  // applied on top of an already-64% colour → ~41%.)
+  const { color: glyphColor, alpha } = splitAlpha(color || (isDark ? "#FFFFFF" : "#121212"));
+  const idleOpacity = alpha != null ? alpha : HEADER_ICON_OPACITY.inactive;
   return (
     <HeaderIconButton
+      idleOpacity={idleOpacity}
       onPress={onPress}
       disabled={disabled}
       fullOpacity={fullOpacity}
@@ -76,11 +86,12 @@ const GlassBackButton = ({
       style={[styles.circle, { width: size, height: size }, style]}
     >
       <View style={{ width: iconSize, height: iconSize }}>
+        {glyph || (
         <Icons
           family="MaterialSymbolsRounded"
           name={icon}
           size={iconSize}
-          color={color || (isDark ? "#FFFFFF" : "#121212")}
+          color={glyphColor}
           style={{
             position: "absolute",
             left: 0,
@@ -91,6 +102,7 @@ const GlassBackButton = ({
             textAlign: "center",
           }}
         />
+        )}
       </View>
     </HeaderIconButton>
   );

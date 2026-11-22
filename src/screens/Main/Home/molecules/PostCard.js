@@ -1,4 +1,9 @@
 import { BlurView } from "@react-native-community/blur";
+import {
+  RichCaptionText,
+  renderRichText,
+  stripRichMarkers,
+} from "../../../../components/RichCaption";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { getPalette } from "@somesoap/react-native-image-palette";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -599,20 +604,15 @@ const PostCard = ({
     }
     navigation.navigate("UserProfile", { userId });
   };
+  // caption effects (*bold* _italic_ ~strike~ __underline__ ==highlight==
+  // ^circle^ #tag @user) — components/RichCaption
+  const richOpts = {
+    textStyle: { fontSize: 14, letterSpacing: -0.14, fontFamily: fonts.regular, color: COLORS.gray64 },
+    color: colors.text,
+    onHashtag: (tag) => navigation.navigate("PostFilter", { hashtag: tag }),
+  };
   const renderWords = (text, keyPrefix = "") =>
-    text.split(/(\s+)/).map((part, index) => {
-      if (part.startsWith("@")) {
-        return (
-          <Text
-            key={`${keyPrefix}${index}`}
-            style={{ color: colors.text, fontFamily: fonts.semiBold }}
-          >
-            {part?.substring(1)}
-          </Text>
-        );
-      }
-      return part;
-    });
+    renderRichText(text, richOpts, `w${keyPrefix}`);
   const renderFormattedText = (text) => {
     if (!text) return "";
     const tagged = (item?.textMentions || item?.parentPost?.textMentions || []).filter(
@@ -644,19 +644,7 @@ const PostCard = ({
       if (last < text.length) out.push(...renderWords(text.slice(last), `t${last}-`));
       return out;
     }
-    return text.split(/(\s+)/).map((part, index) => {
-      if (part.startsWith("@")) {
-        return (
-          <Text
-            key={index}
-            style={{ color: colors.text, fontFamily: fonts.semiBold }}
-          >
-            {part?.substring(1)}
-          </Text>
-        );
-      }
-      return part;
-    });
+    return renderWords(text);
   };
 
   // Get dynamic border radius for each image based on scroll position
@@ -1503,19 +1491,19 @@ const PostCard = ({
                                       setIsTruncated(true);
                                     }
                                   }}
-                                  label={desc}
+                                  label={stripRichMarkers(desc)}
                                 />
                               ) : null}
-                              <CustomText
+                              <RichCaptionText
+                                text={desc || ""}
+                                render={renderFormattedText}
                                 marginTop={4}
                                 fontSize={14}
                                 letterSpacing={-0.14}
                                 color={COLORS.gray64}
                                 marginBottom={6}
-                                numberOfLines={!isDetail && 2}
-                              >
-                                <Text>{renderFormattedText(desc)}</Text>
-                              </CustomText>
+                                numberOfLines={isDetail ? undefined : 2}
+                              />
                             </View>
                           ))}
                         </ScrollView>
@@ -1583,24 +1571,30 @@ const PostCard = ({
                                 setIsTruncated(true);
                               }
                             }}
-                            label={
+                            label={stripRichMarkers(
                               typeof description === "string"
                                 ? description
                                 : Array.isArray(description) && description[0]
                                 ? description[0]
-                                : ""
-                            }
+                                : "",
+                            )}
                           />
                         ) : null}
-                        <CustomText
+                        <RichCaptionText
+                          text={
+                            typeof description === "string"
+                              ? description
+                              : Array.isArray(description) && description[0]
+                              ? description[0]
+                              : ""
+                          }
+                          render={renderFormattedText}
                           // Figma header block (8100:2385, gap 10): header / chips → 10 →
                           // caption cap; the 14pt line box adds 0.353 × 14 above the cap
                           marginTop={isDetail ? 4 : 10 - 0.353 * 14}
                           fontSize={14}
                           letterSpacing={-0.14}
                           color={COLORS.gray64}
-                          // hug: no reserved "Read full post" row when the
-                          // caption fits (Figma block gap 10)
                           // Figma: caption → 10 → read-more / topic row; last block of the
                           // header (pad B8) → 8 → media / poll options. The line boxes add
                           // 0.35 × 14 below the caption and 0.353 × 14 above "Read full post"
@@ -1613,18 +1607,8 @@ const PostCard = ({
                               ? 10 - 0.35 * 14
                               : 8 - 0.35 * 14
                           }
-                          numberOfLines={!isDetail && 2}
-                        >
-                          <Text>
-                            {renderFormattedText(
-                              typeof description === "string"
-                                ? description
-                                : Array.isArray(description) && description[0]
-                                ? description[0]
-                                : "",
-                            )}
-                          </Text>
-                        </CustomText>
+                          numberOfLines={isDetail ? undefined : 2}
+                        />
                         {!isDetail && isTruncated ? (
                           <View
                             style={[
@@ -1745,23 +1729,31 @@ const PostCard = ({
                                   width: screenWidth - MEDIA_INSET,
                                 }}
                               >
-                                <Video
-                                  repeat
-                                  source={{ uri: images[currentImageIndex] }}
-                                  style={{
-                                    height: getImageHeight(),
-                                    width: screenWidth - MEDIA_INSET,
-                                    borderRadius: MEDIA_RADIUS,
-                                  }}
-                                  resizeMode="cover"
-                                  muted
-                                  onReadyForDisplay={() =>
-                                    setBgVideoReady((prev) => ({
-                                      ...prev,
-                                      [currentImageIndex]: true,
-                                    }))
-                                  }
-                                />
+                                {/* ambient glow player: only for the
+                                    active post (or once loaded), and paused
+                                    off-screen — it used to play in every
+                                    mounted video post */}
+                                {shouldPlay ||
+                                bgVideoReady[currentImageIndex] ? (
+                                  <Video
+                                    repeat
+                                    source={{ uri: images[currentImageIndex] }}
+                                    style={{
+                                      height: getImageHeight(),
+                                      width: screenWidth - MEDIA_INSET,
+                                      borderRadius: MEDIA_RADIUS,
+                                    }}
+                                    resizeMode="cover"
+                                    muted
+                                    paused={!shouldPlay}
+                                    onReadyForDisplay={() =>
+                                      setBgVideoReady((prev) => ({
+                                        ...prev,
+                                        [currentImageIndex]: true,
+                                      }))
+                                    }
+                                  />
+                                ) : null}
                                 {!bgVideoReady[currentImageIndex] && (
                                   <ImageFast
                                     source={{
@@ -1844,10 +1836,19 @@ const PostCard = ({
                             {isVideoUrl(imageUri) ? (
                               <TouchableOpacity
                                 activeOpacity={0.9}
+                                // fills the cell: the player may not be
+                                // mounted yet (thumbnail only)
+                                style={{ flex: 1 }}
                                 onPress={() =>
                                   openPostDetail()
                                 }
                               >
+                                {/* A player is created only once the post
+                                    is the active one (or already loaded).
+                                    Every mounted feed cell used to start its
+                                    own AVPlayer, which stalled fast scrolls
+                                    (blank feed) and filled memory. */}
+                                {shouldPlay || videoReady[index] ? (
                                 <Video
                                   ref={(ref) =>
                                     (videoRefs.current[index] = ref)
@@ -1911,6 +1912,7 @@ const PostCard = ({
                                   poster={item.thumbnail}
                                   posterResizeMode="cover"
                                 />
+                                ) : null}
                                 {!videoReady[index] && (
                                   <View
                                     style={[
@@ -1946,10 +1948,12 @@ const PostCard = ({
                                         { backgroundColor: "transparent" },
                                       ]}
                                     >
-                                      <ActivityIndicator
-                                        size="small"
-                                        color={COLORS.white}
-                                      />
+                                      {shouldPlay ? (
+                                        <ActivityIndicator
+                                          size="small"
+                                          color={COLORS.white}
+                                        />
+                                      ) : null}
                                     </View>
                                   </View>
                                 )}
@@ -2331,7 +2335,7 @@ const PostCard = ({
                 onPress={() =>
                   !item?.privacy?.upvote
                     ? ToastMessage(
-                        "User has disabled downvoting on this post",
+                        "Downvoting is disabled",
                         "error",
                       )
                     : handleVote("downvote")

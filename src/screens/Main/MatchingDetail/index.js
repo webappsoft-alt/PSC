@@ -344,8 +344,6 @@ const MatchingDetail = ({ route, navigation }) => {
           onPress={() => navigation.goBack()}
           fill={bgColor ? "#FFFFFF14" : colors.surfaceAlt}
           iconSize={26}
-          color={bgColor ? COLORS.white : colors.text}
-          fullOpacity
         />
         <CustomText
           label={localUser?.profile?.category?.toUpperCase() || "MEMBER"}

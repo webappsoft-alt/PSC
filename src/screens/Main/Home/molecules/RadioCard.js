@@ -99,6 +99,11 @@ const RadioCard = ({ data = [] }) => {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
+        // client (Nov 2026): carousels scroll and snap card by card so no
+        // card rests cropped at the screen edge (303 card + 8 gap)
+        snapToInterval={311}
+        snapToAlignment="start"
+        decelerationRate="fast"
       >
         {data?.map((item, index) => {
           const avatar = item?.userId?.profile?.avatar;
@@ -137,12 +142,13 @@ const RadioCard = ({ data = [] }) => {
               >
                 <View style={styles.identity}>
                   <View style={styles.logoBox}>
-                    {isPscOfficial(item?.userId) ? (
-                      // client: the PSC channel shows the PSC mark (dark
-                      // star on gold), not the account avatar
-                      <PscChannelLogo size={40} borderRadius={8} style={styles.image} />
-                    ) : avatar ? (
+                    {/* every radio shows its poster's profile picture —
+                        incl. the PSC account (movebysola, Nov 20); the PSC
+                        mark is only the fallback if that account has none */}
+                    {avatar ? (
                       <Image source={{ uri: avatar }} style={styles.image} />
+                    ) : isPscOfficial(item?.userId) ? (
+                      <PscChannelLogo size={40} borderRadius={8} style={styles.image} />
                     ) : (
                       <View
                         style={[

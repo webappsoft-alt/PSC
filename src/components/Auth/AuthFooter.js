@@ -71,8 +71,6 @@ const AuthFooter = ({
           fill={iconBackgroundColor || (isDark ? "#1b1b1b" : colors.surfaceAlt)}
           size={48}
           iconSize={28}
-          color={isDark ? COLORS.white : colors.text}
-          fullOpacity
           style={styles.backButton}
         />
         <CustomButton

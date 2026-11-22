@@ -1,21 +1,17 @@
-import { BlurView } from "@react-native-community/blur";
 import { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
-  Platform,
   StyleSheet,
   TouchableOpacity,
   View
 } from "react-native";
 
-import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
+import FloatingSheet from "./FloatingSheet";
 import ErrorComponent from "./ErrorComponent";
 import Icons from "./Icons";
-import ImageFast from "./ImageFast";
 
 import fonts from "../assets/fonts";
-import { PNGIcons } from "../assets/images/icons";
 import { COLORS } from "../utils/COLORS";
 import CustomInput from "./CustomInput";
 import { useTheme } from "../contexts/ThemeContext";
@@ -265,91 +261,51 @@ const CustomDropdown = ({
         </TouchableOpacity>
       </View>
 
-      {/* Modal for options */}
-      <CustomModal isChange isVisible={isModalVisible} onDisable={closeModal}>
-        <View
-          style={{
-            padding: 5,
-            width: "95%",
-            alignSelf: "center",
-            borderRadius: 24,
-            marginBottom: Platform.OS == "android" ? 12 : 32,
-            maxHeight: "100%",
-            borderWidth: 1,
-            backgroundColor: "#FFFFFF29",
-            borderColor: "rgba(255, 255, 255, 0.16)",
-          }}
-        >
-          <BlurView
-            style={{
-              maxHeight: "100%",
-              width: "100%",
-              borderRadius: 24,
-            }}
-            blurType="light"
-            blurAmount={26}
-            reducedTransparencyFallbackColor="#FFFFFF29"
-          />
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
+      {/* Modal for options — the shared FloatingSheet glass card (app
+          modal rule: blurred dim backdrop + blurred glass outline, like the
+          post-options sheet), replacing the old un-blurred card */}
+      <FloatingSheet
+        visible={isModalVisible}
+        onDismiss={closeModal}
+        title={modalTitle}
+      >
+        <View>
+          {isSearch && (
+            <CustomInput
+              placeholder="Search..."
+              value={searchText}
+              onChangeText={setSearchText}
+              autoFocus={false}
+              clearButtonMode="while-editing"
+              placeholderTextColor={COLORS.gray2}
+              textColor={COLORS.white}
+            />
+          )}
+
+          {displayData && displayData.length > 0 ? (
+            <FlatList
+              data={displayData}
+              keyExtractor={(item, index) =>
+                item && item._id ? item._id.toString() : index.toString()
+              }
+              renderItem={renderItem}
+              onEndReached={loadMoreData}
+              onEndReachedThreshold={0.5}
+              style={{ maxHeight: 400 }}
+              showsVerticalScrollIndicator={false}
+            />
+          ) : (
+            <View style={styles.noDataContainer}>
               <CustomText
-                label={modalTitle}
-                fontFamily={fonts.semiBold}
-                fontSize={24}
-                lineHeight={24 * 1.4}
+                label={errorMess || "No results found"}
+                color={errorMess ? COLORS.red : COLORS.white}
+                fontSize={14}
+                style={{ textAlign: "center" }}
               />
-              <TouchableOpacity
-                style={styles.crossContainer}
-                onPress={closeModal}
-                activeOpacity={0.6}
-              >
-                <ImageFast
-                  source={PNGIcons.cross}
-                  style={styles.cross}
-                  resizeMode="contain"
-                  tintColor={COLORS.white}
-                />
-              </TouchableOpacity>
             </View>
-
-            {isSearch && (
-              <CustomInput
-                // sty={styles.searchInput}
-                placeholder="Search..."
-                value={searchText}
-                onChangeText={setSearchText}
-                autoFocus={false}
-                clearButtonMode="while-editing"
-                placeholderTextColor={COLORS.gray2}
-                textColor={COLORS.white}
-              />
-            )}
-
-            {displayData && displayData.length > 0 ? (
-              <FlatList
-                data={displayData}
-                keyExtractor={(item, index) =>
-                  item && item._id ? item._id.toString() : index.toString()
-                }
-                renderItem={renderItem}
-                onEndReached={loadMoreData}
-                onEndReachedThreshold={0.5}
-                style={{ maxHeight: 400, marginTop: 10 }}
-                showsVerticalScrollIndicator={false}
-              />
-            ) : (
-              <View style={styles.noDataContainer}>
-                <CustomText
-                  label={errorMess || "No results found"}
-                  color={errorMess ? COLORS.red : COLORS.white}
-                  fontSize={14}
-                  style={{ textAlign: "center" }}
-                />
-              </View>
-            )}
-          </View>
+          )}
         </View>
-      </CustomModal>
+      </FloatingSheet>
 
       {cardInfo && (
         <ErrorComponent
