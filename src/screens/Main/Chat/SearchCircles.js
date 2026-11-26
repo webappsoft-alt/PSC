@@ -5,6 +5,8 @@ import FastImage from "react-native-fast-image";
 import LinearGradient from "react-native-linear-gradient";
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
+import EmptyState from "../../../components/EmptyState";
+import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -267,7 +269,8 @@ const SearchCircles = () => {
       headerUnScrollable={() => (
         <View style={styles.header}>
           <View style={styles.searchRow}>
-            <View style={[styles.searchBar, { backgroundColor: tint(0.04) }]}>
+            <View style={styles.searchBar}>
+              <GlassSurface />
               <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
               <TextInput
                 value={search}
@@ -285,9 +288,7 @@ const SearchCircles = () => {
                 </TouchableOpacity>
               )}
             </View>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()} style={[styles.close, { backgroundColor: tint(0.04) }]}>
-              <Icons family="MaterialSymbolsRounded" name="close" size={20} color={tint(0.64)} />
-            </TouchableOpacity>
+            <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {PSC_TOPICS.map((t) => {
@@ -328,10 +329,11 @@ const SearchCircles = () => {
           contentContainerStyle={featured ? styles.featuredList : undefined}
           ItemSeparatorComponent={featured ? undefined : () => <View style={[styles.line, { backgroundColor: tint(0.04) }]} />}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <CustomText label={query || topic ? "No Circles found" : "No Circles yet"} fontSize={16} fontFamily={fonts.semiBold} color={colors.text} textAlign="center" />
-              <CustomText label="Create one from the + on the Circles tab." fontSize={14} color={tint(0.64)} textAlign="center" marginTop={4} />
-            </View>
+            <EmptyState
+              icon="campaign"
+              title={query || topic ? "No Circles Found" : "No Circles Yet"}
+              subtitle="Create one from the + on the Circles tab."
+            />
           }
         />
       )}

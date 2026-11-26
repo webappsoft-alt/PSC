@@ -66,10 +66,10 @@ const DOB = forwardRef(({ stepKey, state, next, setBtnDisabled }, ref) => {
         label={founding ? "Founding date" : "What’s your date of birth?"}
       />
       <AuthTextField
+        label={founding ? "FOUNDING DATE" : "DATE OF BIRTH"}
         onPress={() => setOpen(true)}
         value={date ? moment(date).format("MMM D, YYYY") : ""}
         placeholder="E.g. October 30, 2009"
-        valueFamily={fonts.regular}
         error={error}
       />
       {error ? (

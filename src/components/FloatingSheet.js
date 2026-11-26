@@ -31,6 +31,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { COLORS } from "../utils/COLORS";
 import CustomText from "./CustomText";
 import GlobalToast from "./GlobalToast";
+import { GlassSurface } from "./GlassBackButton";
 import { HEADER_ICON_OPACITY, splitAlpha } from "./HeaderIconButton";
 import Icons from "./Icons";
 import UserBadge from "./UserBadge";
@@ -364,7 +365,7 @@ export const SheetIconButton = ({
 };
 
 /**
- * Sheet close (Figma Filters sheet: 32 circle, `close` @64%): idle glyph at
+ * Sheet close (Figma Close-Small-Button: 32 glass circle, `close` @64%): idle glyph at
  * its Figma strength (64%, or the alpha of `color`), pure white / ink while
  * pressed — same rule as the back button.
  */
@@ -382,8 +383,10 @@ export const SheetCloseButton = ({ onPress, size, color }) => {
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel="Close"
-      style={[styles.close, { backgroundColor: colors.surfaceAlt }]}
+      style={styles.close}
     >
+      {/* Figma Close-Small-Button: 32, white 4% + GLASS */}
+      <GlassSurface />
       <View style={{ opacity: pressed ? 1 : idle }}>
         <Icons family="MaterialSymbolsRounded" name="close" size={size || 18} color={glyph} />
       </View>

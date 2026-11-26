@@ -14,7 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../assets/fonts";
 import ArtistDetailCard from "../../../components/ArtistDetailCard";
 import CustomText from "../../../components/CustomText";
-import HeaderProgressiveBlur from "../../../components/HeaderProgressiveBlur";
+import HeaderProgressiveBlur, {
+  FooterProgressiveBlur,
+} from "../../../components/HeaderProgressiveBlur";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
 import LinearGradient from "react-native-linear-gradient";
 import { getPalette } from "@somesoap/react-native-image-palette";
@@ -38,6 +40,8 @@ import WhatToExpect from "./molecules/WhatToExpect";
 
 const HEADER_MAX_HEIGHT = 380;
 const HEADER_MIN_HEIGHT = 70;
+// dominant-colour lookups per cover URL, shared across mounts
+const paletteCache = new Map();
 const HEADER_SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
 
 const EventDetail = ({ navigation }) => {
@@ -58,7 +62,10 @@ const EventDetail = ({ navigation }) => {
       return;
     }
     let alive = true;
-    getPalette(coverUri)
+    const cached = paletteCache.get(coverUri);
+    const lookup = cached || getPalette(coverUri);
+    if (!cached) paletteCache.set(coverUri, lookup);
+    Promise.resolve(lookup)
       .then((p) => alive && setHeaderTint(p?.darkVibrant || p?.darkMuted || p?.dominant || null))
       .catch(() => alive && setHeaderTint(null));
     return () => {
@@ -190,6 +197,7 @@ const EventDetail = ({ navigation }) => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Animated.ScrollView
         style={styles.scrollViewContent}
+        contentContainerStyle={{ paddingBottom: 160 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event(
@@ -412,8 +420,10 @@ const EventDetail = ({ navigation }) => {
         />
       </Animated.View>
 
-      <View>
-        <Divider thickness={4} color={colors.surfaceAlt} marginBottom={0} />
+      <View style={styles.footerBar} pointerEvents="box-none">
+        {/* content scrolls under the bar and eases out through the blur -
+            no hard clip above "Book Now" (client) */}
+        <FooterProgressiveBlur />
         <TicketBottomBar
           totalTickets={ticketPayload?.totalQuantity ?? 0}
           finalPrice={ticketPayload?.finalPrice ?? 0}
@@ -438,8 +448,9 @@ const EventDetail = ({ navigation }) => {
         />
         <LinearGradient
           pointerEvents="none"
-          // Figma Linear 64% → 0%, in the cover's colour (client)
-          colors={[tintA(0.64), tintA(0)]}
+          // the cover's colour (client), softened so the progressive blur
+          // shows through instead of reading as a flat gradient
+          colors={[tintA(0.48), tintA(0)]}
           style={StyleSheet.absoluteFill}
         />
         {/* once the page scrolls the header turns into the solid PSC header
@@ -523,6 +534,13 @@ const createStyles = (colors, isDark) =>
     },
     contentArea: {
       backgroundColor: colors.background,
+    },
+    footerBar: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 9,
     },
     stickyHeader: {
       position: "absolute",

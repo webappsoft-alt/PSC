@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { PanGestureHandler, State } from "react-native-gesture-handler";
+import LinearGradient from "react-native-linear-gradient";
 import Video from "react-native-video";
 import fonts from "../../../../assets/fonts";
 import Blur from "../../../../components/Blur";
@@ -18,7 +19,6 @@ import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 import { useTheme } from "../../../../contexts/ThemeContext";
-import { COLORS } from "../../../../utils/COLORS";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import { translateText } from "../../../../utils/translate";
 import MeetingCard from "../meeting/MeetingCard";
@@ -28,18 +28,18 @@ import { openPagerTab } from "../../../../navigation/TabStack";
 import { MENTION_COLOR, mentionSegments } from "../../../../utils/mentions";
 
 /**
- * Figma Chat page "Inbox_General-Default" (2212:7108) message (same parts
- * as "Conversation" 2352:4801; received bubble white 12%, actions on every
- * received message, "Translate" #007BFF, meta lock icon):
- *  received — name chip 24 (r100 white 4%, pad 6/12/8/6 … 12 dot + Regular
- *  12 −2%) · 8 · bubble ≤280 (pad 16/12, r12, #FFFFFF, Medium 14 −2% lh125%
- *  #121212) · 8 · actions: chips 25 (r100 white 4%, pad 8/12, 12 icon · 4 ·
- *  Regular 12 −2%) Like / Reply / Copy / [translate] … 25 circle "seen" 14;
- *  translated: "Translate" Medium 12 #4347FF · "translated by" Regular 10
- *  @48% · "Google" Regular 12 @48%.
- *  sent — bubble ≤280 (pad 16/12, r12, white 4% + blur, white text), picture
- *  180 (pad 6, r12 white 4%, image 168 r6) · 10 · meta: done_all 12 ·
- *  "04:45 pm - Mar 12, 2025" Regular 12 −2% @48% · 1×12 white 16% · eye 12.
+ * Figma Chat page "Inbox_General-Default" 2212:6975 (the client's reference
+ * chat) messages, 20 apart, 16 from the screen edges:
+ *  received — name chip 24 (r100 white 4%, pad 6/8, dot 12 · 4 · Regular 12
+ *  −2%) · 8 · bubble ≤280 (r20, pad 14/12, white 4%, Medium 14 −2% lh125%
+ *  white @64%) · 6 · actions 28: add_reaction · content_copy · bookmark_add
+ *  · reply circles (28/30 × 28, r100 white 4%, icon 14 @64%, gap 4) [· 8 ·
+ *  reactions] … report circle 28 (error 14 @64%) · 8 · "Translate" Medium
+ *  12 −2% #007BFF ("translated by" Regular 10 @48% · "Google" Regular 12).
+ *  sent — bubble ≤280 (r20, pad 14/12, white 4% → 20% top-to-bottom + blur
+ *  32, white text); picture 160 (r20, pad 4, same gradient, photo 152 r16)
+ *  · 6 · meta 12: done_all 12 (#007BFF read) · time Regular 12 −2% @48%
+ *  (@64% under a picture) · 1×12 white 16% · lock 12.
  */
 const MAX_W = 280;
 
@@ -58,7 +58,8 @@ const ChatBubble = ({
   showActions = true, // received: Like / Reply / Copy row
   onSelect,
   onReport, // received: the 25 circle (report this message)
-  onVoiceReply, // received: record_voice_over chip — reply with a voice note
+  onVoiceReply, // received: reply with a voice note
+  onSave, // received: bookmark_add circle
   senderSelfName, // my first name (meta above my meeting card)
   meetingWith, // { name, picture, color } — who the meeting is with
 }) => {
@@ -125,11 +126,14 @@ const ChatBubble = ({
     }
   };
 
-  const textColor = isSender && themeColor ? "#FFFFFF" : colors.text;
-  const bubbleBg = isSender ? themeColor || tint(0.04) : tint(0.12);
+  const textColor = isSender ? (themeColor ? "#FFFFFF" : colors.text) : tint(0.64);
+  const bubbleBg = isSender ? themeColor || "transparent" : tint(0.04);
+  // Figma sent bubble / picture frame: white 4% → 20%, top to bottom
+  const sentGradient = <LinearGradient pointerEvents="none" colors={[tint(0.04), tint(0.2)]} style={StyleSheet.absoluteFill} />;
 
   const media = isMedia && (item.attachment?.url || item.attachment?.uri) && (
-    <View style={[styles.mediaBox, { backgroundColor: tint(0.04) }]}>
+    <View style={styles.mediaBox}>
+      {sentGradient}
       {item?.type === "image" ? (
         <ImageFast isView source={{ uri: item.attachment.url || item.attachment.uri }} style={styles.media} />
       ) : (
@@ -159,29 +163,8 @@ const ChatBubble = ({
     </View>
   );
 
-  // Figma 2212:6628: above a sent meeting card — done_all 12 · 1×8 #828186 ·
-  // "TRAVIS   3:02 PM" Medium 10 #6B6B6B, right aligned, 8 above the card
-  const meetingMeta = isMeeting && isSender && (
-    <View style={styles.meetingMeta}>
-      <Icons
-        family="MaterialSymbolsRounded"
-        name={item?.deliveryStatus?.delivered || item?.deliveryStatus?.read ? "done_all" : "done"}
-        size={12}
-        color={item?.deliveryStatus?.read ? "#A19375" : tint(0.48)}
-      />
-      <View style={styles.meetingSep} />
-      <CustomText
-        label={`${String(senderSelfName || "You").toUpperCase()}   ${when.format("h:mm A")}`}
-        fontSize={10}
-        fontFamily={fonts.medium}
-        color="#6B6B6B"
-      />
-    </View>
-  );
-
   const body = isMeeting ? (
     <View style={[styles.meetingWrap, !isSender && { alignItems: "flex-start" }]}>
-      {meetingMeta}
       <MeetingCard item={item} isSender={isSender} onStatusChange={onMeetingStatus} withWho={meetingWith} />
     </View>
   ) : (
@@ -197,7 +180,8 @@ const ChatBubble = ({
       )}
       {(item?.type === "text" || (item?.type !== "voice" && !!item?.content)) && (
         <View style={[styles.bubble, { backgroundColor: bubbleBg }]}>
-          {isSender && !themeColor && <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={32} borderRadius={12} />}
+          {isSender && !themeColor && <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={32} borderRadius={20} />}
+          {isSender && !themeColor && sentGradient}
           {repliedToMessage && (
             <View style={[styles.quote, { borderLeftColor: isSender ? "#A19375" : "#121212" }]}>
               <CustomText label={repliedToMessage.senderName || "User"} fontSize={12} fontFamily={fonts.medium} color={isSender ? "#A19375" : "#121212"} />
@@ -234,24 +218,27 @@ const ChatBubble = ({
                 })
               : null}
           </CustomText>
-          {item?.reactions && Object.keys(item.reactions).length > 0 && (
-            <View style={styles.reactions}>
-              {Object.keys(item.reactions).map((emoji) => (
-                <View key={emoji} style={[styles.reaction, { backgroundColor: tint(0.08) }]}>
-                  <CustomText label={emoji} fontSize={10} />
-                </View>
-              ))}
-            </View>
-          )}
         </View>
       )}
     </>
   );
 
-  const chip = (icon, label, onPress, active) => (
-    <TouchableOpacity key={label || icon} activeOpacity={0.7} onPress={onPress} style={[styles.chip, { backgroundColor: tint(0.04) }, !label && styles.chipIcon]}>
-      <Icons family={active ? "MaterialSymbolsRoundedFilled" : "MaterialSymbolsRounded"} name={icon} size={12} color={active ? COLORS.red1 : colors.text} />
-      {!!label && <CustomText label={label} fontSize={12} letterSpacing={-0.24} color={colors.text} />}
+  // meta under a picture is @64%, under text @48% (Figma 8524:12895 / 8517:12715)
+  const metaColor = isMedia || isMeeting ? tint(0.64) : tint(0.48);
+  const reactionKeys = item?.reactions && typeof item.reactions === "object" ? Object.keys(item.reactions) : [];
+  // Figma action circle: 28 tall, icon 14 @64% (white when active)
+  // icon families matched to the Figma vectors glyph-by-glyph (IoU vs the
+  // 3× exports): add_reaction = Symbols filled, content_copy / bookmark_add /
+  // report = Symbols outline, reply = classic Material Icons (solid arrow)
+  const action = (icon, width, onPress, active, label, family = "MaterialSymbolsRounded") => (
+    <TouchableOpacity
+      key={icon}
+      activeOpacity={0.7}
+      onPress={onPress}
+      accessibilityLabel={label}
+      style={[styles.action, { width, backgroundColor: tint(0.04) }]}
+    >
+      <Icons family={family} name={icon} size={14} color={active ? colors.text : tint(0.64)} />
     </TouchableOpacity>
   );
 
@@ -269,34 +256,43 @@ const ChatBubble = ({
           {body}
         </TouchableOpacity>
 
-        {isSender && !isMeeting && (
+        {/* Figma 2212:6975: the meta row sits under every sent message,
+            meeting card included */}
+        {isSender && (
           <View style={styles.meta}>
             {item.status === "sending" ? (
-              <Icons family="MaterialSymbolsRounded" name="schedule" size={12} color={tint(0.48)} />
+              <Icons family="MaterialSymbolsRounded" name="schedule" size={12} color={metaColor} />
             ) : (
               <Icons
                 family="MaterialSymbolsRounded"
                 name={item?.deliveryStatus?.delivered || item?.deliveryStatus?.read ? "done_all" : "done"}
                 size={12}
-                color={item?.deliveryStatus?.read ? "#A19375" : tint(0.48)}
+                color={item?.deliveryStatus?.read ? "#007BFF" : metaColor}
               />
             )}
-            <CustomText label={`${when.format("hh:mm a")} - ${when.format("MMM D, YYYY")}`} fontSize={12} letterSpacing={-0.24} color={tint(0.48)} />
+            <CustomText label={`${when.format("hh:mm a")} - ${when.format("MMM D, YYYY")}`} fontSize={12} letterSpacing={-0.24} color={metaColor} />
             <View style={[styles.sep, { backgroundColor: tint(0.16) }]} />
-            <Icons family="MaterialSymbolsRounded" name="lock" size={12} color={tint(0.48)} />
+            <Icons family="MaterialSymbolsRounded" name="lock" size={12} color={metaColor} />
           </View>
         )}
 
         {!isSender && !isMeeting && showActions && (
           <View style={styles.actions}>
             <View style={styles.chips}>
-              {chip("favorite", "Like", () => onReact && onReact(item._id, "❤️"), isLiked)}
-              {chip("reply", "Reply", () => onReply && onReply(item))}
-              {allowCopy && item?.type !== "voice" && chip("content_copy", "Copy", copy)}
-              {chip("record_voice_over", "", () => (onVoiceReply ? onVoiceReply(item) : onReply?.(item)))}
+              {action("add_reaction", 28, () => onReact && onReact(item._id, "❤️"), isLiked, "React", "MaterialSymbolsRoundedFilled")}
+              {allowCopy && item?.type !== "voice" && action("content_copy", 30, copy, false, "Copy")}
+              {action("bookmark_add", 28, () => onSave?.(item), false, "Save")}
+              {action("reply", 30, () => onReply && onReply(item), false, "Reply", "MaterialIcons")}
+              {reactionKeys.length > 0 && (
+                <View style={styles.reactions}>
+                  {reactionKeys.map((emoji) => (
+                    <CustomText key={emoji} label={emoji} fontSize={12} />
+                  ))}
+                </View>
+              )}
             </View>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => onReport?.(item)} style={[styles.seen, { backgroundColor: tint(0.04) }]}>
-              <Icons family="MaterialSymbolsRounded" name="error" size={14} color={colors.text} />
+            <TouchableOpacity activeOpacity={0.7} onPress={() => onReport?.(item)} accessibilityLabel="Report" style={[styles.seen, { backgroundColor: tint(0.04) }]}>
+              <Icons family="MaterialSymbolsRounded" name="report" size={14} color={tint(0.64)} />
             </TouchableOpacity>
           </View>
         )}
@@ -351,7 +347,7 @@ const createStyles = (colors, isDark) =>
     },
     sentGroup: {
       alignItems: "flex-end",
-      gap: 10,
+      gap: 6,
     },
     receivedGroup: {
       alignItems: "flex-start",
@@ -374,8 +370,8 @@ const createStyles = (colors, isDark) =>
     },
     bubble: {
       maxWidth: MAX_W,
-      borderRadius: 12,
-      paddingVertical: 16,
+      borderRadius: 20,
+      paddingVertical: 14,
       paddingHorizontal: 12,
       overflow: "hidden",
     },
@@ -386,16 +382,16 @@ const createStyles = (colors, isDark) =>
       gap: 2,
     },
     mediaBox: {
-      width: 180,
-      height: 180,
-      borderRadius: 12,
-      padding: 6,
+      width: 160,
+      height: 160,
+      borderRadius: 20,
+      padding: 4,
       overflow: "hidden",
     },
     media: {
-      width: 168,
-      height: 168,
-      borderRadius: 6,
+      width: 152,
+      height: 152,
+      borderRadius: 16,
       overflow: "hidden",
     },
     galleryTagWrap: { position: "absolute", top: 8, left: 0, right: 0, alignItems: "center" },
@@ -416,7 +412,7 @@ const createStyles = (colors, isDark) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
-      marginTop: 10,
+      marginTop: 6,
     },
     sep: {
       width: 1,
@@ -428,7 +424,7 @@ const createStyles = (colors, isDark) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: 5,
-      marginTop: 8,
+      marginTop: 6,
     },
     chips: {
       flexDirection: "row",
@@ -447,9 +443,15 @@ const createStyles = (colors, isDark) =>
     chipIcon: {
       paddingHorizontal: 8,
     },
+    action: {
+      height: 28,
+      borderRadius: 100,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     seen: {
-      width: 25,
-      height: 25,
+      width: 28,
+      height: 28,
       borderRadius: 100,
       alignItems: "center",
       justifyContent: "center",
@@ -478,10 +480,13 @@ const createStyles = (colors, isDark) =>
       borderRadius: 100,
       backgroundColor: "#828186",
     },
+    // Figma 8517:12666: 16 after the circles, 8 apart
     reactions: {
+      height: 16,
       flexDirection: "row",
+      alignItems: "center",
       gap: 4,
-      marginTop: 6,
+      marginLeft: 4,
     },
     reaction: {
       borderRadius: 100,

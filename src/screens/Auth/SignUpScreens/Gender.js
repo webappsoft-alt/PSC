@@ -44,6 +44,7 @@ const Gender = forwardRef(({ state, next, setBtnDisabled }, ref) => {
     <View>
       <AuthStepTitle label="What is your gender?" />
       <AuthTextField
+        label="GENDER"
         onPress={() => setOpen(true)}
         value={label}
         placeholder="E.g. Male"

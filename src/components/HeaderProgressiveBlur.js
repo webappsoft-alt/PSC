@@ -59,6 +59,10 @@ export const HEADER_BLUR_LOOK = "ramp";
 const RAMP_START = 0.35;
 const RAMP_ALPHA = [0.64, 0.32, 0];
 
+// ease-in curve (t²·(3−2t) shaped) for "linear" tints, inner edge → outer
+const EASED_TINT_LOCATIONS = [0, 0.2, 0.4, 0.6, 0.8, 1];
+const EASED_TINT_STOPS = EASED_TINT_LOCATIONS.map((t) => t * t * (3 - 2 * t));
+
 const toRgb = (color, fallback) => {
   if (typeof color !== "string") return fallback;
   const hex = color.replace("#", "");
@@ -150,15 +154,14 @@ export const EdgeProgressiveBlur = memo(
             locations: [0, 1 - fadeStart, 1],
           }
       : tintMode === "linear"
-      ? top
-        ? {
-            colors: [`rgba(${rgb}, ${fillAlpha})`, `rgba(${rgb}, 0)`],
-            locations: [0, 1],
-          }
-        : {
-            colors: [`rgba(${rgb}, 0)`, `rgba(${rgb}, ${fillAlpha})`],
-            locations: [0, 1],
-          }
+      ? // eased (ease-in from the inner edge), not a straight line: a linear
+        // ramp starts with a visible slope at its inner edge
+        {
+          colors: (top ? [...EASED_TINT_STOPS].reverse() : EASED_TINT_STOPS).map(
+            (k) => `rgba(${rgb}, ${(fillAlpha * k).toFixed(3)})`,
+          ),
+          locations: EASED_TINT_LOCATIONS,
+        }
       : top
       ? {
           colors: [
@@ -241,7 +244,11 @@ const HeaderProgressiveBlur = ({ style, color, visible, fade, overhang }) => (
     visible={visible}
     color={color}
     fade={fade}
-    overhang={overhang}
+    // iOS (client's folder reference): the ramp already eases the blur out
+    // across the header itself, reaching 0 at its bottom edge — the content
+    // below the header is sharp. A 32pt overhang kept smearing the first
+    // row under the header (Profile "Insufficient Data", Nov 26).
+    overhang={overhang ?? (HEADER_BLUR_LOOK === "ramp" ? 0 : undefined)}
     tintMode={HEADER_BLUR_LOOK}
     style={style}
   />
@@ -253,6 +260,12 @@ export default memo(HeaderProgressiveBlur);
  * Footer background: the blur ramps 0 → 16 across the `fade` band above the
  * bar (Figma nav container: 32) and is full under it; tint per `tintMode`.
  */
+// iOS-style long ramp above screen footers (buttons over content): 32pt went
+// from crisp to fully frosted in less than a heading's height, so large text
+// scrolling under a footer read as sliced (Event Detail, Nov 26)
+// 40: 64 made footers look far too tall (senior, Nov 26)
+export const FOOTER_EDGE_FADE = 40;
+
 export const FooterProgressiveBlur = memo(
   ({ style, color, visible, fillAlpha, fade, overhang, tintMode }) => (
     <EdgeProgressiveBlur
@@ -260,8 +273,8 @@ export const FooterProgressiveBlur = memo(
       visible={visible}
       color={color}
       fillAlpha={fillAlpha ?? FOOTER_FILL_ALPHA}
-      fade={fade}
-      overhang={overhang}
+      fade={fade ?? FOOTER_EDGE_FADE}
+      overhang={overhang ?? fade ?? FOOTER_EDGE_FADE}
       tintMode={tintMode}
       style={style}
     />

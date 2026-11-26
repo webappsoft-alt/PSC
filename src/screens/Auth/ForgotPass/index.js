@@ -93,6 +93,7 @@ const ForgotPass = () => {
     >
       <AuthStepTitle label="What is your email?" />
       <AuthTextField
+        label="EMAIL"
         value={email}
         onChangeText={(t) => {
           setEmail(t);

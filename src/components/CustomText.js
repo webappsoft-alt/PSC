@@ -45,9 +45,9 @@ const CustomText = ({
   marginHorizontal,
 }) => {
   const { colors } = useTheme();
-  const { isLargeTextEnabled } = useFontScale();
+  const { isLargeTextEnabled, fontScale } = useFontScale();
   
-  const scale = isLargeTextEnabled ? 1.25 : 1;
+  const scale = fontScale ?? (isLargeTextEnabled ? 1.25 : 1);
   const defaultFontSize = (fontSize || 14) * scale;
   const defaultLineHeight = lineHeight ? lineHeight * scale : defaultFontSize * 1.4; // 1.4 is a good multiplier for readability
   const jsCapitalize = textTransform === "capitalize" && typeof label === "string";

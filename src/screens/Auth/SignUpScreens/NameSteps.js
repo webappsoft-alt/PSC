@@ -20,6 +20,7 @@ export const Firstname = forwardRef(({ state, next, setBtnDisabled }, ref) => (
   <TextStep
     ref={ref}
     title="What’s your firstname?"
+    label="FIRSTNAME"
     placeholder="E.g. James"
     initialValue={state?.firstName}
     hints={[{ text: PROFILE_HINT, counter: true }, { text: NAMES_HINT }]}
@@ -33,6 +34,7 @@ export const Surname = forwardRef(({ state, next, setBtnDisabled }, ref) => (
   <TextStep
     ref={ref}
     title="What’s your surname?"
+    label="SURNAME"
     placeholder="E.g. Johnson"
     initialValue={state?.lastName}
     hints={[{ text: PROFILE_HINT }, { text: NAMES_HINT }]}
@@ -46,6 +48,7 @@ export const EntityName = forwardRef(({ state, next, setBtnDisabled }, ref) => (
   <TextStep
     ref={ref}
     title="What’s your entity name?"
+    label="ENTITY NAME"
     placeholder="E.g. James"
     initialValue={state?.entityName}
     hints={[{ text: PROFILE_HINT, counter: true }, { text: NAMES_HINT }]}

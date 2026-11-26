@@ -4,7 +4,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import moment from "moment";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, memo } from "react";
 import {
   Animated,
   Dimensions,
@@ -24,7 +24,7 @@ import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import TopTab from "../../../components/TopTab";
 import { useTheme } from "../../../contexts/ThemeContext";
-import { useTabBarVisibility } from "../../../navigation/TabStack";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import { del, get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
 import { ToastMessage } from "../../../utils/ToastMessage";
@@ -41,6 +41,8 @@ import ProfileHeader from "./molecules/ProfileHeader";
 import ProfileCompactHeader, { ProfileSortRow, TabFade } from "./molecules/ProfileCompactHeader";
 import PostsGrid from "./molecules/PostsGrid";
 import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
+import StoreTab from "./molecules/StoreTab";
+import { isProAccount } from "../../../utils/political";
 import { getProfile } from "../../../utils/constants";
 import { accentA, getProfileAccent } from "../../../utils/profileTier";
 import { post } from "../../../services/ApiRequest";
@@ -52,12 +54,20 @@ const CAREER_TAB = 1;
 const MEDIA_TAB = 4;
 
 const OWN_TABS = ["Posts", "Career", "Reposts", "Mentions", "Media", "Replies", "Liked", "Saved"];
+// Pro accounts manage their storefront from their own profile (appended so
+// the index-based tab constants above keep their values)
+const STORE_TAB_NAME = "Store";
 // tabs served by posts/user (sortable) · tabs shown as a post list (grid-able)
 const SORTABLE_TABS = [0, 2, 3, 5, 6];
 const LIST_TABS = [0, 2, 3, 5, 6, 7];
 
 const Profile = ({ isFocusedPage }) => {
   const isFocus = useIsFocused();
+  // The Profile is one page of the always-mounted tab pager, so the tab
+  // screen is "focused" even while the Feed page is shown — a profile video
+  // used to keep playing (with sound) under the Feed. Play only while this
+  // page is the visible one.
+  const pageActive = isFocusedPage !== undefined ? !!isFocusedPage && isFocus : isFocus;
   const userDataForBirthday = useSelector((state) => state.users.userData);
   // client: confetti + greeting the first time I open my profile on my birthday
   const [birthdayVisible, closeBirthday] = useBirthdayGreeting(
@@ -86,7 +96,7 @@ const Profile = ({ isFocusedPage }) => {
   const [viewablePostId, setViewablePostId] = useState(null);
   const [loadedTabs, setLoadedTabs] = useState([]);
 
-  const { setIsTabBarVisible, reportPageEdges } = useTabBarVisibility();
+  const { setIsTabBarVisible, reportPageEdges } = useTabBarActions();
   const dispatch = useDispatch();
   const scrollY = useRef(new Animated.Value(0)).current;
   const lastContentOffset = useRef(0);
@@ -95,7 +105,16 @@ const Profile = ({ isFocusedPage }) => {
 
   useEffect(() => {
     const listener = scrollY.addListener(({ value }) => {
-      if (value < 0) return;
+      // at (or bouncing past) the top the bar is always shown — a flick
+      // back to the top could end on a "down" delta and leave it hidden
+      if (value <= 24) {
+        lastContentOffset.current = Math.max(0, value);
+        if (!tabBarVisibleRef.current) {
+          tabBarVisibleRef.current = true;
+          setIsTabBarVisible(true);
+        }
+        return;
+      }
 
       const diff = value - lastContentOffset.current;
 
@@ -161,8 +180,8 @@ const Profile = ({ isFocusedPage }) => {
       let queryParams = "type=post";
       let endpoint = `posts/user/${userData?._id}`;
 
-      // Career (CAREER_TAB) has its own data — nothing to fetch here
-      if (tab === CAREER_TAB) {
+      // Career (CAREER_TAB) / Store have their own data — nothing to fetch here
+      if (tab === CAREER_TAB || tab > 7) {
         setLoading(false);
         setRefreshing(false);
         return;
@@ -355,7 +374,7 @@ const Profile = ({ isFocusedPage }) => {
     ({ item }) => (
       <FeedPostItem
         post={item}
-        shouldPlay={item?._id === viewablePostId && isFocus}
+        shouldPlay={item?._id === viewablePostId && pageActive}
         formatCount={formatCount}
         onOpenComments={openComments}
         onDeletePress={deletePost}
@@ -365,7 +384,7 @@ const Profile = ({ isFocusedPage }) => {
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [viewablePostId, isFocus, formatCount, openComments, hidePost, hideUserPosts],
+    [viewablePostId, pageActive, formatCount, openComments, hidePost, hideUserPosts],
   );
 
   const accent = getProfileAccent(userData);
@@ -409,12 +428,14 @@ const Profile = ({ isFocusedPage }) => {
                   : userData?.profile?.cover
               }
             />
-            {/* Figma: sections sit 2pt apart on #262626 */}
-            <View style={styles.sectionGap} />
           </>
         )}
       >
         <View onLayout={compact.onCardLayout}>
+        {/* Figma: sections sit 2pt apart on #262626 — part of the scrolling
+            content (it drew a hard line across the blurred posts while it
+            sat in the floating header) */}
+        <View style={styles.sectionGap} />
         <ProfileCard
           tab={tab}
           setTab={setTab}
@@ -449,16 +470,7 @@ const Profile = ({ isFocusedPage }) => {
             tab={tab}
             oval
             setTab={setTab}
-            tabNames={[
-              "Posts",
-              "Career",
-              "Reposts",
-              "Mentions",
-              "Media",
-              "Replies",
-              "Liked",
-              "Saved",
-            ]}
+            tabNames={isProAccount(userData) ? [...OWN_TABS, STORE_TAB_NAME] : OWN_TABS}
             paddingHorizontal={14}
             height={32}
             borderWidth={1}
@@ -519,7 +531,9 @@ const Profile = ({ isFocusedPage }) => {
         )}
 
         <TabFade key={`tab-${tab}-${postLayout}`}>
-        {tab === CAREER_TAB ? (
+        {tab === OWN_TABS.length ? (
+          <StoreTab userId={userData?._id} viewingSelf />
+        ) : tab === CAREER_TAB ? (
           <CareerTab userId={userData?._id} isOwner viewerId={userData?._id} />
         ) : tab === MEDIA_TAB ? (
           <MediaGrid
@@ -594,7 +608,7 @@ const Profile = ({ isFocusedPage }) => {
         isOwn
         anim={compact.anim}
         interactive={compact.interactive}
-        tabNames={OWN_TABS}
+        tabNames={isProAccount(userData) ? [...OWN_TABS, STORE_TAB_NAME] : OWN_TABS}
         tab={tab}
         onTab={setTab}
         showSort={SORTABLE_TABS.includes(tab)}
@@ -613,7 +627,9 @@ const Profile = ({ isFocusedPage }) => {
   );
 };
 
-export default Profile;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(Profile);
 
 const styles = StyleSheet.create({
   centerContainer: {

@@ -7,14 +7,7 @@ import {
   useParticipant,
 } from "@videosdk.live/react-native-sdk";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from "react";
 import {
   Animated,
   FlatList,
@@ -1723,4 +1716,6 @@ const styles = StyleSheet.create({
   },
 });
 
-export default ViewerWatchScreen;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(ViewerWatchScreen);

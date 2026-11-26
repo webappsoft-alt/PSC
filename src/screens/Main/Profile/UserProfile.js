@@ -42,6 +42,10 @@ import ProfileHeader from "./molecules/ProfileHeader";
 import ProfileCompactHeader, { ProfileSortRow, TabFade } from "./molecules/ProfileCompactHeader";
 import PostsGrid from "./molecules/PostsGrid";
 import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
+import StoreTab from "./molecules/StoreTab";
+import { StorePromoModal } from "../Store/molecules/StoreUI";
+import { isProAccount } from "../../../utils/political";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Figma Profile tabs: Posts · Career · Reposts … (Career = Jobs module).
 // Company / Pro entity profiles (Figma Careem): About · Posts · Mentions ·
@@ -49,9 +53,9 @@ import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
 // same fetching / rendering.
 const PERSON_TABS = ["Posts", "Career", "Reposts"];
 const OWN_EXTRA_TABS = ["Mentions", "Media", "Replies", "Liked", "Saved"];
-const COMPANY_TABS = ["About", "Posts", "Mentions", "Media", "Jobs", "Events"];
+const COMPANY_TABS = ["About", "Posts", "Mentions", "Media", "Jobs", "Store", "Events"];
 const POST_QUERY = { Reposts: "reposts=true", Mentions: "mentions=true", Replies: "comments=true", Liked: "likes=true" };
-const NO_POSTS = ["About", "Career", "Jobs", "Events"];
+const NO_POSTS = ["About", "Career", "Jobs", "Store", "Events"];
 // tabs served by posts/user (sortable) · tabs shown as a post list (grid-able)
 const SORTABLE = ["Posts", "Reposts", "Mentions", "Replies", "Liked"];
 const LISTS = [...SORTABLE, "Saved"];
@@ -71,6 +75,10 @@ const UserProfile = ({ route }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState(0);
+  // Store tab: the viewed storefront's products (promo modal tiles) and
+  // whether the viewer already has a store of their own (Modal- Store)
+  const [storeProducts, setStoreProducts] = useState([]);
+  const [myStoreCount, setMyStoreCount] = useState(null);
   const [showDelModal, setShowDelModal] = useState(false);
   const [selectedPostsForDel, setSelectedPostsForDel] = useState([]);
   const [isMediaEditMode, setIsMediaEditMode] = useState(false);
@@ -121,11 +129,35 @@ const UserProfile = ({ route }) => {
   const [loadedKey, setLoadedKey] = useState(null);
   const viewingSelf = !!userData?._id && userData?._id === localUser?._id;
   const tabNames =
-    isCompanyProfile(localUser) && !viewingSelf ? COMPANY_TABS : [...PERSON_TABS, ...(viewingSelf ? OWN_EXTRA_TABS : [])];
+    isCompanyProfile(localUser) && !viewingSelf
+      ? COMPANY_TABS
+      : [
+          ...PERSON_TABS,
+          ...(viewingSelf ? OWN_EXTRA_TABS : []),
+          // storefronts are Pro-only (client, Nov 2026): individual Pros get
+          // the Store tab after their person tabs
+          ...(!viewingSelf && isProAccount(localUser) ? ["Store"] : []),
+        ];
   const tabKey = tabNames[tab] || tabNames[0];
 
   // console.log("localUser---", localUser?.stats);
   // console.log("current User---", userData?._id);
+
+  const viewerIsPro = isProAccount(userData);
+  const viewingOther = !!localUser?._id && userData?._id !== localUser?._id;
+  useEffect(() => {
+    // Figma "Modal- Store": pitch a Pro viewer their own storefront while
+    // they browse someone else's Store tab - only while they have none
+    if (tabKey !== "Store" || !viewingOther || !viewerIsPro || myStoreCount !== null) return;
+    let alive = true;
+    get(`store/products?userId=${userData._id}`)
+      .then((r) => alive && setMyStoreCount((r?.data?.data || []).length))
+      .catch(() => alive && setMyStoreCount(-1));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabKey, viewingOther, viewerIsPro, myStoreCount]);
 
   const fetchProfileData = async () => {
     if (!userId) {
@@ -439,6 +471,7 @@ const UserProfile = ({ route }) => {
     [formatCount, openComments, hidePost, hideUserPosts],
   );
 
+  const insets = useSafeAreaInsets();
   const isMeProfile = userData?._id === localUser?._id;
   const tier = getProfileTier(localUser);
   const accent = getProfileAccent(localUser);
@@ -483,11 +516,12 @@ const UserProfile = ({ route }) => {
                   : localUser?.profile?.cover
               }
             />
-            <View style={sectionGapStyle} />
           </>
         )}
       >
         <View onLayout={compact.onCardLayout}>
+        {/* scrolls with the content (see Profile.js) */}
+        <View style={sectionGapStyle} />
         {isProfileLoading ? (
           <ProfileCardSkeleton />
         ) : (
@@ -575,6 +609,10 @@ const UserProfile = ({ route }) => {
             return <CompanyAboutTab user={localUser} />;
           }
 
+          if (tabKey === "Store") {
+            return <StoreTab userId={localUser?._id} viewingSelf={isMe} onProducts={setStoreProducts} />;
+          }
+
           if (tabKey === "Jobs" || tabKey === "Events") {
             return <CompanyListsTab kind={tabKey === "Jobs" ? "jobs" : "events"} userId={localUser?._id} viewingSelf={isMe} />;
           }
@@ -660,6 +698,18 @@ const UserProfile = ({ route }) => {
           onCancel={() => setShowDelModal(false)}
         />
       </ScreenWrapper>
+
+      {/* Figma "Modal- Store": pinned promo over another Pro's Store tab
+          while the Pro viewer has no storefront yet */}
+      {tabNames[tab] === "Store" && !isMeProfile && isProAccount(userData) && myStoreCount === 0 && (
+        <StorePromoModal
+          accentRgb={accent?.accent}
+          products={storeProducts}
+          subtitle="Expose your products directly on PSC."
+          onPress={() => navigation.navigate("AddProduct")}
+          bottom={insets.bottom}
+        />
+      )}
 
       {/* Figma "Header-When-Scrolling-Instagram-Inspired" */}
       {!isProfileLoading && !!localUser && (

@@ -3,6 +3,7 @@ import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
+import AnimatedNumber from "../../../../components/AnimatedNumber";
 import Header from "../../../../components/Header";
 import ImageFast from "../../../../components/ImageFast";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
@@ -60,22 +61,12 @@ const YourEarnings = () => {
           fontFamily={fonts.semiBold}
           color={colors.textSecondary}
         />
-        <CustomText
-          label="1,123.45"
-          fontSize={24}
-          fontFamily={fonts.semiBold}
-        />
+        <AnimatedNumber value="1,123.45" fontSize={24} fontFamily={fonts.semiBold} />
       </View>
 
       {/* Pending Balance Section */}
       <CustomText label="Pending Balance" color={colors.textSecondary} />
-      <CustomText
-        label="$123.45"
-        fontSize={20}
-        fontFamily={fonts.semiBold}
-        color="#a19375"
-        marginBottom={40}
-      />
+      <AnimatedNumber value="$123.45" fontSize={20} fontFamily={fonts.semiBold} color="#a19375" containerStyle={{ marginBottom: 40 }} />
 
       {/* Subscriptions Row */}
       <View style={[styles.earningRow, { borderBottomColor: colors.surfaceAlt }]}>

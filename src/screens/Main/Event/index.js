@@ -1,6 +1,6 @@
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, memo } from "react";
 import {
   Animated,
   Dimensions,
@@ -25,7 +25,7 @@ import GlassBackButton from "../../../components/GlassBackButton";
 import SearchInput from "../../../components/SearchInput";
 import TopicChips from "../SearchScreen/molecules/TopicChips";
 import TopTab from "../../../components/TopTab";
-import { useTabBarVisibility } from "../../../navigation/TabStack";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import { get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -176,13 +176,18 @@ const Event = () => {
     getEvents(tab, newFilters, true);
   };
 
-  const { setIsTabBarVisible, reportPageEdges } = useTabBarVisibility();
+  const { setIsTabBarVisible, reportPageEdges } = useTabBarActions();
   const scrollY = useRef(new Animated.Value(0)).current;
   const lastContentOffset = useRef(0);
 
   useEffect(() => {
     const listener = scrollY.addListener(({ value }) => {
-      if (value < 0) return;
+      // near the top the bar is always shown (see Profile.js)
+      if (value <= 24) {
+        lastContentOffset.current = Math.max(0, value);
+        setIsTabBarVisible(true);
+        return;
+      }
       const currentOffset = value;
       const direction =
         currentOffset > lastContentOffset.current ? "down" : "up";
@@ -405,7 +410,9 @@ const Event = () => {
   );
 };
 
-export default Event;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(Event);
 
 const createStyles = (colors, isDark) =>
   StyleSheet.create({

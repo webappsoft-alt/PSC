@@ -398,7 +398,7 @@ const TicketDetail = () => {
             />
             {ticket.onlineTicketing && (
               <OptionSelector
-                label={"include extras"}
+                label={"Include extras"}
                 arrow="forward"
                 placeHolder={"Items"}
                 value={

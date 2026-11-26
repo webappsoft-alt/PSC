@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import MaskedView from "@react-native-masked-view/masked-view";
+import LinearGradient from "react-native-linear-gradient";
 
 import fonts from "../../../../assets/fonts";
 import { CopyLinkSvg } from "../../../../assets/svgs";
@@ -126,11 +128,41 @@ const SkeletonBlock = ({ style, color }) => {
  * gradient alone, or #121212 64% + 32 blur. Shared with the compact
  * scrolled header (Figma "Header-When-Scrolling-Instagram-Inspired").
  */
-export const ProfileHeaderBackground = ({ user, isUser = false, coverImage }) => {
+export const ProfileHeaderBackground = ({
+  user,
+  isUser = false,
+  coverImage,
+  // the big floating header over ScreenWrapper's progressive blur (iOS
+  // style): the plain header draws nothing of its own (the blur behind it
+  // is the frosted background, strong at the top → clear at its bottom),
+  // and a cover / tier gradient fades out at its bottom into that blur —
+  // a flat frosted block ended on a hard line with the blur band smearing
+  // the row under it (client screenshots, Nov 26)
+  progressive = false,
+}) => {
   const { isDark } = useTheme();
   const tier = getProfileTier(user);
   const hasTierBg = !isUser && !!tier.headerColor;
   const gradientId = `profileHeader-${tier.key}-${coverImage ? "c" : "n"}`;
+
+  if (progressive) {
+    if (!coverImage && !hasTierBg) return null;
+    return (
+      <MaskedView
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        maskElement={
+          <LinearGradient
+            colors={["#000000", "#000000", "rgba(0, 0, 0, 0)"]}
+            locations={[0, 0.55, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        }
+      >
+        <ProfileHeaderBackground user={user} isUser={isUser} coverImage={coverImage} />
+      </MaskedView>
+    );
+  }
 
   return coverImage ? (
     <>
@@ -241,7 +273,9 @@ const ProfileHeader = ({
       ? navigation.goBack()
       : navigation.reset({ index: 0, routes: [{ name: "TabStack" }] });
 
-  const background = <ProfileHeaderBackground user={user} isUser={isUser} coverImage={coverImage} />;
+  const background = (
+    <ProfileHeaderBackground user={user} isUser={isUser} coverImage={coverImage} progressive />
+  );
 
   return (
     <View

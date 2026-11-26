@@ -99,28 +99,146 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.h b/node_mod
 diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_modules/@react-native-community/blur/ios/BlurView.mm
 --- a/node_modules/@react-native-community/blur/ios/BlurView.mm
 +++ b/node_modules/@react-native-community/blur/ios/BlurView.mm
-@@ -16,8 +16,17 @@ using namespace facebook::react;
+@@ -1,5 +1,6 @@
+ #import "BlurView.h"
+ #import "BlurEffectWithAmount.h"
++#import <objc/runtime.h>
+ 
+ #ifdef RCT_NEW_ARCH_ENABLED
+ #import <React/RCTConversions.h>
+@@ -16,8 +17,119 @@
  #else
  @interface BlurView ()
  #endif // RCT_NEW_ARCH_ENABLED
-+// PSC patch: extra effect views stacked over blurEffectView for the
-+// progressive (radius-ramp) blur — see updateProgressiveMask
++// PSC patch: extra effect views stacked over blurEffectView — only the
++// FALLBACK for the progressive (radius-ramp) blur when the system variable
++// blur is unavailable — see updateProgressiveMask
 +@property (nonatomic, strong) NSMutableArray<UIVisualEffectView *> *progressiveLayers;
++// PSC patch v2: cache key of the variable-blur filter currently applied to
++// the backdrop layer ("direction|start|radius"), nil when none
++@property (nonatomic, copy, nullable) NSString *appliedVariableKey;
++// the filter instance we installed — weak, so it clears itself if UIKit
++// replaces the backdrop's filters and releases ours (BlurUIKit technique)
++@property (nonatomic, weak, nullable) NSObject *installedVariableFilter;
  @end
  
-+// PSC patch: number of stacked blurs in progressive mode. Each one blurs the
-+// output of the ones below it, so the radii add up (in quadrature) to
-+// blurAmount where all are visible, and drop layer by layer across the fade
-+// band — a real blur-radius ramp, not a faded copy of one strong blur.
++// PSC patch: number of stacked blurs in FALLBACK progressive mode. Each one
++// blurs the output of the ones below it, so the radii add up (in quadrature)
++// to blurAmount where all are visible, and drop layer by layer across the
++// fade band — a real blur-radius ramp, not a faded copy of one strong blur.
 +static const int kProgressiveLayerCount = 5;
++
++// PSC patch v2 — the real thing. iOS renders its own progressive blurs (the
++// home-screen folder, nav bars) with a single Core Animation "variableBlur"
++// filter on the backdrop: the blur RADIUS varies per pixel, scaled by the
++// alpha channel of a mask image, with normalized edge sampling. That is what
++// the stacked-layer fallback only approximates — the stack showed visible
++// bands, and its per-layer edge clamping smeared colourful content into
++// streaks. When the filter cannot be made the stacked fallback still runs.
++
++// First subview whose class name contains `name` (case-insensitive) —
++// UIVisualEffectView's backdrop ("...Backdrop...") and tint overlay
++// ("..Subview") are found by name, never by position: on newer iOS the
++// subview order is not guaranteed (BlurUIKit technique).
++static UIView *PSCFindEffectSubview(UIView *view, NSString *name)
++{
++  NSString *needle = name.lowercaseString;
++  for (UIView *subview in view.subviews) {
++    if ([NSStringFromClass(subview.class).lowercaseString containsString:needle]) {
++      return subview;
++    }
++  }
++  return nil;
++}
++
++// The filter class is discovered from a throwaway UIKit blur's own backdrop
++// filters (so this keeps working if the class behind them is renamed), with
++// NSClassFromString(@"CAFilter") as a fallback. Discovery is retried until
++// it succeeds once, then cached.
++static Class PSCVariableBlurFilterClass(void)
++{
++  static Class filterClass = nil;
++  if (filterClass != nil) {
++    return filterClass;
++  }
++  SEL factory = NSSelectorFromString(@"filterWithType:");
++  UIVisualEffectView *probe =
++    [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
++  UIView *backdrop = PSCFindEffectSubview(probe, @"backdrop");
++  NSObject *systemFilter = (NSObject *)backdrop.layer.filters.firstObject;
++  Class cls = systemFilter ? systemFilter.class : Nil;
++  if (!cls || ![cls respondsToSelector:factory]) {
++    cls = NSClassFromString(@"CAFilter");
++  }
++  if (cls && [cls respondsToSelector:factory]) {
++    filterClass = cls;
++  } else {
++    NSLog(@"[PSCBlur] variable blur filter class unavailable — using stacked fallback");
++  }
++  return filterClass;
++}
++
++// Alpha ramp mask for the variable blur, stretched over the backdrop layer:
++// alpha 1 (full blurAmount) from the strong edge up to `start` (0…1 along
++// the fade direction), then a smoothstep down to 0 at the far edge — the
++// iOS-folder look: full capacity at the edge, easing out with no hard stop.
++static CGImageRef PSCCreateRampMaskImage(NSString *direction, CGFloat start) CF_RETURNS_RETAINED;
++static CGImageRef PSCCreateRampMaskImage(NSString *direction, CGFloat start)
++{
++  const size_t steps = 256;
++  BOOL horizontal = [direction isEqualToString:@"left"] || [direction isEqualToString:@"right"];
++  size_t width = horizontal ? steps : 1;
++  size_t height = horizontal ? 1 : steps;
++  CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++  CGContextRef ctx = CGBitmapContextCreate(NULL, width, height, 8, width * 4, space,
++                                           kCGImageAlphaPremultipliedLast);
++  CGColorSpaceRelease(space);
++  if (!ctx) {
++    return NULL;
++  }
++  uint8_t *data = (uint8_t *)CGBitmapContextGetData(ctx);
++  // CG bitmap row 0 = top of the image; "top"/"left" mean the strong edge is
++  // at the first pixel, "bottom"/"right" at the last
++  BOOL strongAtFirst = [direction isEqualToString:@"top"] || [direction isEqualToString:@"left"];
++  start = MIN(MAX(start, 0), 1);
++  for (size_t i = 0; i < steps; i++) {
++    CGFloat p = (CGFloat)i / (steps - 1);
++    CGFloat u = strongAtFirst ? p : 1 - p;   // distance from the strong edge
++    CGFloat alpha;
++    if (u <= start || start >= 1) {
++      alpha = 1;
++    } else {
++      CGFloat t = (u - start) / (1 - start);
++      alpha = 1 - t * t * (3 - 2 * t);       // smoothstep ease-out
++    }
++    uint8_t a = (uint8_t)lround(MIN(MAX(alpha, 0), 1) * 255);
++    size_t offset = i * 4;
++    data[offset] = a;       // premultiplied white
++    data[offset + 1] = a;
++    data[offset + 2] = a;
++    data[offset + 3] = a;   // the filter reads the alpha channel
++  }
++  CGImageRef image = CGBitmapContextCreateImage(ctx);
++  CGContextRelease(ctx);
++  return image;
++}
 +
  @implementation BlurView
  
  - (instancetype)init
-@@ -48,8 +57,12 @@ using namespace facebook::react;
+@@ -48,8 +160,21 @@
      self.reducedTransparencyFallbackView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
      self.reducedTransparencyFallbackView.frame = frame;
  
++    // PSC patch v2: UIKit rebuilds the backdrop's filters when the app
++    // returns to the foreground, wiping the variable blur — re-apply it.
++    // Registered here (not in -init) so both architectures get it: -init
++    // funnels through -initWithFrame:.
++    [[NSNotificationCenter defaultCenter] addObserver:self
++                                          selector:@selector(applicationDidBecomeActive:)
++                                          name:UIApplicationDidBecomeActiveNotification
++                                          object:nil];
++
 +    self.progressiveLayers = [NSMutableArray array];
      self.blurAmount = @10;
      self.blurType = @"dark";
@@ -130,7 +248,7 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
      [self updateBlurEffect];
      [self updateFallbackView];
  
-@@ -88,6 +101,19 @@ using namespace facebook::react;
+@@ -88,6 +213,19 @@
      UIColor *color = RCTUIColorFromSharedColor(newViewProps.reducedTransparencyFallbackColor);
      [self setReducedTransparencyFallbackColor:color];
    }
@@ -150,7 +268,7 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
    
    [super updateProps:props oldProps:oldProps];
  }
-@@ -103,6 +129,167 @@ using namespace facebook::react;
+@@ -103,6 +241,300 @@
    [super layoutSubviews];
    self.blurEffectView.frame = self.bounds;
    self.reducedTransparencyFallbackView.frame = self.bounds;
@@ -158,6 +276,34 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
 +    layer.frame = self.bounds;
 +  }
 +  [self updateProgressiveMask];
++}
++
++// PSC patch v2: moving to a window (and trait changes) can rebuild the
++// effect view's filter pipeline — re-apply the variable blur over it
++- (void)didMoveToWindow
++{
++  [super didMoveToWindow];
++  if (self.window && [self isProgressive]) {
++    self.appliedVariableKey = nil;
++    [self updateProgressiveMask];
++  }
++}
++
++- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
++{
++  [super traitCollectionDidChange:previousTraitCollection];
++  if ([self isProgressive]) {
++    self.appliedVariableKey = nil;
++    [self updateProgressiveMask];
++  }
++}
++
++- (void)applicationDidBecomeActive:(__unused NSNotification *)notification
++{
++  if ([self isProgressive]) {
++    self.appliedVariableKey = nil;
++    [self updateProgressiveMask];
++  }
 +}
 +
 +- (void)setProgressiveDirection:(NSString *)progressiveDirection
@@ -268,18 +414,116 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
 +  }
 +}
 +
++// PSC patch v2: apply the system variable blur to the effect view's
++// backdrop layer. Returns NO when the filter class is unavailable (then the
++// stacked fallback below runs). The blur becomes a pure per-pixel Gaussian
++// ramp — full blurAmount at the strong edge, easing to 0 along the mask —
++// with normalized edge sampling (no streaks over colourful content). The
++// material's own tint overlays would wash the clear part of the ramp with a
++// uniform grey, so they are hidden; the JS layer draws every tint (the Figma
++// fills) as gradients of its own.
++- (BOOL)applyVariableBlurWithDirection:(NSString *)direction start:(CGFloat)start
++{
++  Class filterClass = PSCVariableBlurFilterClass();
++  // the backdrop is found by class name, never by position (subview order is
++  // not guaranteed on newer iOS)
++  UIView *backdrop = PSCFindEffectSubview(self.blurEffectView, @"backdrop")
++    ?: self.blurEffectView.subviews.firstObject;
++  if (!filterClass || !backdrop) {
++    return NO;
++  }
++
++  double radius = MAX(0.0, [self.blurAmount doubleValue]);
++  NSString *key = [NSString stringWithFormat:@"%@|%.4f|%.2f", direction, start, radius];
++  // skip only while OUR filter instance is still the one on the layer — UIKit
++  // swaps the backdrop's filters back behind our back (trait changes, effect
++  // rebuilds), and changing values on an installed filter has no effect, so
++  // anything else means install a fresh filter
++  NSObject *installed = self.installedVariableFilter;
++  if (installed != nil && backdrop.layer.filters.firstObject == installed &&
++      [key isEqualToString:self.appliedVariableKey]) {
++    return YES;
++  }
++
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
++  NSObject *filter = [filterClass performSelector:NSSelectorFromString(@"filterWithType:")
++                                       withObject:@"variableBlur"];
++#pragma clang diagnostic pop
++  if (!filter) {
++    NSLog(@"[PSCBlur] variableBlur filter creation failed — using stacked fallback");
++    return NO;
++  }
++
++  CGImageRef mask = PSCCreateRampMaskImage(direction, start);
++  if (!mask) {
++    return NO;
++  }
++  @try {
++    [filter setValue:(__bridge id)mask forKey:@"inputMaskImage"];
++    [filter setValue:@(radius) forKey:@"inputRadius"];
++    [filter setValue:@YES forKey:@"inputNormalizeEdges"];
++  } @catch (NSException *e) {
++    CGImageRelease(mask);
++    NSLog(@"[PSCBlur] variableBlur rejected a key (%@) — using stacked fallback", e.name);
++    return NO;
++  }
++  CGImageRelease(mask);
++
++  [CATransaction begin];
++  [CATransaction setDisableActions:YES];
++  backdrop.layer.filters = @[filter];
++  // downsampled backdrop capture — the value BlurUIKit ships with
++  @try {
++    [backdrop.layer setValue:@(0.75) forKey:@"scale"];
++  } @catch (__unused NSException *e) {
++  }
++  [CATransaction commit];
++
++  // the blur is now a pure gaussian ramp on the backdrop; the material's
++  // tint overlays would wash the clear part of the ramp, so hide them while
++  // our filter is the one installed
++  for (UIView *subview in self.blurEffectView.subviews) {
++    if (subview != backdrop) {
++      subview.alpha = 0;
++    }
++  }
++  if (self.blurEffectView.maskView != nil) {
++    self.blurEffectView.maskView = nil;
++  }
++  self.installedVariableFilter = filter;
++  self.appliedVariableKey = key;
++  static BOOL logged = NO;
++  if (!logged) {
++    logged = YES;
++    NSLog(@"[PSCBlur] variable blur ACTIVE (radius %.1f, direction %@)", radius, direction);
++  }
++  return YES;
++}
++
 +// PSC patch: a blur under a masked *parent* renders unblurred on iOS, but a
 +// mask set on a UIVisualEffectView's own maskView is supported. A single
 +// masked blur only fades a fully-blurred copy over the sharp content, which
-+// reads as a smeared double image at the edge ("scattered"). So in
-+// progressive mode kProgressiveLayerCount blurs are stacked: all of them show
-+// up to `progressiveStart`, then they drop out one by one across the fade
-+// band (bottom layer first), so the blur radius itself ramps down to 0 at the
-+// far edge — the way a real progressive blur looks.
++// reads as a smeared double image at the edge ("scattered"). Progressive
++// mode therefore uses the system variable blur (above); only when that is
++// unavailable are kProgressiveLayerCount blurs stacked: all of them show up
++// to `progressiveStart`, then they drop out one by one across the fade band
++// (bottom layer first), so the blur radius itself ramps down to 0 at the far
++// edge.
 +- (void)updateProgressiveMask
 +{
 +  NSString *direction = self.progressiveDirection;
 +  if (![self isProgressive]) {
++    if (self.appliedVariableKey != nil) {
++      // leaving progressive mode: let UIKit rebuild the normal pipeline
++      self.appliedVariableKey = nil;
++      self.installedVariableFilter = nil;
++      for (UIView *subview in self.blurEffectView.subviews) {
++        subview.alpha = 1;
++      }
++      self.blurEffectView.effect = nil;
++      self.blurEffectView.effect = self.blurEffect;
++    }
 +    if (self.blurEffectView.maskView != nil) {
 +      self.blurEffectView.maskView = nil;
 +    }
@@ -304,6 +548,13 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
 +  }
 +  start = MIN(MAX(start, 0), 1);
 +
++  if ([self applyVariableBlurWithDirection:direction start:start]) {
++    for (UIVisualEffectView *layer in self.progressiveLayers) {
++      layer.hidden = YES;
++    }
++    return;
++  }
++
 +  NSMutableArray<UIVisualEffectView *> *views = [NSMutableArray arrayWithObject:self.blurEffectView];
 +  [views addObjectsFromArray:self.progressiveLayers];
 +  NSUInteger n = views.count;
@@ -318,12 +569,20 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
  }
  
  - (void)setBlurType:(NSString *)blurType
-@@ -181,8 +368,40 @@ using namespace facebook::react;
+@@ -179,10 +611,61 @@
+ {
+   // Without resetting the effect, changing blurAmount doesn't seem to work in Fabric...
    // Setting it to nil should also enable blur animations (see PR #392)
++  // PSC patch v2: resetting the effect rebuilds the backdrop's filters, so
++  // the variable blur must be re-applied afterwards
++  self.appliedVariableKey = nil;
    self.blurEffectView.effect = nil;
    UIBlurEffectStyle style = [self blurEffectStyle];
 -  self.blurEffect = [BlurEffectWithAmount effectWithStyle:style andBlurAmount:self.blurAmount];
-+  NSArray<NSNumber *> *radii = [self isProgressive] ? [self progressiveRadii] : @[self.blurAmount ?: @10];
++  // variable-blur mode needs no stacked radii — one backdrop carries the ramp
++  BOOL variableBlur = [self isProgressive] && PSCVariableBlurFilterClass() != nil;
++  NSArray<NSNumber *> *radii = ([self isProgressive] && !variableBlur)
++    ? [self progressiveRadii] : @[self.blurAmount ?: @10];
 +  self.blurEffect = [BlurEffectWithAmount effectWithStyle:style andBlurAmount:radii[0]];
 +  self.blurEffect.tintFree = self.tintFree;
    self.blurEffectView.effect = self.blurEffect;
@@ -357,10 +616,23 @@ diff --git a/node_modules/@react-native-community/blur/ios/BlurView.mm b/node_mo
 +    }
 +  }
 +  [self updateProgressiveMask];
++  // PSC patch v2: UIKit may finish configuring the fresh effect after this
++  // runloop turn, replacing the backdrop's filters — re-assert the variable
++  // blur once that has settled (idempotent, no-op when nothing changed)
++  if ([self isProgressive]) {
++    __weak BlurView *weakSelf = self;
++    dispatch_async(dispatch_get_main_queue(), ^{
++      BlurView *strongSelf = weakSelf;
++      if (strongSelf && [strongSelf isProgressive]) {
++        strongSelf.appliedVariableKey = nil;
++        [strongSelf updateProgressiveMask];
++      }
++    });
++  }
  }
  
  - (void)updateFallbackView
-@@ -204,6 +423,16 @@ using namespace facebook::react;
+@@ -204,6 +687,16 @@
        [self insertSubview:self.blurEffectView atIndex:0];
      }
    }

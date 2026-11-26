@@ -66,6 +66,7 @@ export const CreatePasswordStep = forwardRef(
           marginTop={32}
         />
         <AuthTextField
+          label="PASSWORD"
           value={password}
           onChangeText={(t) => {
             setPassword(t);
@@ -165,6 +166,7 @@ export const ConfirmPasswordStep = forwardRef(
           marginTop={32}
         />
         <AuthTextField
+          label="CONFIRM PASSWORD"
           value={value}
           onChangeText={(t) => {
             setValue(t);

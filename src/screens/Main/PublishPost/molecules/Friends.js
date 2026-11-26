@@ -16,6 +16,7 @@ import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import BottomSheetComponent from "../../../../components/BottomSheetComponent";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import ImageFast from "../../../../components/ImageFast";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
 import SearchInput from "../../../../components/SearchInput";
@@ -240,9 +241,12 @@ const Friends = () => {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContainer}
               ListEmptyComponent={
-                <View style={styles.emptyContainer}>
-                  <CustomText label="No friends found" color={COLORS.gray64} />
-                </View>
+                <EmptyState
+                  compact
+                  icon="group"
+                  title="No Friends"
+                  subtitle="No friend matches this search."
+                />
               }
             />
           </View>

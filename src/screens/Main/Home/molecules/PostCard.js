@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  Easing,
   Image,
   StyleSheet,
   TouchableOpacity,
@@ -20,7 +21,10 @@ import { createThumbnail } from "react-native-create-thumbnail";
 import { ScrollView } from "react-native-gesture-handler";
 import Video from "react-native-video";
 import { useDispatch, useSelector } from "react-redux";
-import { setPlaying } from "../../../../store/reducer/playerSlice";
+import {
+  setPlaying,
+  setVideoMuted,
+} from "../../../../store/reducer/playerSlice";
 import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import Blur from "../../../../components/Blur";
@@ -30,7 +34,10 @@ import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 import MediaBottomBlur from "../../../../components/MediaBottomBlur";
 import ExpandingDots from "../../../../components/ExpandingDots";
-import { openPagerTab, useTabBarVisibility } from "../../../../navigation/TabStack";
+import DissolveOverlay from "../../../../components/DissolveOverlay";
+import AnimatedNumber from "../../../../components/AnimatedNumber";
+import { ensureContrast } from "../../../../utils/contrastColor";
+import { openPagerTab, useTabBarActions } from "../../../../navigation/TabStack";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { del, get, post } from "../../../../services/ApiRequest";
 import { setUserData } from "../../../../store/reducer/usersSlice";
@@ -77,6 +84,16 @@ const FullscreenCorners = () => (
 
 // Figma action bar — upvoted state
 const UPVOTE_GREEN = "#37B874";
+
+
+// The ambient glow (blurred copy of the media + a BlurView, and a SECOND
+// video decoder on the playing video post) sits exactly behind the media,
+// same size and radius, and the media is always "cover" — it was never
+// visible (shadowOpacity 0), yet every on-screen post paid a live blur pass
+// and the active video post decoded twice: the main source of the phone
+// heating up on the Home feed. Off; flip to true only together with a
+// visible glow design.
+const SHOW_AMBIENT_GLOW = false;
 
 const PostCard = ({
   isChange,
@@ -125,10 +142,11 @@ const PostCard = ({
   const dispatch = useDispatch();
   const userData = useSelector((state) => state.users.userData);
   const { colors, themeMode } = useTheme();
-  const styles = createStyles(colors, themeMode);
+  // built once per theme, not on every render of every post (the sheet is large)
+  const styles = useMemo(() => createStyles(colors, themeMode), [colors, themeMode]);
 
   // Safely get the pager scroll control — PostCard may render outside the PagerView context
-  const tabBarCtx = useTabBarVisibility();
+  const tabBarCtx = useTabBarActions();
   const setPagerScrollEnabled = tabBarCtx?.setPagerScrollEnabled;
 
   const isOwner = item?.author?._id === userData?._id;
@@ -193,7 +211,10 @@ const PostCard = ({
   );
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [currentDescIndex, setCurrentDescIndex] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  // carousel position for the corner-radius effect: only the page the
+  // finger is between and whether it's mid-swipe (a state update on every
+  // scroll frame re-rendered this whole card ~60×/s while swiping)
+  const [carouselPos, setCarouselPos] = useState({ floor: 0, scrolling: false });
   const [isTruncated, setIsTruncated] = useState(false);
   // Client: the caption container must hug its content — each description
   // page is measured and the pager takes the current page's height.
@@ -210,7 +231,6 @@ const PostCard = ({
 
   const imageRefs = useRef([]);
 
-  const [mutedVideos, setMutedVideos] = useState({});
 
   const [videoReady, setVideoReady] = useState({});
   const [bgVideoReady, setBgVideoReady] = useState({});
@@ -649,10 +669,8 @@ const PostCard = ({
 
   // Get dynamic border radius for each image based on scroll position
   const getBorderRadiusStyle = (index) => {
-    const cardWidth = screenWidth - MEDIA_INSET;
-    const scrollProgress = scrollOffset / cardWidth;
-    const currentIndex = Math.round(scrollProgress);
-    const isScrolling = Math.abs(scrollProgress - currentIndex) > 0.01;
+    const isScrolling = carouselPos.scrolling;
+    const scrollProgress = isScrolling ? carouselPos.floor + 0.5 : carouselPos.floor;
 
     if (!isScrolling) {
       // Fully snapped - all corners have radius
@@ -695,9 +713,17 @@ const PostCard = ({
   // Handle scroll and update current index
   const handleScroll = (event) => {
     const contentOffsetX = event.nativeEvent.contentOffset.x;
-    setScrollOffset(contentOffsetX);
-    const index = Math.round(contentOffsetX / (screenWidth - MEDIA_INSET));
-    setCurrentImageIndex(index);
+    const cardWidth = screenWidth - MEDIA_INSET;
+    const progress = contentOffsetX / cardWidth;
+    const floor = Math.max(0, Math.floor(progress));
+    const scrolling = Math.abs(progress - Math.round(progress)) > 0.01;
+    setCarouselPos((prev) =>
+      prev.floor === floor && prev.scrolling === scrolling
+        ? prev
+        : { floor, scrolling },
+    );
+    const index = Math.round(progress);
+    setCurrentImageIndex((prev) => (prev === index ? prev : index));
   };
 
   const handleDescScroll = (event) => {
@@ -711,26 +737,27 @@ const PostCard = ({
   const radioPlaying = useSelector(
     (state) => !!(state.player.showRadioPlayer && state.player.isPlaying),
   );
-  const isVideoMuted = (index) => radioPlaying || !!mutedVideos[index];
+  // Viral / Instagram: one app-wide mute state for every post video (not one
+  // per post) — seeded on launch from the phone volume and lifted by the
+  // hardware volume-up button (useVolumeButtonUnmute)
+  const videoMuted = useSelector((state) => !!state.player.videoMuted);
+  const isVideoMuted = () => radioPlaying || videoMuted;
 
-  // Toggle mute for current video
+  // Toggle mute for the current video (all videos share it)
   const toggleMute = useCallback(() => {
     const currentUri = images[currentImageIndex];
     if (!isVideoUrl(currentUri)) return;
     if (radioPlaying) {
       // muted because of the radio → unmute = pause the radio, sound on
       dispatch(setPlaying(false));
-      setMutedVideos((prev) => ({ ...prev, [currentImageIndex]: false }));
+      dispatch(setVideoMuted(false));
       return;
     }
-    setMutedVideos((prev) => ({
-      ...prev,
-      [currentImageIndex]: !prev[currentImageIndex],
-    }));
-  }, [currentImageIndex, images, radioPlaying, dispatch]);
+    dispatch(setVideoMuted(!videoMuted));
+  }, [currentImageIndex, images, radioPlaying, videoMuted, dispatch]);
 
   // Get mute state for current video
-  const isCurrentVideoMuted = () => isVideoMuted(currentImageIndex);
+  const isCurrentVideoMuted = () => isVideoMuted();
 
   // Handle video press to open fullscreen
   const handleVideoPress = useCallback((index) => {
@@ -806,7 +833,31 @@ const PostCard = ({
     lastDx.current = 0;
   }, []);
 
+  // Client (Nov 2026): a carousel post nudges sideways once, 5s after it
+  // comes on screen, so people see there is more to swipe (ChatGPT video
+  // reference: peek the next image, settle back). Only while it's still on
+  // the first image and the user hasn't touched it.
+  const nudgeDoneRef = useRef(false);
+  const mediaTouchedRef = useRef(false);
+  useEffect(() => {
+    if (nudgeDoneRef.current || images.length < 2) return undefined;
+    if (!(shouldPlay || isDetail)) return undefined;
+    const timer = setTimeout(() => {
+      if (nudgeDoneRef.current || mediaTouchedRef.current) return;
+      if (currentImageIndex !== 0) return;
+      const sv = scrollViewRef.current;
+      if (!sv?.scrollTo) return;
+      nudgeDoneRef.current = true;
+      sv.scrollTo({ x: 36, animated: true });
+      setTimeout(() => {
+        if (!mediaTouchedRef.current) sv.scrollTo({ x: 0, animated: true });
+      }, 420);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [images.length, shouldPlay, isDetail, currentImageIndex]);
+
   const onMediaCarouselTouchStart = useCallback(() => {
+    mediaTouchedRef.current = true;
     if (images.length <= 1) return;
     mediaCarouselGestureActive.current = true;
     translateX.stopAnimation();
@@ -929,6 +980,36 @@ const PostCard = ({
       })
       .catch(() => {});
   }, [images]);
+
+  // Client reference (Nov 2026): a deleted post dissolves into particles
+  // before it leaves the list (DissolveOverlay); the API call runs after
+  const [dissolving, setDissolving] = useState(false);
+  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
+  const dissolveFade = useRef(new Animated.Value(1)).current;
+  const onCardLayout = useCallback((e) => {
+    const { width, height } = e.nativeEvent.layout;
+    setCardSize((prev) =>
+      prev.width === width && prev.height === height ? prev : { width, height },
+    );
+  }, []);
+  const startDissolve = useCallback(() => {
+    setDissolving(true);
+    Animated.timing(dissolveFade, {
+      toValue: 0,
+      duration: 800,
+      delay: 100,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [dissolveFade]);
+  const onDissolveDone = useCallback(() => {
+    onDeletePress && onDeletePress();
+  }, [onDeletePress]);
+
+  const dotsColor = useMemo(
+    () => ensureContrast(bgColor, colors.background, 3, COLORS.buttonColor),
+    [bgColor, colors.background],
+  );
 
   const isCurrentMediaVideo =
     images[currentImageIndex] && isVideoUrl(images[currentImageIndex]);
@@ -1099,10 +1180,13 @@ const PostCard = ({
       </Animated.View>
 
       <Animated.View
+        onLayout={onCardLayout}
+        pointerEvents={dissolving ? "none" : "auto"}
         style={[
           styles.mainContainer,
           {
             backgroundColor: colors.background,
+            opacity: dissolveFade,
             transform: [{ translateX }],
           },
         ]}
@@ -1710,7 +1794,7 @@ const PostCard = ({
                   {/* Swipeable Media Carousel */}
                   {images.length > 0 && images[0] ? (
                     <>
-                      {images[currentImageIndex] && (
+                      {SHOW_AMBIENT_GLOW && images[currentImageIndex] && (
                         <View
                           style={[
                             styles.glowShadowContainer,
@@ -1882,21 +1966,21 @@ const PostCard = ({
                                   paused={
                                     !shouldPlay || index !== currentImageIndex
                                   }
-                                  muted={isVideoMuted(index)}
+                                  muted={isVideoMuted()}
                                   controls={false}
                                   // the mute button must work with the
                                   // iPhone on silent: a video with sound on
                                   // ignores the ring/silent switch (with
                                   // "obey" iOS played no sound at all)
                                   ignoreSilentSwitch={
-                                    isVideoMuted(index) ? "obey" : "ignore"
+                                    isVideoMuted() ? "obey" : "ignore"
                                   }
                                   // with sound on, keep playing with the
                                   // screen locked + lock screen controls
-                                  playInBackground={!isVideoMuted(index)}
-                                  playWhenInactive={!isVideoMuted(index)}
+                                  playInBackground={!isVideoMuted()}
+                                  playWhenInactive={!isVideoMuted()}
                                   showNotificationControls={
-                                    !isVideoMuted(index) &&
+                                    !isVideoMuted() &&
                                     shouldPlay &&
                                     index === currentImageIndex
                                   }
@@ -1984,6 +2068,8 @@ const PostCard = ({
                             <MediaBottomBlur
                               uri={imageUri}
                               isVideo={!!isVideoUrl(imageUri)}
+                              // client: the band adapts to the image colour
+                              adaptiveTint
                               width={screenWidth - MEDIA_INSET}
                               mediaHeight={getImageHeight()}
                               // client: iOS-style progressive blur — a long
@@ -2256,7 +2342,9 @@ const PostCard = ({
                   count={images.length}
                   pageWidth={screenWidth - MEDIA_INSET}
                   activeWidth={30}
-                  activeColor={COLORS.buttonColor}
+                  // client: dynamic (the media's palette colour), kept at
+                  // ≥ 3:1 against the card so it always reads
+                  activeColor={dotsColor}
                 />
               </View>
             )}
@@ -2321,8 +2409,8 @@ const PostCard = ({
                   size={16}
                   color={hasUpvoted() ? UPVOTE_GREEN : colors.text}
                 />
-                <CustomText
-                  label={formatCount(localUpvotes.length)}
+                <AnimatedNumber
+                  value={formatCount(localUpvotes.length)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2352,8 +2440,8 @@ const PostCard = ({
                   },
                 ]}
               >
-                <CustomText
-                  label={formatCount(localDownvotes.length)}
+                <AnimatedNumber
+                  value={formatCount(localDownvotes.length)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2402,8 +2490,8 @@ const PostCard = ({
                   size={16}
                   color={COLORS.gray48}
                 />
-                <CustomText
-                  label={formatCount(commentsCount)}
+                <AnimatedNumber
+                  value={formatCount(commentsCount)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2433,8 +2521,8 @@ const PostCard = ({
                   size={16}
                   color={COLORS.gray48}
                 />
-                <CustomText
-                  label={formatCount(stats?.shares || 0)}
+                <AnimatedNumber
+                  value={formatCount(stats?.shares || 0)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2464,8 +2552,8 @@ const PostCard = ({
                   size={16}
                   color={COLORS.gray48}
                 />
-                <CustomText
-                  label={formatCount(repostsCount)}
+                <AnimatedNumber
+                  value={formatCount(repostsCount)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2506,8 +2594,8 @@ const PostCard = ({
                       : colors.iconMuted
                   }
                 />
-                <CustomText
-                  label={formatCount(localSaves)}
+                <AnimatedNumber
+                  value={formatCount(localSaves)}
                   fontFamily={fonts.medium}
                   fontSize={12}
                   letterSpacing={-0.06}
@@ -2712,7 +2800,8 @@ const PostCard = ({
           }}
           onDeletePress={() => {
             setShowModal(false);
-            onDeletePress && onDeletePress();
+            // dissolve first, delete when the particles are gone
+            setTimeout(startDissolve, 350);
           }}
           onHidePost={onHidePost}
           onHideUserPosts={onHideUserPosts}
@@ -2816,6 +2905,13 @@ const PostCard = ({
           postId={item?._id}
         />
       </Animated.View>
+      <DissolveOverlay
+        active={dissolving}
+        width={cardSize.width}
+        height={cardSize.height}
+        color={COLORS.buttonColor}
+        onDone={onDissolveDone}
+      />
     </View>
   );
 };

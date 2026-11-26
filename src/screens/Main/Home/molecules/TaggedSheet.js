@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import { titleCase } from "../../../../utils/career";
 import FloatingSheet, {
   SheetActions,
   SheetPrimaryButton,
@@ -29,7 +30,7 @@ const PersonRow = ({ user, marked, following, onToggle, isFirst, isLast }) => {
     `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
     user?.username ||
     "User";
-  const job = user?.occupation?.jobTitle || user?.industry?.[0] || "";
+  const job = titleCase(user?.occupation?.jobTitle || user?.industry?.[0] || "");
   const followers = user?.followersCount ?? user?.stats?.followers?.length ?? 0;
   const isCompany = user?.role === "company";
 

@@ -10,6 +10,7 @@ import {
 import { useSelector } from "react-redux";
 
 import CustomText from "../../../components/CustomText";
+import EmptyState from "../../../components/EmptyState";
 import Header from "../../../components/Header";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import SearchCard from "../SearchScreen/molecules/SearchCard";
@@ -118,9 +119,11 @@ const RequestsScreen = () => {
           }
           ListEmptyComponent={
             !loading && (
-              <View style={styles.emptyContainer}>
-                <CustomText label="No requests found" color={COLORS.gray64} />
-              </View>
+              <EmptyState
+                icon="person_add"
+                title="No Requests"
+                subtitle="There are no requests right now."
+              />
             )
           }
         />

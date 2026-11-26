@@ -13,16 +13,18 @@ import { respondToMeeting } from "../../../../services/ChatService";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 
 /**
- * Meeting message in a chat — Figma Inbox_General-Default 2212:6468
- * (received, 212 wide + Accept / ✕) and 2212:6628 (sent, 160 wide):
- * card 240 tall r8, 1px #828282 48%, the proposer's photo (FILL) under a
- * gradient #121212 20% → #000 48%, pad 8/8/16/8, space-between;
- * date badge 39×44 r8 #121212 64% + blur 32 ("Jan" Regular 12 / "18"
- * SemiBold 20, #EBEAEC); bottom (gap 10): proposer name Medium 16 white ·
- * [schedule 12 white · 4 · "6:00PM" Regular 12 #EBEAEC] · [place Regular 12
- * lh120 #EBEAEC (2 lines) · calendar_add_on 24 @64% = add to my calendar].
- * Under a received card, gap 8: Accept 104×32 r8 #64CD75 48% (Regular 14) ·
- * ✕ 104×32 r8 #EE1045 48% (close 16). After a reply: the status.
+ * Meeting message in a chat — Figma Inbox_General-Default 2212:6975
+ * (8524:12906, the client's reference chat): frame 212 × 248, r20, pad 4,
+ * white 4% → 20% (top to bottom) around the card 204 × 240, r16: the
+ * proposer's photo (FILL) under #121212 20% → #000 48%, pad 8/8/12/8,
+ * space-between; date badge 39×44 r8 (white 4% → 20%, 1pt white 16%
+ * inside, blur 32: "Jan" Regular 12 / "18" SemiBold 20, #EBEAEC); bottom
+ * block (gap 10): name Medium 16 white · [schedule 12 white · 4 · "6:00PM"
+ * Regular 12 #EBEAEC] · [place Regular 12 #EBEAEC (2 lines) ·
+ * calendar_add_on 24 @64% = add to my calendar].
+ * Under a received card, 8 below: Accept 144×32 r20 (white 4% → 20% + 1pt
+ * white 4%, Regular 14 white) · 4 · ✕ 64×32 r20 #EE1045 48% (close 16).
+ * After a reply: the status.
  */
 // Poppins in a 1.4em RN line box: the cap starts 0.353em below the box top
 const capTop = (fs) => fs * 0.353;
@@ -47,9 +49,6 @@ const MeetingCard = ({ item, isSender, onStatusChange, withWho }) => {
   const fallbackColor =
     (withWho ? withWho.color : sender?.profile?.profileColor) || "#262626";
   const [busy, setBusy] = useState(false);
-  // Figma's place is 2 lines whose last line sits on the icon bottom: a
-  // 1-line place is bottom-aligned the same way; 2 lines keep cap 200
-  const [placeLines, setPlaceLines] = useState(1);
   const when = m.startsAt ? moment(m.startsAt) : null;
   const status = m.status || "pending";
   const place = m.online
@@ -109,7 +108,9 @@ const MeetingCard = ({ item, isSender, onStatusChange, withWho }) => {
       : "rgba(255, 255, 255, 0.64)";
 
   return (
-    <View style={[styles.wrap, { width: isSender ? 160 : 212 }]}>
+    <View style={styles.wrap}>
+      <View style={styles.frame}>
+      <LinearGradient pointerEvents="none" colors={["rgba(255, 255, 255, 0.04)", "rgba(255, 255, 255, 0.2)"]} style={StyleSheet.absoluteFill} />
       <TouchableOpacity activeOpacity={0.85} onPress={open} style={styles.card}>
         {photo ? (
           <FastImage
@@ -131,7 +132,9 @@ const MeetingCard = ({ item, isSender, onStatusChange, withWho }) => {
         />
         <View style={styles.badge}>
           <Blur blurType="dark" blurAmount={32} borderRadius={8} />
-          {/* Figma: "Oct" cap 8 from the badge top, "27" cap at 22 */}
+          <LinearGradient pointerEvents="none" colors={["rgba(255, 255, 255, 0.04)", "rgba(255, 255, 255, 0.2)"]} style={StyleSheet.absoluteFill} />
+          <View pointerEvents="none" style={styles.badgeStroke} />
+          {/* Figma: "Jan" cap 8 from the badge top, "18" cap at 22 */}
           <CustomText
             label={when ? when.format("MMM") : "—"}
             fontSize={12}
@@ -146,58 +149,34 @@ const MeetingCard = ({ item, isSender, onStatusChange, withWho }) => {
             marginTop={22 - capTop(20) - (8 - capTop(12) + box(12))}
           />
         </View>
+        {/* Figma 8524:12926: name cap at 161 of 240; rows 10 apart */}
         <View style={styles.bottom}>
-          <View style={{ flex: 1 }}>
-            <CustomText
-              label={proposer}
-              fontSize={16}
-              fontFamily={fonts.medium}
-              color="#FFFFFF"
-              numberOfLines={1}
-            />
-            <View style={[styles.timeRow]}>
-              <Icons
-                family="MaterialSymbolsRounded"
-                name="schedule"
-                size={12}
-                color="#FFFFFF"
-              />
-              <CustomText
-                label={when ? when.format("h:mmA") : ""}
-                fontSize={12}
-                color="#EBEAEC"
-              />
-            </View>
+          <CustomText
+            label={proposer}
+            fontSize={16}
+            fontFamily={fonts.medium}
+            color="#FFFFFF"
+            numberOfLines={1}
+          />
+          <View style={styles.timeRow}>
+            <Icons family="MaterialIcons" name="schedule" size={12} color="#FFFFFF" />
+            <CustomText label={when ? when.format("h:mmA") : ""} fontSize={12} color="#EBEAEC" />
+          </View>
+          <View style={styles.placeRow}>
             <CustomText
               label={place}
               fontSize={12}
               color="#EBEAEC"
               numberOfLines={2}
-              onTextLayout={(e) =>
-                setPlaceLines(Math.min(2, e?.nativeEvent?.lines?.length || 1))
-              }
-              containerStyle={[
-                styles.shrink,
-                placeLines > 1
-                  ? { marginTop: -capTop(12) }
-                  : { marginBottom: 3 - (box(12) - 12 * 1.05) },
-              ]}
+              containerStyle={styles.place}
             />
+            <TouchableOpacity onPress={addToCalendar} hitSlop={8} style={styles.iconBox}>
+              <Icons size={24} name="calendar_add_on" family="MaterialSymbolsRounded" color="rgba(255, 255, 255, 0.64)" />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            onPress={addToCalendar}
-            hitSlop={8}
-            style={styles.iconBox}
-          >
-            <Icons
-              size={24}
-              name="calendar_add_on"
-              family="MaterialSymbolsRounded"
-              color="rgba(255, 255, 255, 0.64)"
-            />
-          </TouchableOpacity>
         </View>
       </TouchableOpacity>
+      </View>
 
       {status === "pending" && !isSender ? (
         <View style={styles.actions}>
@@ -207,6 +186,7 @@ const MeetingCard = ({ item, isSender, onStatusChange, withWho }) => {
             onPress={() => respond(true)}
             style={[styles.action, styles.accept]}
           >
+            <LinearGradient pointerEvents="none" colors={["rgba(255, 255, 255, 0.04)", "rgba(255, 255, 255, 0.2)"]} style={StyleSheet.absoluteFill} />
             <CustomText label="Accept" fontSize={14} color="#FFFFFF" />
           </TouchableOpacity>
           <TouchableOpacity
@@ -240,20 +220,21 @@ export default MeetingCard;
 
 const styles = StyleSheet.create({
   wrap: {
+    width: 212,
     gap: 8,
   },
-  // Figma 240 tall, pad 8/8/16/8 with an inside 1px stroke → RN padding
-  // is measured inside the border, so 7 / 15
+  frame: {
+    borderRadius: 20,
+    padding: 4,
+    overflow: "hidden",
+  },
   card: {
     height: 240,
-    borderRadius: 8,
+    borderRadius: 16,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(130, 130, 130, 0.48)",
     backgroundColor: "#1C1C1C",
-    padding: 7,
-    paddingBottom: 15,
-    justifyContent: "space-between",
+    paddingTop: 8,
+    paddingHorizontal: 8,
   },
   badge: {
     width: 39,
@@ -262,28 +243,42 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "flex-start",
-    backgroundColor: "rgba(18, 18, 18, 0.64)",
   },
+  badgeStroke: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.16)",
+  },
+  // name box top = cap 161 − 0.353em
   bottom: {
-    marginTop: 200 - (180 - capTop(12) + box(12)),
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    position: "absolute",
+    left: 8,
+    right: 8,
+    top: 161 - capTop(16),
   },
+  // name caps 0…11 → time row at 21 (name box ends 16.75 below the caps…)
   timeRow: {
+    height: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginTop: 3,
-    marginBottom: 7,
+    marginTop: 21 - (box(16) - capTop(16)),
   },
-  // row = the 24 icon (Figma 196×24), fixed; 2-line text overflows down
-  // like Figma's 22-tall text box, so name / time never move
+  // time row ends at 33 → place row at 43, 24 tall (icon top-aligned)
   placeRow: {
     height: 24,
-    overflow: "visible",
-
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 10,
+    overflow: "visible",
+  },
+  // first line's caps at the row top
+  place: {
+    flexShrink: 1,
+    marginTop: -capTop(12),
   },
   iconBox: {
     width: 24,
@@ -298,12 +293,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   action: {
-    flex: 1,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 20,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  accept: { backgroundColor: "rgba(100, 205, 117, 0.48)" },
-  decline: { backgroundColor: "rgba(238, 16, 69, 0.48)" },
+  accept: {
+    width: 144,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.04)",
+  },
+  decline: { width: 64, backgroundColor: "rgba(238, 16, 69, 0.48)" },
 });

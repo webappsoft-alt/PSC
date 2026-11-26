@@ -17,6 +17,7 @@ import CustomInput from "./CustomInput";
 import Icons from "./Icons";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
+import EmptyState from "./EmptyState";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../assets/fonts";
@@ -755,18 +756,12 @@ const CustomModalGooglePlaces = ({
     return (
       <TouchableOpacity
         activeOpacity={0.6}
-        style={[
-          styles.selectMap,
-          {
-            borderBottomWidth: 0.6,
-            borderBottomColor: colors.white04,
-          },
-        ]}
+        style={styles.selectMap}
         onPress={() => handlePredictionPress(item)}
         disabled={isLoadingCurrentLocation}
       >
-        <View style={[styles.row, { flex: 1, paddingRight: 8 }]}>
-          <View style={{ flex: 1 }}>
+        <View style={[styles.row, { flex: 1 }]}>
+          <View style={{ flex: 1, gap: 8 }}>
             <CustomText
               label={
                 item?.structured_formatting?.main_text ||
@@ -785,7 +780,7 @@ const CustomModalGooglePlaces = ({
               fontFamily={fonts.medium}
               fontSize={14}
               letterSpacing={-0.5}
-              color={colors.textSecondary}
+              color="rgba(255, 255, 255, 0.48)"
               numberOfLines={1}
             />
           </View>
@@ -797,7 +792,8 @@ const CustomModalGooglePlaces = ({
               label={distanceText}
               fontFamily={fonts.medium}
               fontSize={14}
-              color={colors.textSecondary}
+              letterSpacing={-0.5}
+              color="rgba(255, 255, 255, 0.64)"
             />
           </View>
         ) : loadingDistances && currentUserLocation ? (
@@ -831,15 +827,12 @@ const CustomModalGooglePlaces = ({
 
   const renderEmptyComponent = () =>
     noData && !loading ? (
-      <View style={styles.emptyContainer}>
-        <CustomText
-          label="No locations found. Try searching with different terms."
-          fontFamily={fonts.medium}
-          fontSize={14}
-          color={colors.textSecondary}
-          textAlign="center"
-        />
-      </View>
+      <EmptyState
+        compact
+        icon="location_off"
+        title="No Locations"
+        subtitle="Try searching with different terms."
+      />
     ) : null;
 
   // Fetch nearby cities using Places Autocomplete with city restriction
@@ -942,11 +935,12 @@ const CustomModalGooglePlaces = ({
   return (
     <CustomModal isChange isVisible={isVisible} onDisable={closeModal}>
       <View style={styles.modalContainer}>
-        <View style={[styles.modalHeader, { marginTop: insests.top - 10 }]}>
-          {/* Client: search bar and close button are both 40px */}
+        <View style={[styles.modalHeader, { paddingTop: Math.max(insests.top, 44) + 12 }]}>
+          {/* Figma: search pill 40 r100 white 4% + 40 close circle, gap 8 */}
+          <View style={{ flex: 1 }}>
           <CustomInput
             search
-            width="86%"
+            width="100%"
             height={40}
             borderRadius={100}
             marginBottom={0.1}
@@ -957,6 +951,7 @@ const CustomModalGooglePlaces = ({
             autoFocus
             backgroundColor={isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(18, 18, 18, 0.04)"}
           />
+          </View>
           <TouchableOpacity
             style={[
               styles.crossContainer,
@@ -980,20 +975,16 @@ const CustomModalGooglePlaces = ({
             />
           </TouchableOpacity>
         </View>
-        <Divider marginVertical={0.1} />
         <TouchableOpacity
           activeOpacity={0.6}
           style={[styles.selectMap]}
           onPress={handleCurrentLocationSelection}
           disabled={isLoadingCurrentLocation}
         >
-          <View style={styles.row}>
-            <Image
-              source={PNGIcons.pin}
-              tintColor={colors.text}
-              style={styles.map}
-            />
-            <View>
+          <View style={[styles.row, { flex: 1, gap: 8 }]}>
+            {/* Figma: location_on 24 #007BFF */}
+            <Icons family="MaterialSymbolsRoundedFilled" name="location_on" size={24} color="#007BFF" />
+            <View style={{ flex: 1, gap: 8 }}>
               <CustomText
                 label={
                   currentUserLocation
@@ -1002,8 +993,9 @@ const CustomModalGooglePlaces = ({
                 }
                 fontFamily={fonts.medium}
                 fontSize={16}
-                marginLeft={8}
+                letterSpacing={-0.5}
                 color={colors.text}
+                numberOfLines={1}
               />
               <CustomText
                 label={
@@ -1014,8 +1006,10 @@ const CustomModalGooglePlaces = ({
                     : "Tap to get your current location"
                 }
                 fontFamily={fonts.medium}
-                marginLeft={8}
-                color={colors.textSecondary}
+                fontSize={14}
+                letterSpacing={-0.5}
+                color="rgba(255, 255, 255, 0.48)"
+                numberOfLines={1}
               />
             </View>
           </View>
@@ -1025,8 +1019,9 @@ const CustomModalGooglePlaces = ({
             <CustomText
               label={currentUserLocation ? "Currently here" : "Get location"}
               fontFamily={fonts.medium}
-              marginLeft={8}
-              color={colors.textSecondary}
+              fontSize={14}
+              letterSpacing={-0.5}
+              color="rgba(255, 255, 255, 0.64)"
             />
           )}
         </TouchableOpacity>
@@ -1142,27 +1137,34 @@ const CustomModalGooglePlaces = ({
 export default CustomModalGooglePlaces;
 
 const createStyles = (colors, isDark) => StyleSheet.create({
+  // Figma: #262626 backdrop; header #121212 then 1pt gap, rows 1pt apart
   modalContainer: {
-    backgroundColor: colors.background,
+    backgroundColor: "#262626",
     width: "100%",
     height: "100%",
-    paddingTop: 20,
   },
+  // Figma Header: pad 56/12/12/12 (safe-area top applied at render), gap 8
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    borderBlockColor: colors.background,
-    padding: 16,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+    backgroundColor: "#121212",
+    marginBottom: 1,
   },
+  // Figma Select-Location (2257:3797): row 61 tall, pad 16, gap 8, on
+  // #121212 — rows sit 1pt apart on the #262626 backdrop (no borders)
   selectMap: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
+    minHeight: 61,
     paddingVertical: 16,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: isDark ? "#FFFFFF0A" : colors.border,
+    paddingHorizontal: 16,
+    backgroundColor: "#121212",
+    marginBottom: 1,
   },
   cross: {
     width: 16,

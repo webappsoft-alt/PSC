@@ -12,28 +12,34 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
-import Blur from "../../../../components/Blur";
 import CustomText from "../../../../components/CustomText";
+import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
+import ImageFast from "../../../../components/ImageFast";
+import MetalButton from "../../../../components/MetalButton";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import AudioRecorder from "./AudioRecorder";
 import MentionCard from "../../../../components/MentionCard";
 import { mentionSegments, readMentionQuery } from "../../../../utils/mentions";
 
 /**
- * Figma Chat page "Inbox_General-Default" footer — bar #262626 @64% + blur
- * 32, pad 12/12/34/12. Three states:
- *  idle (2212:6349): calendar · photos · GIF circles 44 #121212 (icons 22 /
- *    22 / 28 @64%), 6 apart · input #121212 r100 pad 16 "Type your
- *    message..." Regular 14 @48%
- *  focused, empty (2212:6567): input 48 #121212 r100 (pad 0/16/0/12, gap 8):
- *    add 24 @64% · "Type message" Regular 16 −1% @64% · photo_camera 24 ·
- *    6 · mic circle 44 #121212 (mic 22 white)
- *  typing (2212:7108): input 44 #121212 Regular 14 #F3F3F3 · 8 · send 44
- *    #A19375 + chevron_right 22 #1E1E1E
- * Above it: "Myles is typing..." Regular 14 #828186 (pad 16) and the 40
- * "scroll to latest" circle (white 8%, expand_more 20) at the right.
+ * Figma Chat page "Inbox_General-Default" 2212:6975 (the client's reference
+ * chat) footer 8714:10824 — bar #121212 @64% + blur 32, pad 8/12/34/12,
+ * gap 8, every control 40 tall with the Figma GLASS effect on #121212 @20%:
+ *  idle:   photo_camera 20 @64% · input (pad 0/16, "Type message..."
+ *          Regular 16 −1% @64%) · [new gallery photo: pad 4, photo 32 r100
+ *          + 2pt inside stroke white 64%] · mic 20 @64%
+ *  typing (2212:6826): input (pad 0/12/0/16, Medium 14 white) · send =
+ *          MetalButton (Liquid Metal shader fill 32% + animated 1pt
+ *          outline) + arrow_forward 22 white
+ * Floating over the messages: "Marcus is typing..." chip 24 (r100, white
+ * 4% + 1pt white 4% + blur 16, pad 6/8, dot 12, Regular 12 −2%) 16 above
+ * the bar, 12 from the left; the Scroll-Down glass 40 (white 4%,
+ * expand_more 20 white) 4 above it, 12 from the right.
  */
+const FIELD_FILL = "rgba(18, 18, 18, 0.2)";
+const SIZE = 40;
+
 const ChatFooter = ({
   inputText,
   setInputText,
@@ -44,11 +50,11 @@ const ChatFooter = ({
   recipientName,
   otherUserTyping,
   typingName,
+  typingColor, // dot of the typing chip (the person's colour)
   onCameraPress,
-  onGalleryPress,
-  onGifPress,
+  recentMedia, // { uri } — newest gallery photo (last 10 min), or null
+  onRecentMediaPress,
   onSendAudio,
-  onSchedulePress,
   showScrollDown,
   onScrollDown,
   recordSignal, // bump to start a voice recording (voice reply chip)
@@ -59,12 +65,15 @@ const ChatFooter = ({
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
-  const field = isDark ? "#121212" : colors.surfaceAlt;
   const [isRecording, setIsRecording] = useState(false);
   const [keyboardShown, setKeyboardShown] = useState(false);
   const [focused, setFocused] = useState(false);
   const keyboardHeight = useRef(new Animated.Value(0)).current;
   const audioRecorderRef = useRef(null);
+  const scrollFade = useRef(new Animated.Value(showScrollDown ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(scrollFade, { toValue: showScrollDown ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+  }, [showScrollDown, scrollFade]);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -96,9 +105,10 @@ const ChatFooter = ({
     };
   }, []);
 
-  const bottomPad = keyboardShown ? 12 : Math.max(insets.bottom, 34);
+  // Figma pad 8 top / 34 bottom (home indicator); 8 above the keyboard
+  const bottomPad = keyboardShown ? 8 : Math.max(insets.bottom, 34);
   const hasText = !!inputText && inputText.trim() !== "";
-  const state = isRecording ? "recording" : hasText ? "typing" : focused ? "focused" : "idle";
+  const state = isRecording ? "recording" : hasText ? "typing" : "idle";
   // "@…" at the end of the text → people picker above the bar (post form's)
   const typedQuery = focused && onPickMention ? readMentionQuery(inputText) : null;
   // closing the card hides it until this "@…" is finished / a new one starts
@@ -109,10 +119,19 @@ const ChatFooter = ({
   const mentionQuery = mentionClosed ? null : typedQuery;
   const hasMentions = mentionRanges.length > 0;
 
-  const circle = (icon, size, onPress, color = tint(0.64), bg = field, filled) => (
-    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[styles.circle, { backgroundColor: bg }]}>
-      <Icons family={filled ? "MaterialSymbolsRoundedFilled" : "MaterialSymbolsRounded"} name={icon} size={size} color={color} />
-    </TouchableOpacity>
+  // glass 40 circle: Figma Input frames (fill #121212 20%, GLASS, icon 20
+  // @64% idle → white while pressed)
+  // photo_camera / mic: Symbols OUTLINE (matched to the Figma vectors)
+  const circle = (icon, onPress, label) => (
+    <GlassBackButton
+      onPress={onPress}
+      icon={icon}
+      iconFamily="MaterialSymbolsRounded"
+      iconSize={20}
+      size={SIZE}
+      fill={FIELD_FILL}
+      accessibilityLabel={label}
+    />
   );
 
   const input = (
@@ -124,13 +143,13 @@ const ChatFooter = ({
       {...(hasMentions ? {} : { value: inputText })}
       style={[
         styles.textInput,
-        state === "focused"
-          ? { fontSize: 16, letterSpacing: -0.16, lineHeight: 22 }
-          : { fontSize: 14, lineHeight: 20 },
-        { color: isDark ? "#F3F3F3" : colors.text },
+        hasText
+          ? { fontFamily: fonts.medium, fontSize: 14, letterSpacing: 0, lineHeight: 20 }
+          : { fontFamily: fonts.regular, fontSize: 16, letterSpacing: -0.16, lineHeight: 20 },
+        { color: colors.text },
       ]}
-      placeholder={state === "idle" ? "Type your message..." : "Type message"}
-      placeholderTextColor={state === "idle" ? tint(0.48) : tint(0.64)}
+      placeholder="Type message..."
+      placeholderTextColor={tint(0.64)}
       selectionColor="#A19375"
       onFocus={() => setFocused(true)}
       // let a tap on the mic / camera land before the bar switches back
@@ -149,28 +168,41 @@ const ChatFooter = ({
   );
 
   return (
-    <>
+    <View>
       {showChatFeatures && (
-        <View>
-          {showScrollDown && (
-            // floats over the messages like the inbox "+" FAB (InboxPager):
-            // 56 blur circle, 1px white 8% border, #1E1E1E 64%, icon 24 @64%
-            <View pointerEvents="box-none" style={styles.scrollRow}>
-              <TouchableOpacity activeOpacity={0.8} onPress={onScrollDown} style={styles.scrollBtn}>
+        // floats over the messages, anchored to the top of the footer block
+        <View pointerEvents="box-none" style={styles.floating}>
+          {/* always mounted (glass already laid out), faded in / out — a
+              fresh mount each time flashed the button without its rim */}
+          <Animated.View
+            pointerEvents={showScrollDown ? "box-none" : "none"}
+            style={[styles.scrollRow, { opacity: scrollFade, transform: [{ scale: scrollFade.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}
+          >
+            <GlassBackButton
+              onPress={onScrollDown}
+              icon="expand_more"
+              iconSize={20}
+              size={SIZE}
+              fullOpacity
+              accessibilityLabel="Scroll to the latest message"
+            />
+          </Animated.View>
+          <View pointerEvents="none" style={styles.typingRow}>
+            {otherUserTyping ? (
+              <View style={styles.typingChip}>
                 <BlurView
                   style={StyleSheet.absoluteFill}
-                  blurType={isDark ? "dark" : "light"}
+                  blurType={isDark ? "dark" : "xlight"}
                   blurAmount={16}
-                  reducedTransparencyFallbackColor="#1E1E1E"
+                  overlayColor="transparent"
+                  reducedTransparencyFallbackColor={isDark ? "#1A1A1A" : "#F2F2F2"}
                 />
-                <View style={[StyleSheet.absoluteFill, styles.scrollTint]} />
-                <Icons family="MaterialSymbolsRounded" name="expand_more" size={24} color={tint(0.64)} />
-              </TouchableOpacity>
-            </View>
-          )}
-          {otherUserTyping && (
-            <CustomText label={`${typingName || recipientName} is typing...`} fontSize={14} color="#828186" containerStyle={styles.typing} />
-          )}
+                <View style={[StyleSheet.absoluteFill, styles.typingFill, { backgroundColor: tint(0.04), borderColor: tint(0.04) }]} />
+                <View style={[styles.typingDot, { backgroundColor: typingColor || "#A19375" }]} />
+                <CustomText label={`${typingName || recipientName} is typing...`} fontSize={12} letterSpacing={-0.24} color={colors.text} />
+              </View>
+            ) : null}
+          </View>
         </View>
       )}
 
@@ -219,15 +251,24 @@ const ChatFooter = ({
           {
             paddingBottom: bottomPad,
             marginBottom: Platform.OS === "android" && Platform.Version < 35 ? 0 : keyboardHeight,
-            gap: state === "typing" ? 8 : 6,
           },
         ]}
       >
-        <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={32} borderRadius={0.01} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? "rgba(38, 38, 38, 0.64)" : "rgba(255, 255, 255, 0.64)" }]} />
+        {/* Figma: #121212 64% + background blur 32 — plain blur, no iOS
+            material tint (that lifted the bar to a lighter grey) */}
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType={isDark ? "dark" : "xlight"}
+          blurAmount={32}
+          tintFree
+          overlayColor="transparent"
+          reducedTransparencyFallbackColor={isDark ? "#121212" : "#FFFFFF"}
+        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? "rgba(18, 18, 18, 0.64)" : "rgba(255, 255, 255, 0.64)" }]} />
 
         {state === "recording" ? (
-          <View style={[styles.field, styles.fieldFocused, { backgroundColor: field }]}>
+          <View style={[styles.field, styles.fieldRecording]}>
+            <GlassSurface fill={FIELD_FILL} />
             <AudioRecorder
               ref={audioRecorderRef}
               onSend={async (path, duration, size) => {
@@ -238,45 +279,40 @@ const ChatFooter = ({
             />
           </View>
         ) : null}
-        {/* one field for idle / focused / typing: the TextInput is never
-            re-mounted, so it keeps focus and every keystroke while the bar
-            changes around it (hidden, not removed, while recording) */}
-        {state === "idle" ? circle("calendar_today", 22, onSchedulePress) : null}
-        {state === "idle" ? circle("photo_library", 22, onGalleryPress) : null}
-        {state === "idle" ? circle("gif", 28, onGifPress) : null}
-        <View
-          style={[
-            styles.field,
-            state === "focused" && styles.fieldFocused,
-            { backgroundColor: field },
-            state === "recording" && styles.hidden,
-          ]}
-        >
-          {state === "focused" ? (
-            <TouchableOpacity onPress={onGalleryPress} hitSlop={8}>
-              <Icons family="MaterialSymbolsRounded" name="add" size={24} color={tint(0.64)} />
-            </TouchableOpacity>
-          ) : null}
+
+        {state === "idle" ? circle("photo_camera", onCameraPress, "Camera") : null}
+        {/* one field for idle / typing: the TextInput is never re-mounted, so
+            it keeps focus and every keystroke while the bar changes around it
+            (hidden, not removed, while recording) */}
+        <View style={[styles.field, hasText ? styles.fieldTyping : styles.fieldIdle, state === "recording" && styles.hidden]}>
+          <GlassSurface fill={FIELD_FILL} />
           {input}
-          {state === "focused" ? (
-            <TouchableOpacity onPress={onCameraPress} hitSlop={8}>
-              <Icons family="MaterialSymbolsRounded" name="photo_camera" size={24} color={tint(0.64)} />
-            </TouchableOpacity>
-          ) : null}
-          {state === "idle" ? (
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={() => inputRef.current?.focus()}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null}
         </View>
 
-        {state === "focused" && circle("mic", 22, () => setIsRecording(true), colors.text, field, true)}
-        {state === "recording" && circle("arrow_upward", 22, () => audioRecorderRef.current?.stopAndSend?.(), "#1E1E1E", "#A19375")}
-        {state === "typing" && circle("chevron_right", 22, sendMessage, "#1E1E1E", "#A19375")}
+        {state === "idle" && !!recentMedia?.uri ? (
+          // Viral: a photo added to the gallery in the last 10 minutes shows
+          // up here — one tap opens it in the sharing preview
+          <TouchableOpacity activeOpacity={0.8} onPress={onRecentMediaPress} style={styles.recent} accessibilityLabel="Send your latest photo">
+            <GlassSurface fill={FIELD_FILL} />
+            <View style={styles.recentPhoto}>
+              <ImageFast source={{ uri: recentMedia.uri }} style={styles.recentImage} removeLoading />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.recentStroke]} />
+            </View>
+          </TouchableOpacity>
+        ) : null}
+        {state === "idle" ? circle("mic", () => setIsRecording(true), "Record a voice message") : null}
+        {state === "recording" ? (
+          <MetalButton size={SIZE} onPress={() => audioRecorderRef.current?.stopAndSend?.()} accessibilityLabel="Send voice message">
+            <Icons family="MaterialSymbolsRounded" name="arrow_upward" size={22} color="#FFFFFF" />
+          </MetalButton>
+        ) : null}
+        {state === "typing" ? (
+          <MetalButton size={SIZE} onPress={sendMessage}>
+            <Icons family="MaterialSymbolsRounded" name="arrow_forward" size={22} color="#FFFFFF" />
+          </MetalButton>
+        ) : null}
       </Animated.View>
-    </>
+    </View>
   );
 };
 
@@ -284,29 +320,46 @@ export default ChatFooter;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  // absolute: takes no row of its own, sits 16 above the bar, right 16
-  scrollRow: {
+  // above the footer block: scroll-down (right 12) · 4 · typing chip (left
+  // 12) · 16 · bar — fixed slots, so the button never jumps when the chip
+  // comes and goes
+  floating: {
     position: "absolute",
-    right: 16,
-    bottom: 16,
+    left: 0,
+    right: 0,
+    bottom: "100%",
     zIndex: 10,
   },
-  scrollTint: {
-    backgroundColor: "rgba(30, 30, 30, 0.64)",
+  scrollRow: {
+    height: SIZE,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    alignItems: "flex-end",
   },
-  scrollBtn: {
-    width: 56,
-    height: 56,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+  typingRow: {
+    height: 24,
+    marginBottom: 16,
+    paddingHorizontal: 12,
+    alignItems: "flex-start",
+  },
+  typingChip: {
+    height: 24,
     borderRadius: 100,
+    overflow: "hidden",
+    paddingLeft: 6,
+    paddingRight: 8,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 4,
   },
-  typing: {
-    paddingHorizontal: 16,
-    marginBottom: 6,
+  typingFill: {
+    borderRadius: 100,
+    borderWidth: 1,
+  },
+  typingDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 100,
   },
   reply: {
     marginHorizontal: 12,
@@ -319,32 +372,52 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footer: {
-    paddingTop: 12,
+    paddingTop: 8,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
     overflow: "hidden",
-  },
-  circle: {
-    width: 44,
-    height: 44,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
   },
   field: {
     flex: 1,
-    minHeight: 44,
+    minHeight: SIZE,
     borderRadius: 100,
-    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
   },
-  fieldFocused: {
-    minHeight: 48,
+  fieldIdle: {
+    paddingHorizontal: 16,
+  },
+  fieldRecording: {
     paddingLeft: 12,
     paddingRight: 16,
     gap: 8,
+  },
+  fieldTyping: {
+    paddingLeft: 16,
+    paddingRight: 12,
+  },
+  recent: {
+    width: SIZE,
+    height: SIZE,
+    borderRadius: 100,
+    padding: 4,
+  },
+  recentPhoto: {
+    width: 32,
+    height: 32,
+    borderRadius: 100,
+    overflow: "hidden",
+  },
+  recentImage: {
+    width: 32,
+    height: 32,
+  },
+  recentStroke: {
+    borderRadius: 100,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.64)",
   },
   mentionInput: {
     fontFamily: fonts.medium,
@@ -356,9 +429,8 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   textInput: {
     flex: 1,
-    fontFamily: fonts.regular,
-    paddingTop: 0,
-    paddingBottom: 0,
-    maxHeight: 96,
+    paddingTop: 10,
+    paddingBottom: 10,
+    maxHeight: 116,
   },
 });

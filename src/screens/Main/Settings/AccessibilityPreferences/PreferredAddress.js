@@ -1,12 +1,24 @@
-import { StyleSheet } from "react-native";
-import React, { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import ScreenWrapper from "../../../../components/ScreenWrapper";
+
 import Header from "../../../../components/Header";
-import { COLORS } from "../../../../utils/COLORS";
-import ToggleCard from "../molecules/ToggleCard";
-import Divider from "../../../../components/Divider";
+import ScreenWrapper from "../../../../components/ScreenWrapper";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
+import { PreferenceList, PreferenceRow } from "../molecules/PreferenceList";
+
+/** Figma "Set Preferred Addressing" (2270:4102) — the 64-tall line rows. */
+const OPTIONS = [
+  {
+    value: "friendly",
+    title: "Friendly",
+    subtitle: "E.g. Hi Ana, how was your day?",
+  },
+  {
+    value: "corporate",
+    title: "Corporate/Formal",
+    subtitle: "E.g. Hello Mr. Johnson, how was your day?",
+  },
+];
 
 const PreferredAddress = () => {
   const dispatch = useDispatch();
@@ -28,40 +40,30 @@ const PreferredAddress = () => {
       dispatch,
       userData,
       { addressing: value },
-      "Preferred addressing updated successfully"
+      "Preferred addressing updated successfully",
     );
     setLoading(false);
   };
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title={"Set Preferred Addressing"} />}
-      scrollEnabled={false}
-      paddingHorizontal={0.1}
+      headerUnScrollable={() => <Header title={"Set Preferred Addressing"} textTransform="none" />}
+      scrollEnabled
+      paddingHorizontal={0}
     >
-      <Divider thickness={4} marginVertical={0.1} />
-      <ToggleCard
-        title={"Friendly"}
-        subtitle={"E.g. Hi Ana, how was your day?"}
-        value={selectedOption === "friendly"}
-        onPress={() => handleOptionChange("friendly")}
-        isBorder={true}
-        isOption={true}
-      />
-
-      <ToggleCard
-        title={"Corporate/Formal"}
-        subtitle={"E.g. Hello Mr. Johnson, how was your day?"}
-        value={selectedOption === "corporate"}
-        onPress={() => handleOptionChange("corporate")}
-        isBorder={true}
-        isOption={true}
-        marginBottom={40}
-      />
+      <PreferenceList marginBottom={40}>
+        {OPTIONS.map((option) => (
+          <PreferenceRow
+            key={option.value}
+            title={option.title}
+            subtitle={option.subtitle}
+            selected={selectedOption === option.value}
+            onPress={() => handleOptionChange(option.value)}
+          />
+        ))}
+      </PreferenceList>
     </ScreenWrapper>
   );
 };
 
 export default PreferredAddress;
-
-const styles = StyleSheet.create({});

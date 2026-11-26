@@ -1,0 +1,61 @@
+import { Animated } from "react-native";
+
+/**
+ * Bottom nav + floating "+" on the Home feed — driven by the feed's native
+ * scroll offset, not by JS state (client: "it should be instant, not after
+ * 3 seconds"). The bar follows the finger: it slides away while scrolling
+ * down and comes back the moment the scroll reverses, entirely on the UI
+ * thread, so a busy JS thread can never delay it.
+ *
+ * Module singletons so the tab bar (TabStack), the radio mini player
+ * (PlayerCard, mounted outside the provider) and the Home feed share them.
+ */
+
+// feed contentOffset.y — the Home list's native Animated.event writes it
+export const FEED_SCROLL_Y = new Animated.Value(0);
+
+// scroll distance over which the bar fully hides / shows
+export const NAV_HIDE_DISTANCE = 56;
+
+// offset the hide is measured from — reset (setValue) when the feed is
+// (re)focused so the bar always comes back on a fresh entry
+const HOME_HIDE_BASE = new Animated.Value(0);
+
+// 1 while the Home feed page is the one on screen, else 0: the other pager
+// pages hide the bar with their own state, the feed's value must not leak
+export const HOME_HIDE_GATE = new Animated.Value(1);
+
+/** 0 = bar shown … 1 = bar fully hidden (Home feed only, gated) */
+export const HOME_NAV_HIDE = Animated.multiply(
+  Animated.diffClamp(
+    Animated.subtract(FEED_SCROLL_Y, HOME_HIDE_BASE),
+    0,
+    NAV_HIDE_DISTANCE,
+  ).interpolate({
+    inputRange: [0, NAV_HIDE_DISTANCE],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  }),
+  HOME_HIDE_GATE,
+);
+
+/** Show the bar again from the feed's current offset (focus, top, refresh). */
+export const resetHomeNavHide = (currentOffset = 0) => {
+  // moving the base to the current offset drops the clamped delta to 0
+  HOME_HIDE_BASE.setValue(Math.max(0, Number(currentOffset) || 0) + NAV_HIDE_DISTANCE);
+};
+
+export const setHomeNavGate = (on) => {
+  HOME_HIDE_GATE.setValue(on ? 1 : 0);
+};
+
+/**
+ * Combine a JS-state 0..1 "hidden" value with the native feed one and clamp,
+ * so either source can hide the bar and neither can push it past hidden.
+ */
+export const combineNavHide = (stateHide01) =>
+  Animated.add(stateHide01, HOME_NAV_HIDE).interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });

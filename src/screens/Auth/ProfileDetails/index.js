@@ -11,6 +11,7 @@ import TextStep from "../SignUpScreens/molecules/TextStep";
 import { FLOWS, PROFILE_STEPS } from "../SignUpScreens/flows";
 import { put } from "../../../services/ApiRequest";
 import { setUserData } from "../../../store/reducer/usersSlice";
+import { titleCase } from "../../../utils/career";
 import { ToastMessage } from "../../../utils/ToastMessage";
 
 const PROFILE_HINT = "This will appear on your profile.";
@@ -23,7 +24,8 @@ const FIELDS = {
     title: "What’s your industry?",
     placeholder: "E.g. Technology",
     hints: [{ text: PROFILE_HINT, counter: true }],
-    body: (v) => ({ industry: [v] }),
+    // client (Nov 2026): industry keeps a capital first letter on each word
+    body: (v) => ({ industry: [titleCase(v)] }),
     initial: (u) => (Array.isArray(u?.industry) ? u.industry[0] : ""),
   },
   company: {
@@ -106,6 +108,7 @@ const ProfileDetails = () => {
         key={key}
         ref={stepRef}
         title={field.title}
+        label={field.subtitle?.toUpperCase()}
         placeholder={field.placeholder}
         initialValue={field.initial(user)}
         hints={field.hints}

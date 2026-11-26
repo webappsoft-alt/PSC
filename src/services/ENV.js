@@ -6,4 +6,7 @@ export const endPoints = {
   // local URLs
   // BASE_URL: "http://localhost:8000/api/",
   // SOCKET_BASE_URL: "http://localhost:8000/",
+
+  // BASE_URL: "http://192.168.18.30:8000/api/",
+  // SOCKET_BASE_URL: "http://192.168.18.30:8000/",
 };

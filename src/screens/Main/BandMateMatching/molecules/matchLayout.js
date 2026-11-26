@@ -1,5 +1,6 @@
 import { BlurView } from "@react-native-community/blur";
 import { StyleSheet, View } from "react-native";
+import GlassEffect from "../../../../components/GlassEffect";
 
 /**
  * Figma › Matching › New-Home (375 × 812, 44pt status bar, nav bar 20 from
@@ -48,10 +49,14 @@ export const capGap = (gap, fontSizeAbove = 0, fontSizeBelow = 0) =>
  * sits on a background blur, automatically (same BlurView as FloatingSheet's
  * glass). `fill` is the Figma fill on top, `blurAmount` the Figma blur.
  */
+// `glass`: the Figma GLASS effect (frost 4 + rim light + depth, see
+// components/GlassEffect) — for the frames Figma marks GLASS (search bars,
+// 40 header buttons, toggles)
 export const GlassFill = ({
   borderRadius = 100,
   fill = "rgba(255, 255, 255, 0.04)",
-  blurAmount = 16,
+  blurAmount,
+  glass = false,
 }) => (
   <View
     pointerEvents="none"
@@ -60,11 +65,13 @@ export const GlassFill = ({
     <BlurView
       style={StyleSheet.absoluteFill}
       blurType="dark"
-      blurAmount={blurAmount}
+      blurAmount={blurAmount ?? (glass ? 4 : 16)}
+      tintFree={glass}
       // Android: no extra tint, the Figma fill below is the only colour
       overlayColor="transparent"
       reducedTransparencyFallbackColor="rgba(18, 18, 18, 0.64)"
     />
     <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
+    {glass ? <GlassEffect borderRadius={borderRadius} /> : null}
   </View>
 );

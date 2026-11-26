@@ -16,6 +16,7 @@ import Icons from "./Icons";
 import ImageFast from "./ImageFast";
 import { useTheme } from "../contexts/ThemeContext";
 import Blur from "./Blur";
+import GlassBackButton, { GlassSurface } from "./GlassBackButton";
 
 const SearchInput = ({
   placeholder,
@@ -48,7 +49,7 @@ const SearchInput = ({
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const navigation = useNavigation();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const handleFocus = () => {
     setIsFocused(true);
@@ -61,6 +62,10 @@ const SearchInput = ({
   };
 
   const showCross = isCross && value?.trim().length > 0;
+  // Figma Search-bar / Bar-de-recherche (e.g. 8276:9617): 40 tall, r100,
+  // white 4% + GLASS, pad 0/10, gap 4: search 20 @64% · Medium 14 (@48%
+  // placeholder) · cancel 20 @48%; Close-Big-Button glass 40 beside it
+  const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", width, gap: 8 }}>
@@ -78,13 +83,12 @@ const SearchInput = ({
           {
             marginBottom,
             marginTop,
-            borderColor: isFocused ? colors.text : colors.surfaceAlt,
-            backgroundColor: colors.surfaceAlt,
             elevation,
-            height,
+            height: height || 40,
           },
         ]}
       >
+        <GlassSurface />
         {isBack && (
           <Icons
             family="Ionicons"
@@ -116,12 +120,7 @@ const SearchInput = ({
           {isHi ? (
             <Image source={Images.hi} style={{ height: 16, width: 16 }} />
           ) : (
-            <Icons
-              family="Ionicons"
-              name="search"
-              color={colors.textSecondary}
-              size={20}
-            />
+            <Icons family="MaterialSymbolsRounded" name="search" color={tint(0.64)} size={20} />
           )}
         </TouchableOpacity>
 
@@ -130,13 +129,14 @@ const SearchInput = ({
           ref={ref}
           placeholder={placeholder}
           style={[styles.input, { color: colors.text }]}
+          selectionColor="#A19375"
           onFocus={handleFocus}
           onBlur={handleBlur}
           cursorColor={COLORS.buttonColor}
           value={value}
           onChangeText={onChangeText}
           maxLength={maxLength}
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={tint(0.48)}
           autoFocus={autoFocus}
           editable={editable}
         />
@@ -145,12 +145,8 @@ const SearchInput = ({
         {showCross && (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {/* {isCross   && ( */}
-            <TouchableOpacity activeOpacity={0.6} onPress={CrossPress}>
-              <Image
-                source={Images.crossGray}
-                style={{ height: 22, width: 22 }}
-                resizeMode="contain"
-              />
+            <TouchableOpacity activeOpacity={0.6} onPress={CrossPress} hitSlop={8}>
+              <Icons family="MaterialSymbolsRoundedFilled" name="cancel" size={20} color={tint(0.48)} />
             </TouchableOpacity>
             {/* )} */}
             {/* <TouchableOpacity
@@ -170,20 +166,7 @@ const SearchInput = ({
       </View>
       {isCross && rightAccessory ? rightAccessory : null}
       {isCross && !rightAccessory && (
-        <TouchableOpacity
-          onPress={CrossPressBack}
-          style={{ overflow: "hidden", borderRadius: 99 }}
-        >
-          {/* <Blur /> */}
-          <Image
-            source={source || Images.crossBg}
-            style={{
-              height: 44,
-              width: 44,
-              tintColor: colors.text,
-            }}
-          />
-        </TouchableOpacity>
+        <GlassBackButton onPress={CrossPressBack} icon="close" iconSize={20} accessibilityLabel="Close" />
       )}
     </View>
   );
@@ -193,12 +176,12 @@ export default SearchInput;
 
 const styles = StyleSheet.create({
   mainContainer: {
-    backgroundColor: COLORS.inputBg,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    height: 46,
-    borderRadius: 99,
+    paddingHorizontal: 10,
+    gap: 4,
+    height: 40,
+    borderRadius: 100,
     flex: 1,
   },
   input: {
@@ -207,13 +190,12 @@ const styles = StyleSheet.create({
     padding: 0,
     margin: 0,
     fontFamily: fonts.medium,
-    fontSize: 16,
+    fontSize: 14,
     color: COLORS.white,
   },
   searchIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 20,
+    height: 20,
     justifyContent: "center",
     alignItems: "center",
   },

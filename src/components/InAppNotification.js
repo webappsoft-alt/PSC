@@ -145,8 +145,11 @@ const NotificationItem = ({ data, index, onHide }) => {
   const avatar = Images.logo;
 
   return (
+    // client (TestFlight, Nov 22): the banner's wrapper stretched edge to
+    // edge and swallowed every tap under it — the wrapper is now only as
+    // wide as the card, and the rest of the row lets touches through
     <GestureDetector gesture={panGesture}>
-      <Animated.View style={[styles.progressContainer, animatedStyle]}>
+      <Animated.View style={[styles.item, animatedStyle]}>
         <TouchableOpacity
           activeOpacity={0.9}
           style={styles.cardOutline}
@@ -187,6 +190,11 @@ const styles = StyleSheet.create({
     zIndex: 9999,
     alignItems: "center",
     justifyContent: "center",
+  },
+  item: {
+    position: "absolute",
+    top: 0,
+    alignSelf: "center",
   },
   cardOutline: {
     height: 70,

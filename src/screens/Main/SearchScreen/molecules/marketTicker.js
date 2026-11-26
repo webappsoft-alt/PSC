@@ -63,3 +63,55 @@ export const marketFor = (topic) => {
     })),
   };
 };
+
+/* ─── live feed helpers (backend GET career/market?topic=…) ─────────────── */
+
+const fmtMoney = (v, currency = "USD") => {
+  if (!Number.isFinite(v)) return "";
+  const sym = currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "GBP" ? "£" : `${currency} `;
+  return `${sym}${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+const fmtCap = (v) => {
+  if (!Number.isFinite(v)) return "";
+  const units = [
+    [1e12, "T"],
+    [1e9, "B"],
+    [1e6, "M"],
+    [1e3, "K"],
+  ];
+  for (const [n, u] of units) {
+    if (v >= n) return `$${(v / n).toFixed(v / n >= 100 ? 0 : v / n >= 10 ? 1 : 3)}${u}`;
+  }
+  return `$${v.toFixed(0)}`;
+};
+const fmtVolume = (v) => (Number.isFinite(v) ? `Vol ${fmtCap(v).slice(1)}` : "");
+
+/**
+ * SVG paths for a 56 × 22 sparkline from the closes — line (2pt) and the
+ * gradient area under it, same box as the Figma vectors.
+ */
+export const sparkPaths = (values = []) => {
+  const pts = values.filter((v) => Number.isFinite(v));
+  if (pts.length < 2) return null;
+  const W = 56;
+  const H = 22;
+  const PAD = 1.5;
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = max - min || 1;
+  const step = W / (pts.length - 1);
+  const xy = pts.map((v, i) => [i * step, PAD + (1 - (v - min) / span) * (H - PAD * 2)]);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
+  const area = `${line} L${W} ${H} L0 ${H} Z`;
+  return { line, area, lineBox: { width: W, height: H } };
+};
+
+/** backend ticker item → the shape TickerItem renders */
+export const liveMarketItem = (it) => ({
+  symbol: it.symbol,
+  price: fmtMoney(Number(it.price), it.currency),
+  cap: Number.isFinite(Number(it.cap)) && it.cap ? fmtCap(Number(it.cap)) : fmtVolume(Number(it.volume)),
+  change: Number(it.changePct) || 0,
+  logo: it.logo || null,
+  spark: sparkPaths(it.spark),
+});

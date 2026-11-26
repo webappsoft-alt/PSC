@@ -17,6 +17,11 @@ import {
   withAlpha,
 } from "./electionLayout";
 import InitialsFill from "../../../../components/InitialsFill";
+import { useEffect, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { get } from "../../../../services/ApiRequest";
+import { fetchShowsFeed } from "../../../../services/showApi";
+import { companyLogo, companyName, formatSalary } from "../../../../utils/career";
 
 /**
  * Figma Community Discussion (8103:4465): pad 12/12/16/12 · gap 16; card
@@ -186,31 +191,52 @@ export const CommunityDiscussion = ({ post, myId, following, onOpen, onOpenUser,
   );
 };
 
-/* ─────────────── Related Shows / Related Job Offers (design only) ─────────────── */
+/* ─────────────── Related Shows / Related Job Offers ─────────────── */
 
 /**
- * Figma 8103:4507 / 8103:4525: rail of 96-wide items 16 apart — 96 circle,
- * 12 below the texts (gap 8): Medium 12 white · Regular 10 / −4% @64
- * (jobs: + salary Medium 10 white). Static placeholders for now (no data
- * source yet); the Figma artwork is drawn as a translucent circle with the
- * section's icon.
+ * Figma 8103:4507 / 8103:4525: rail of 96-wide items 16 apart — 96 circle
+ * (image fill), 12 below the texts (gap 8): Medium 12 white · Regular 10 /
+ * −4% @64 (jobs: + salary Medium 10 white). Data: shows = GET shows/feed
+ * ?topic=Politics (sections flattened, deduped), jobs = GET jobs
+ * ?topic=Politics — each falls back to all topics while Politics has no
+ * content yet; a rail with nothing at all hides itself. While loading, the
+ * Figma glass circles stand in as the skeleton (no spinner).
  */
-const SHOW_ITEMS = Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, lines: ["Event Name", "& 3 others"] }));
-const JOB_ITEMS = Array.from({ length: 4 }, (_, i) => ({
-  id: `j${i}`,
-  lines: ["Job Title", "120k - 140k", "Company", "Full-Time"],
-}));
+const RAIL_TOPIC = "Politics";
+const RAIL_LIMIT = 8;
+const PLACEHOLDER_ITEMS = Array.from({ length: 4 }, (_, i) => ({ _id: `p${i}` }));
 
-const RailItem = ({ icon, lines }) => (
-  <View style={styles.item}>
+const flattenShowSections = (res) => {
+  const seen = new Set();
+  const out = [];
+  (res?.data?.data?.sections || []).forEach((s) =>
+    (s.items || []).forEach((it) => {
+      const id = it?._id && String(it._id);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(it);
+      }
+    }),
+  );
+  return out;
+};
+
+const RailItem = ({ icon, image, lines = [], onPress }) => (
+  <TouchableOpacity activeOpacity={0.7} disabled={!onPress} onPress={onPress} style={styles.item}>
     <View style={styles.itemImage}>
-      <GlassFill fill={EL.white04} />
-      <Glyph family={MSF} name={icon} size={32} color={EL.white48} />
+      {image ? (
+        <FastImage source={{ uri: image }} style={styles.itemPhoto} resizeMode="cover" />
+      ) : (
+        <>
+          <GlassFill fill={EL.white04} />
+          <Glyph family={MSF} name={icon} size={32} color={EL.white48} />
+        </>
+      )}
     </View>
     <View style={styles.itemText}>
       {lines.map((l, i) => (
         <Txt
-          key={l}
+          key={`${i}-${l}`}
           size={i === 0 ? 12 : 10}
           label={l}
           fontFamily={i === 0 || (icon === "work" && i === 1) ? fonts.medium : fonts.regular}
@@ -221,11 +247,42 @@ const RailItem = ({ icon, lines }) => (
         />
       ))}
     </View>
-  </View>
+  </TouchableOpacity>
 );
 
 export const RelatedRail = ({ kind }) => {
   const jobs = kind === "jobs";
+  const navigation = useNavigation();
+  // null = loading (glass skeleton circles); [] = nothing at all → hidden
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        if (jobs) {
+          const first = await get(`jobs?topic=${RAIL_TOPIC}&limit=${RAIL_LIMIT}`);
+          let list = first?.data?.data?.items || [];
+          if (!list.length) {
+            const any = await get(`jobs?limit=${RAIL_LIMIT}`);
+            list = any?.data?.data?.items || [];
+          }
+          if (alive) setItems(list.slice(0, RAIL_LIMIT));
+        } else {
+          let list = flattenShowSections(await fetchShowsFeed({ topic: RAIL_TOPIC }));
+          if (!list.length) list = flattenShowSections(await fetchShowsFeed());
+          if (alive) setItems(list.slice(0, RAIL_LIMIT));
+        }
+      } catch {
+        if (alive) setItems([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [jobs]);
+
+  if (items && items.length === 0) return null;
+
   return (
     <Section gap={16} style={styles.railSection}>
       <RailHeader
@@ -233,14 +290,36 @@ export const RelatedRail = ({ kind }) => {
         family={jobs ? MSF : MS}
         title={jobs ? "Related Job Offers" : "Related Shows"}
       />
+      {/* the ScrollView clips at its bounds while Txt trims to the cap box,
+          so the last line's descenders need 4pt of slack inside the frame —
+          taken back with the margin so the Figma section rhythm holds */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.bleed}
-        contentContainerStyle={[styles.rail, { gap: 16 }]}
+        style={[styles.bleed, styles.railSlackFrame]}
+        contentContainerStyle={[styles.rail, { gap: 16 }, styles.railSlack]}
       >
-        {(jobs ? JOB_ITEMS : SHOW_ITEMS).map((it) => (
-          <RailItem key={it.id} icon={jobs ? "work" : "live_tv"} lines={it.lines} />
+        {(items || PLACEHOLDER_ITEMS).map((it) => (
+          <RailItem
+            key={String(it._id)}
+            icon={jobs ? "work" : "live_tv"}
+            image={items ? (jobs ? companyLogo(it) : it.cover) : ""}
+            lines={
+              items
+                ? jobs
+                  ? [it.title, formatSalary(it.salary), companyName(it), it.employmentType].filter(Boolean)
+                  : [it.showName, userName(it.creator)].filter(Boolean)
+                : []
+            }
+            onPress={
+              items
+                ? () =>
+                    jobs
+                      ? navigation.navigate("JobDetail", { jobId: it._id })
+                      : navigation.navigate("ShowDetail", { showId: it._id })
+                : undefined
+            }
+          />
         ))}
       </ScrollView>
     </Section>
@@ -316,5 +395,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  railSlackFrame: { marginBottom: -4 },
+  railSlack: { paddingBottom: 4 },
+  itemPhoto: { width: "100%", height: "100%" },
   itemText: { alignSelf: "stretch", gap: 8, alignItems: "center" },
 });

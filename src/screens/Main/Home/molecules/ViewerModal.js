@@ -12,6 +12,7 @@ import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import CustomModal from "../../../../components/CustomModal";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import Divider from "../../../../components/Divider";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import ImageFast from "../../../../components/ImageFast";
@@ -112,14 +113,12 @@ const ViewerModal = ({ isVisible, onDisable, viewersCount, postId }) => {
   const renderEmpty = () => {
     if (loading) return null;
     return (
-      <View style={styles.centerContainer}>
-        <CustomText
-          label={error || "No viewers yet"}
-          color={COLORS.gray48}
-          fontSize={14}
-          textAlign="center"
-        />
-      </View>
+      <EmptyState
+        compact
+        icon={error ? "error" : "visibility"}
+        title={error ? "Something Went Wrong" : "No Viewers Yet"}
+        subtitle={error || "Nobody has viewed this post yet."}
+      />
     );
   };
 

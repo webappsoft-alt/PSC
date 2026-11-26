@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../assets/fonts";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
+import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, { ScreenHeaderInsetConsumer } from "../../../components/ScreenWrapper";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -156,7 +156,8 @@ const CreateGroupInvite = ({ route }) => {
         headerBlurColor={colors.background}
         headerUnScrollable={() => (
           <View style={styles.header}>
-            <View style={[styles.searchBar, { backgroundColor: tint(0.04) }]}>
+            <View style={styles.searchBar}>
+              <GlassSurface />
               <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
               <TextInput
                 value={search}

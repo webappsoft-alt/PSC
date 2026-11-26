@@ -1,3 +1,4 @@
+import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import fonts from "../../../../assets/fonts";
@@ -188,12 +189,7 @@ const CommentOption = ({
                 />
               </View>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Image
-                source={Images.crossBg || Images.cross}
-                style={styles.closeIcon}
-              />
-            </TouchableOpacity>
+            <SheetCloseButton onPress={onClose} />
           </View>
 
           {/* Comment Text */}

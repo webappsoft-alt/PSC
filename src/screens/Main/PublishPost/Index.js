@@ -2,7 +2,8 @@ import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
 import { normalizeTag } from "../../../utils/feedTags";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { setIsTabBarVisible } from "../../../store/reducer/playerSlice";
 import {
   ActivityIndicator,
@@ -48,7 +49,7 @@ import { uploadAndGetUrl, uploadFileGetUrl } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { HELD_MESSAGE, blockedMessage, isHeld } from "../../../utils/moderation";
 import MentionCard from "../../../components/MentionCard";
-import { insertMentionTag, mentionName, readMentionQuery } from "../../../utils/mentions";
+import { stripMentionQuery, mentionName, readMentionQuery } from "../../../utils/mentions";
 import PeopleSelection from "./molecules/PeopleSelection";
 import useDictation from "../../../hooks/useDictation";
 import PollOptionsEditor, {
@@ -135,8 +136,11 @@ const validateForm = (
     }
   }
 
-  // Description (an Audio Post's recording is the content — text optional)
-  if (isAudioPost) {
+  // Description (an Audio Post's recording is the content — text optional;
+  // client, Nov 2026: a caption isn't necessary either, someone can post
+  // just an image — text is required only when there is no media)
+  const hasMedia = Array.isArray(values.images) && values.images.length > 0;
+  if (isAudioPost || hasMedia) {
     if (values.description?.length > 250) {
       errors.description = "Description cannot exceed 250 characters";
     }
@@ -203,6 +207,7 @@ const validateForm = (
 
 const topics = PSC_TOPIC_OPTIONS;
 
+const LAST_AGE_RATING_KEY = "psc:lastAgeRating";
 const ageLimt = [
   { name: "+14", subtitle: "14 years old or older" },
   { name: "+16", subtitle: "16 years old or older" },
@@ -449,12 +454,48 @@ const CreatePost = ({ route }) => {
   const [size, setSize] = useState(transformedPost?.size || "1:1 ratio");
   const [images, setImages] = useState(uploadedImages);
   const [topic, setTopic] = useState(transformedPost?.topic || null);
-  const [ageRating, setAgeRating] = useState(transformedPost?.ageRating || "");
+  // Client (Nov 2026): age rating auto-filled — the minimum by default,
+  // then whatever was used last (remembered on publish)
+  const [ageRating, setAgeRating] = useState(
+    transformedPost?.ageRating || ageLimt[0].name,
+  );
+  useEffect(() => {
+    if (transformedPost?.ageRating) return undefined;
+    let alive = true;
+    AsyncStorage.getItem(LAST_AGE_RATING_KEY)
+      .then((v) => {
+        if (alive && v && ageLimt.some((a) => a.name === v)) setAgeRating(v);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [hashtags, setHashtags] = useState(transformedPost?.hashtags || []);
   const [contentRating, setContentRating] = useState(
     transformedPost?.contentRating || "Public",
   );
-  const [location, setLocation] = useState(transformedPost?.location || null);
+  // Client (Nov 2026): location auto-filled from the user's current
+  // location (the feed header one) — they can still change it
+  const currentLocation = useSelector((state) => state.users.location);
+  const [location, setLocation] = useState(() => {
+    if (transformedPost?.location) return transformedPost.location;
+    const cur = currentLocation;
+    if (cur?.latitude && cur?.longitude) {
+      return {
+        address:
+          cur.address ||
+          [cur.city, cur.country].filter(Boolean).join(", ") ||
+          `${cur.latitude}, ${cur.longitude}`,
+        latitude: cur.latitude,
+        longitude: cur.longitude,
+        city: cur.city || "",
+        country: cur.country || "",
+      };
+    }
+    return null;
+  });
   const [collaborators, setCollaborators] = useState(
     // Profile "Mention" button pre-tags that user
     transformedPost?.collaborators ||
@@ -462,9 +503,28 @@ const CreatePost = ({ route }) => {
   );
   // Profile "Mention": the person shows inside the WHAT'S HAPPENING box as
   // a chip with their picture and name (client, Nov 2026)
-  const [mentionChipUser, setMentionChipUser] = useState(
-    route?.params?.mentionUser?._id ? route.params.mentionUser : null,
+  // …and every person picked from an "@" in the text (client, Nov 2026:
+  // "@" is only the command to call the user, not the final render)
+  const [mentionChipUsers, setMentionChipUsers] = useState(
+    route?.params?.mentionUser?._id ? [route.params.mentionUser] : [],
   );
+  const addMentionChip = useCallback((u) => {
+    if (!u?._id) return;
+    setMentionChipUsers((prev) =>
+      prev.some((x) => String(x?._id) === String(u._id)) ? prev : [...prev, u],
+    );
+    setCollaborators((prev) =>
+      prev.some((x) => String(x?._id || x) === String(u._id)) ? prev : [...prev, u],
+    );
+  }, []);
+  const removeMentionChip = useCallback((u) => {
+    setMentionChipUsers((prev) =>
+      prev.filter((x) => String(x?._id) !== String(u?._id)),
+    );
+    setCollaborators((prev) =>
+      prev.filter((x) => String(x?._id || x) !== String(u?._id)),
+    );
+  }, []);
   const [sponsors, setSponsors] = useState(transformedPost?.sponsors || []);
   // a new poll opens with its default starting / ending date + hour
   const [pollDefaults] = useState(() => (isPoll ? pollDefaultDates() : null));
@@ -743,6 +803,7 @@ const CreatePost = ({ route }) => {
             // console.log("Update Response:-->", response.data?.data);
 
             if (response?.data?.success) {
+              if (ageRating) AsyncStorage.setItem(LAST_AGE_RATING_KEY, ageRating).catch(() => {});
               ToastMessage("Post updated successfully", "success");
               navigation.goBack();
             } else {
@@ -759,6 +820,7 @@ const CreatePost = ({ route }) => {
             console.log("Create Response:", response);
 
             if (response?.data?.success) {
+              if (ageRating) AsyncStorage.setItem(LAST_AGE_RATING_KEY, ageRating).catch(() => {});
               completeUpload(
                 isHeld(response)
                   ? HELD_MESSAGE
@@ -891,67 +953,76 @@ const CreatePost = ({ route }) => {
   };
 
   // Image/Video upload handlers
-  const handleImageChange = async (file) => {
-    if (file?.path) {
-      try {
-        setImgLoading(true);
+  // one file → its uploaded URL (null when the upload fails)
+  const uploadOne = async (file) => {
+    // Detect if file is a video based on mime type or file extension
+    const isVideo =
+      file?.mime?.startsWith("video/") ||
+      file?.type?.startsWith("video/") ||
+      file?.path?.match(/\.(mp4|mov|avi|mkv|webm|flv|wmv|m4v)$/i);
+    let mediaUrl;
+    if (isVideo) {
+      const videoType = file?.mime || file?.type || "video/mp4";
+      const videoFile = {
+        localUri: file?.path,
+        name: file?.filename || file?.name || `video_${Date.now()}.mp4`,
+        type: videoType,
+      };
+      const response = await uploadFileGetUrl(videoFile, videoType);
+      mediaUrl = response?.file || response?.url;
+    } else {
+      mediaUrl = await uploadAndGetUrl(file);
+    }
+    return mediaUrl ? { url: mediaUrl, type: isVideo ? "video" : "image" } : null;
+  };
 
-        // Detect if file is a video based on mime type or file extension
-        const isVideo =
-          file?.mime?.startsWith("video/") ||
-          file?.type?.startsWith("video/") ||
-          file?.path?.match(/\.(mp4|mov|avi|mkv|webm|flv|wmv|m4v)$/i);
-
-        let mediaUrl;
-
-        if (isVideo) {
-          // Upload video using uploadFileGetUrl
-          const videoType = file?.mime || file?.type || "video/mp4";
-          const videoFile = {
-            localUri: file?.path,
-            name: file?.filename || file?.name || `video_${Date.now()}.mp4`,
-            type: videoType,
-          };
-
-          const response = await uploadFileGetUrl(videoFile, videoType);
-          mediaUrl = response?.file || response?.url;
-
-          if (mediaUrl) {
-            ToastMessage("Video uploaded successfully", "success");
-          }
-        } else {
-          // Upload image using uploadAndGetUrl
-          mediaUrl = await uploadAndGetUrl(file);
-
-          if (mediaUrl) {
-            ToastMessage("Image uploaded successfully", "success");
-          }
+  // accepts one picked file or several (multi-select gallery, client Nov 2026)
+  const handleImageChange = async (fileOrFiles) => {
+    const files = (Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles]).filter(
+      (f) => f?.path,
+    );
+    if (!files.length) return;
+    try {
+      setImgLoading(true);
+      const results = [];
+      for (const file of files) {
+        try {
+          const r = await uploadOne(file);
+          if (r) results.push(r);
+        } catch (e) {
+          console.log("Media upload error:", e);
         }
-
-        if (mediaUrl) {
-          const newImages = [...uploadedImages, mediaUrl];
-          const newMediaTypes = [
-            ...uploadedMediaTypes,
-            isVideo ? "video" : "image",
-          ];
-          setUploadedImages(newImages);
-          setUploadedMediaTypes(newMediaTypes);
-          setImages(newImages); // Sync with form state
-          setSelectedImageIndex(uploadedImages.length); // Select the newly added media
-        } else {
-          ToastMessage(
-            `Failed to upload ${isVideo ? "video" : "image"}`,
-            "error",
-          );
-        }
-
-        setImgLoading(false);
-        setImageModal(false);
-      } catch (error) {
-        console.log("Media upload error:", error);
-        setImgLoading(false);
-        ToastMessage("Failed to upload media", "error");
       }
+      if (results.length) {
+        const newImages = [...uploadedImages, ...results.map((r) => r.url)];
+        const newMediaTypes = [...uploadedMediaTypes, ...results.map((r) => r.type)];
+        setUploadedImages(newImages);
+        setUploadedMediaTypes(newMediaTypes);
+        setImages(newImages); // Sync with form state
+        setSelectedImageIndex(uploadedImages.length); // Select the first added media
+        ToastMessage(
+          results.length > 1
+            ? `${results.length} files uploaded successfully`
+            : results[0].type === "video"
+            ? "Video uploaded successfully"
+            : "Image uploaded successfully",
+          "success",
+        );
+      }
+      if (results.length < files.length) {
+        ToastMessage(
+          files.length === 1
+            ? "Failed to upload media"
+            : `${files.length - results.length} file(s) failed to upload`,
+          "error",
+        );
+      }
+      setImgLoading(false);
+      setImageModal(false);
+    } catch (error) {
+      console.log("Media upload error:", error);
+      setImgLoading(false);
+      ToastMessage("Failed to upload media", "error");
     }
   };
 
@@ -1151,12 +1222,11 @@ const CreatePost = ({ route }) => {
           onClose: () => setMentionClosed(true),
           onSelect: (u) => {
             if (!u?._id) return;
-            setDescription((d) => insertMentionTag(d, u));
-            setTextMentions((prev) =>
-              prev.some((m) => m.user === u._id)
-                ? prev
-                : [...prev, { user: u._id, name: mentionName(u) }],
-            );
+            // the "@query" leaves the text; the person becomes a chip with
+            // their picture + display name (and a tagged mention of the post)
+            setDescription((d) => stripMentionQuery(d));
+            setMentionClosed(false);
+            addMentionChip(u);
           },
         }
       : null);
@@ -1271,15 +1341,8 @@ const CreatePost = ({ route }) => {
                 publishPost
                 enableMentionHighlight
                 mentionNames={textMentions.map((m) => m.name)}
-                mentionChips={mentionChipUser ? [mentionChipUser] : []}
-                onRemoveMentionChip={() => {
-                  setCollaborators((prev) =>
-                    prev.filter(
-                      (u) => String(u?._id) !== String(mentionChipUser?._id),
-                    ),
-                  );
-                  setMentionChipUser(null);
-                }}
+                mentionChips={mentionChipUsers}
+                onRemoveMentionChip={removeMentionChip}
                 onMicPress={dictation.toggle}
                 micActive={dictation.listening}
               />

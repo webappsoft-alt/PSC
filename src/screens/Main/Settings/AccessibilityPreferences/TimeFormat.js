@@ -1,11 +1,15 @@
-import React, { useState, useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import Divider from "../../../../components/Divider";
+
 import Header from "../../../../components/Header";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
-import ToggleCard from "../molecules/ToggleCard";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
+import { PreferenceList, PreferenceRow } from "../molecules/PreferenceList";
+
+const OPTIONS = [
+  { value: "12h", title: "12h", subtitle: "12-hour clock (E.g. 2:30 PM)" },
+  { value: "24h", title: "24h", subtitle: "24-hour clock (E.g. 14:30)" },
+];
 
 const TimeFormat = () => {
   const dispatch = useDispatch();
@@ -34,33 +38,23 @@ const TimeFormat = () => {
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title={"Time Format"} />}
-      scrollEnabled={false}
-      paddingHorizontal={0.1}
+      headerUnScrollable={() => <Header title={"Time Format"} textTransform="none" />}
+      scrollEnabled
+      paddingHorizontal={0}
     >
-      <Divider thickness={4} marginVertical={0.1} />
-      <ToggleCard
-        title={"12h"}
-        subtitle={"12-hour clock (E.g. 2:30 PM)"}
-        value={selectedFormat === "12h"}
-        onPress={() => handleFormatChange("12h")}
-        isBorder={true}
-        isOption={true}
-      />
-
-      <ToggleCard
-        title={"24h"}
-        subtitle={"24-hour clock (E.g. 14:30)"}
-        value={selectedFormat === "24h"}
-        onPress={() => handleFormatChange("24h")}
-        isBorder={true}
-        isOption={true}
-        marginBottom={40}
-      />
+      <PreferenceList marginBottom={40}>
+        {OPTIONS.map((option) => (
+          <PreferenceRow
+            key={option.value}
+            title={option.title}
+            subtitle={option.subtitle}
+            selected={selectedFormat === option.value}
+            onPress={() => handleFormatChange(option.value)}
+          />
+        ))}
+      </PreferenceList>
     </ScreenWrapper>
   );
 };
 
 export default TimeFormat;
-
-const styles = StyleSheet.create({});

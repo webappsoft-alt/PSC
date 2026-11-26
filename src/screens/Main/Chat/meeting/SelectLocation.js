@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, StyleSheet, TextInput, TouchableOpacity, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import {
@@ -115,7 +116,8 @@ const SelectLocation = () => {
     <View style={[styles.screen, { backgroundColor: isDark ? "#262626" : colors.surfaceAlt }]}>
       {/* header */}
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.background }]}>
-        <View style={[styles.search, { backgroundColor: tint(0.04) }]}>
+        <View style={styles.search}>
+          <GlassSurface />
           <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
           <TextInput
             value={query}
@@ -132,9 +134,7 @@ const SelectLocation = () => {
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()} style={[styles.cancel, { backgroundColor: tint(0.04) }]}>
-          <Icons family="MaterialSymbolsRounded" name="close" size={20} color={tint(0.64)} />
-        </TouchableOpacity>
+        <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
       </View>
 
       {/* map + current place */}

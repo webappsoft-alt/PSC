@@ -20,5 +20,8 @@ export const registerToastHost = (host) => {
 export const ToastMessage = (message, type = "success") => {
   if (typeof message !== "string") return;
   const host = hosts[hosts.length - 1] || toastRef.current;
-  host?.show(message, type);
+  // client: every sentence starts with a capital letter — backend error
+  // strings and ad-hoc messages included
+  const text = message.length ? message.charAt(0).toUpperCase() + message.slice(1) : message;
+  host?.show(text, type);
 };

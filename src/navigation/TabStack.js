@@ -60,6 +60,11 @@ import CameraScreen from "../screens/Main/CameraScreen";
 import Event from "../screens/Main/Event";
 import JobMarketplace from "../screens/Main/Jobs/JobMarketplace";
 import Home from "../screens/Main/Home/Index";
+import {
+  FEED_SCROLL_Y,
+  combineNavHide,
+  setHomeNavGate,
+} from "../utils/navBarMotion";
 import Profile from "../screens/Main/Profile/Profile";
 import Shows from "../screens/Main/TvShow/Shows";
 import { COLORS } from "../utils/COLORS";
@@ -119,21 +124,15 @@ const PagerPage = ({
   header = null,
   // PagerView clones each page with an absolute-fill style
   style,
+  // false until the page is first visited (or next to the visited one): an
+  // unvisited page renders nothing, so launch no longer builds all 8 screens
+  // (and their API calls, players and sockets) at once
+  mounted = true,
   children,
 }) => {
   const { top: safeTop } = useSafeAreaInsets();
   const { colors } = useTheme();
   const bleed = !bleedTop && Platform.OS === "ios" ? safeTop : 0;
-  // 1 when this page is centred, 0 one page away (Viral's 1 - progress)
-  const closeness = pageScroll.interpolate({
-    inputRange: [index - 1, index, index + 1],
-    outputRange: [0, 1, 0],
-    extrapolate: "clamp",
-  });
-  const scale = Animated.multiply(closeness, pagerDrag).interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, PAGE_SCALE_DRAG],
-  });
   return (
     <View
       style={[styles.pagerPage, style, { backgroundColor: PAGE_BACKDROP }]}
@@ -143,10 +142,13 @@ const PagerPage = ({
         style={{
           flex: 1,
           overflow: "hidden",
+          // Only the corner radius follows the swipe. The gap between two
+          // pages is the pager's native `pageMargin` — one constant,
+          // full-height gutter for every pair (client: "same gap across all
+          // the screens"). The old animated marginHorizontal re-laid out every
+          // page (the whole feed) at each drag start/end, and the 0.96 scale
+          // made the gutter widen and shrink while settling.
           borderRadius: Animated.multiply(pagerChrome, PAGE_RADIUS_MAX),
-          // Viral: Home only rounds; the other pages also inset and scale
-          marginHorizontal: gap ? Animated.multiply(pagerChrome, PAGE_GAP) : 0,
-          transform: gap ? [{ scale }] : [],
         }}
       >
         {/* The v8 status-bar shift happened INSIDE a full-bleed page, so
@@ -170,9 +172,9 @@ const PagerPage = ({
           />
         ) : null}
         <View style={{ flex: 1, marginTop: bleed, marginBottom: -bleed }}>
-          {children}
+          {mounted ? children : null}
         </View>
-        {header}
+        {mounted ? header : null}
       </Animated.View>
     </View>
   );
@@ -251,7 +253,13 @@ const FAB_SIZE = 60;
 // Figma nav container: a 32pt band above the bar where the blur ramps in
 // (client, Nov 2026: "same progressive blur as iOS" — no hard edge at the
 // bar top)
-const NAV_PROGRESSIVE_HEIGHT = 32 + NAV_BAR_HEIGHT;
+// iOS scroll-edge feel (senior / client, Nov 26): the blur ramps in over a
+// soft ramp over the bar area (104pt was far too tall, Nov 26) — so its top never reads as a line
+const NAV_PROGRESSIVE_BAND = 24;
+const NAV_PROGRESSIVE_HEIGHT = NAV_PROGRESSIVE_BAND + NAV_BAR_HEIGHT;
+// share of the container over which the blur eases in from 0 (top) — only
+// the last 15% at the screen edge is at full strength, like iOS
+const NAV_PROGRESSIVE_RAMP = 0.9;
 // Distance from the screen bottom to the top of the nav bar, from the bar's
 // real geometry: container 70 + offset tall, bar drawn 20 below its top
 // (paddingTop 10 + marginTop 10) → bar top = container − 20. Screens that
@@ -303,6 +311,25 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   );
 
   const [currentPage, setCurrentPage] = useState(HOME_PAGE_INDEX);
+  // Lazy pages: pager-view 6 on Fabric renders every child, so all 8 screens
+  // (feeds, players, sockets, API calls) used to be built at launch and kept
+  // re-rendering. A page is built the first time it is shown or becomes a
+  // neighbour of the shown page, then stays mounted (no state lost).
+  const [mountedPages, setMountedPages] = useState(
+    () => new Set([HOME_PAGE_INDEX]),
+  );
+  const ensurePagesMounted = useCallback((pages) => {
+    setMountedPages((prev) => {
+      let next = null;
+      pages.forEach((p) => {
+        if (p >= 0 && !prev.has(p)) {
+          if (!next) next = new Set(prev);
+          next.add(p);
+        }
+      });
+      return next || prev;
+    });
+  }, []);
   const [tabState, setTabState] = useState(null);
   // Home feed election chips ("🇫🇷 PRÉSIDENTIELLE 2027"): picking one
   // filters the feed to that election; picking a topic / For You clears it
@@ -461,9 +488,39 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     },
     [pagerChrome, pagerDrag],
   );
+  // The page the pager actually settled on (onPageSelected). The idle snap
+  // and the settle timer below use it instead of the last onPageScroll
+  // values: a cancelled swipe or a late scroll event left the tab chip (and
+  // the header copies) between two tabs (client screenshot: pill stuck
+  // between Jobs and Events).
+  const selectedPageRef = useRef(HOME_PAGE_INDEX);
+  const pagerStateRef = useRef("idle");
+  const settleTimerRef = useRef(null);
+  const settleToSelectedPage = useCallback(() => {
+    const page = selectedPageRef.current;
+    pagerProgress.setValue(page);
+    pageScroll.setValue(page);
+    pagerProgressShared.setValue(page);
+    pagerPositionNative.setValue(page);
+    pagerOffsetNative.setValue(0);
+    lastPagerScrollRef.current = { position: page, offset: 0 };
+  }, [
+    pagerProgress,
+    pageScroll,
+    pagerProgressShared,
+    pagerPositionNative,
+    pagerOffsetNative,
+  ]);
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
   const handlePageScrollStateChanged = useCallback(
     (e) => {
       const state = e.nativeEvent.pageScrollState;
+      pagerStateRef.current = state;
       if (state === "dragging") {
         // the tab chip tracks the swipe natively from here on
         setChipFollow(1);
@@ -490,15 +547,9 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         // A cancelled swipe never emits onPageSelected (UIPageViewController
         // reports completed=false), so the last onPageScroll could leave the
         // progress values a few points off the page — and the header copies
-        // are anchored to them. Snap everything to the nearest page on idle.
-        const last = lastPagerScrollRef.current;
-        const page =
-          last.offset > 0.5 ? last.position + 1 : last.position;
-        pagerProgress.setValue(page);
-        pageScroll.setValue(page);
-        pagerProgressShared.setValue(page);
-        pagerPositionNative.setValue(page);
-        pagerOffsetNative.setValue(0);
+        // and the tab chip are anchored to them. Snap everything to the page
+        // the pager settled on.
+        settleToSelectedPage();
       }
     },
     [
@@ -506,11 +557,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       pagerDrag,
       setChipFollow,
       releaseChrome,
-      pagerProgress,
-      pageScroll,
-      pagerProgressShared,
-      pagerPositionNative,
-      pagerOffsetNative,
+      settleToSelectedPage,
     ],
   );
 
@@ -548,6 +595,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   const handlePageChange = useCallback(
     (e) => {
       const pageIndex = e.nativeEvent.position;
+      selectedPageRef.current = pageIndex;
       setCurrentPage((prevPage) =>
         prevPage === pageIndex ? prevPage : pageIndex,
       );
@@ -611,6 +659,14 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       // the mirror is fed from here.
       pagerPositionNative.setValue(position);
       pagerOffsetNative.setValue(offset);
+      // safety net: when the scroll events stop and the pager is not being
+      // dragged, land exactly on the selected page (a late event could
+      // otherwise leave the chip/stretch pill mid-way between two tabs)
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        if (pagerStateRef.current !== "dragging") settleToSelectedPage();
+      }, 140);
       if (chromeOnRef.current) {
         if (offset === 0 && chromeMovedRef.current) {
           // back on a page after moving: release the chrome, "idle" or not
@@ -640,6 +696,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       pagerPositionNative,
       pagerOffsetNative,
       releaseChrome,
+      settleToSelectedPage,
     ],
   );
   // native mirror of the scroll for the tab chip; the JS handler above still
@@ -749,6 +806,38 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // touchable only on Feed / Shorts. activePagerPage is set right away by a
   // bar tap (setPageWithoutAnimation doesn't always report onPageSelected on
   // iOS, which left `currentPage` stale and the header's buttons dead)
+  // A bar tap jumps with setPageWithoutAnimation, which on iOS does not
+  // always report onPageSelected: `currentPage` (every page's isFocusedPage)
+  // and the bar visibility stayed those of the previous tab — e.g. the bar
+  // left hidden by a Profile scroll stayed hidden at the top of Shows, and
+  // Shows' own scroll handler ignored events as "not focused". Follow the
+  // tapped page once the pager is not mid-swipe.
+  useEffect(() => {
+    if (activePagerPage === currentPage) return;
+    if (pagerStateRef.current !== "idle") return;
+    selectedPageRef.current = activePagerPage;
+    setCurrentPage(activePagerPage);
+    setNavToneEnabled(activePagerPage === PAGER_HOME_INDEX);
+    setIsTabBarVisible(
+      activePagerPage !== 0 && activePagerPage !== PAGER_SHORTS_INDEX,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePagerPage]);
+
+  // the page being shown mounts at once (a bar tap jumps straight to it)…
+  useEffect(() => {
+    ensurePagesMounted([activePagerPage, currentPage]);
+  }, [activePagerPage, currentPage, ensurePagesMounted]);
+  // …its neighbours right after the swipe settles, so the next swipe lands
+  // on a built page without the build blocking the current settle
+  useEffect(() => {
+    const t = setTimeout(
+      () => ensurePagesMounted([currentPage - 1, currentPage + 1]),
+      350,
+    );
+    return () => clearTimeout(t);
+  }, [currentPage, ensurePagesMounted]);
+
   const headerPage =
     activePagerPage === currentPage ? currentPage : activePagerPage;
   const isHeaderVisible =
@@ -789,6 +878,10 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // gutter between Feed and Shorts is identical to every other screen
   // pair, top to bottom — an overlay (static or sliding copies) always
   // read as chips gliding across the seam.
+  // stable handlers for the memo'd pager pages
+  const openLocationModal = useCallback(() => setLocationModalVisible(true), []);
+  const openTopicSheet = useCallback(() => setTopicSheetVisible(true), []);
+
   const renderPageHeader = () => (
       <Animated.View
         style={{
@@ -861,8 +954,11 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AnimatedPagerView
         ref={attachPagerRef}
-        style={styles.pager}
+        style={[styles.pager, { backgroundColor: PAGE_BACKDROP }]}
         initialPage={HOME_PAGE_INDEX}
+        // constant native gutter between pages (UIPageViewController
+        // inter-page spacing), painted by the pager's black backdrop
+        pageMargin={PAGE_GAP * 2}
         offscreenPageLimit={2}
         overScrollMode="never"
         scrollEnabled={pagerScrollEnabled}
@@ -925,6 +1021,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="shorts"
           index={2}
+          mounted={mountedPages.has(2)}
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
@@ -943,6 +1040,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="shows-from-shorts"
           index={3}
+          mounted={mountedPages.has(3)}
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
@@ -959,6 +1057,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="matching"
           index={4}
+          mounted={mountedPages.has(4)}
           bleedTop
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
@@ -973,6 +1072,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="jobs"
           index={5}
+          mounted={mountedPages.has(5)}
           bleedTop
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
@@ -980,7 +1080,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         >
           <JobMarketplace
             isFocusedPage={currentPage === PAGER_JOBS_INDEX && isFocused}
-            onLocationPress={() => setLocationModalVisible(true)}
+            onLocationPress={openLocationModal}
           />
         </PagerPage>
 
@@ -988,6 +1088,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="events"
           index={6}
+          mounted={mountedPages.has(6)}
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
@@ -1002,6 +1103,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="shows-tab"
           index={7}
+          mounted={mountedPages.has(7)}
           bleedTop
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
@@ -1010,7 +1112,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           <Shows
             isFocusedPage={currentPage === PAGER_SHOWS_INDEX && isFocused}
             topics={enabledTopics}
-            onAddTopicPress={() => setTopicSheetVisible(true)}
+            onAddTopicPress={openTopicSheet}
           />
         </PagerPage>
 
@@ -1020,6 +1122,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         <PagerPage
           key="profile"
           index={8}
+          mounted={mountedPages.has(8)}
           bleedTop
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
@@ -1082,15 +1185,48 @@ const CREATE_MENU_ITEMS = [
 // the FAB's bottom; these offsets lift row k to 84 + 56·(n − 1 − k) above the
 // FAB's bottom, i.e. the FAB's top (60) + 24.
 // With n rows: offset(k) = −34 − 54·(n − 1 − k) (row k ends 84 + 56·(n − 1 − k) up).
-const CREATE_MENU_OFFSETS = CREATE_MENU_ITEMS.map(
-  (_, k) => -34 - 54 * (CREATE_MENU_ITEMS.length - 1 - k),
-);
+const createMenuOffsets = (n) =>
+  Array.from({ length: n }, (_, k) => -34 - 54 * (n - 1 - k));
+
+// Client (Nov 2026): "Don't show all options on each tab — options are based
+// on the current tab the user is on". Labels of CREATE_MENU_ITEMS, top →
+// bottom, per pager page; a page with no entry shows no "+" at all.
+const SHORT_ITEM = {
+  label: "Short",
+  icon: "movie",
+  filled: true,
+  route: "CreateShort",
+};
+const EVENT_ITEM = {
+  label: "Event",
+  icon: "event",
+  filled: true,
+  route: "CreateEvent",
+};
+const CREATE_MENU_BY_PAGE = {
+  [PAGER_HOME_INDEX]: ["Go Live", "Story", "Radio", "Poll", "Picture", "Audio Post", "Post"],
+  [PAGER_SHORTS_INDEX]: ["Go Live", "Story", "Short"],
+  [PAGER_SHOWS_FROM_SHORTS_INDEX]: ["Go Live", "Show"],
+  [PAGER_MATCHING_INDEX]: [],
+  [PAGER_JOBS_INDEX]: ["Job Offer"],
+  [PAGER_EVENTS_INDEX]: ["Event"],
+  [PAGER_SHOWS_INDEX]: ["Show", "Go Live", "Radio"],
+  [PAGER_PROFILE_INDEX]: ["Story", "Poll", "Picture", "Audio Post", "Post"],
+};
+const CREATE_MENU_ALL = [...CREATE_MENU_ITEMS, SHORT_ITEM, EVENT_ITEM];
+const createMenuItemsFor = (page) => {
+  const labels = CREATE_MENU_BY_PAGE[page];
+  if (!labels) return CREATE_MENU_ITEMS;
+  return labels
+    .map((label) => CREATE_MENU_ALL.find((it) => it.label === label))
+    .filter(Boolean);
+};
 
 // Default value = no-ops, so a render that lands on a stale context (Fast
 // Refresh re-creating this module) degrades gracefully instead of crashing
 // with "Cannot read property 'setIsTabBarVisible' of undefined".
 const noop = () => {};
-const TabBarVisibilityContext = createContext({
+const TAB_BAR_CONTEXT_DEFAULTS = {
   isTabBarVisible: true,
   setIsTabBarVisible: noop,
   headerAnim: new Animated.Value(1),
@@ -1115,7 +1251,14 @@ const TabBarVisibilityContext = createContext({
   feedHeaderBlurAnim: new Animated.Value(0),
   feedScrollY: null,
   reportPageEdges: noop,
-});
+};
+const TabBarVisibilityContext = createContext(TAB_BAR_CONTEXT_DEFAULTS);
+// Stable half of the context (setters, animated values): its value never
+// changes, so the pages and every feed PostCard that only need these no
+// longer re-render on each page change / pager lock / tab-bar toggle — that
+// cascade re-rendered all 8 pages and every mounted post on every swipe
+// (the 2–3 s "stuck between screens" on device).
+const TabBarActionsContext = createContext(TAB_BAR_CONTEXT_DEFAULTS);
 
 // pages that report whether content sits under the feed header / nav bar
 const EDGE_PAGE_BY_NAME = {
@@ -1130,6 +1273,7 @@ const EDGE_PAGE_BY_NAME = {
 const EDGE_FADE_MS = 180;
 
 export const useTabBarVisibility = () => useContext(TabBarVisibilityContext);
+export const useTabBarActions = () => useContext(TabBarActionsContext);
 
 // Lets screens outside the tab stack (MainStack: Search, UserProfile, …) open
 // a bottom-bar tab: they pop back to TabStack, then call this to move the
@@ -1180,7 +1324,9 @@ export const TabBarVisibilityProvider = ({ children }) => {
   // Entirely on the native thread (diffClamp of the feed's native-driven
   // scroll offset) so it moves in step with the posts, no JS-thread stutter.
   // 1 = shown, 0 = collapsed.
-  const feedScrollY = useRef(new Animated.Value(0)).current;
+  // module singleton: the bottom nav and the radio mini player read the
+  // same offset natively (utils/navBarMotion)
+  const feedScrollY = FEED_SCROLL_Y;
   const feedRowAnim = useMemo(() => {
     const offset = feedScrollY.interpolate({
       inputRange: [0, 1],
@@ -1201,6 +1347,11 @@ export const TabBarVisibilityProvider = ({ children }) => {
   const setPlusVisible = useCallback((visible) => {
     setIsPlusVisibleState((prev) => (prev === visible ? prev : visible));
   }, []);
+
+  // the feed-scroll-driven nav hide only applies while the Home page shows
+  useEffect(() => {
+    setHomeNavGate(activePagerPage === PAGER_HOME_INDEX);
+  }, [activePagerPage]);
 
   const setActivePagerPage = useCallback((page) => {
     if (
@@ -1385,10 +1536,58 @@ export const TabBarVisibilityProvider = ({ children }) => {
     ],
   );
 
+  // only stable members (useCallback / refs / module singletons)
+  const actionsValue = useMemo(
+    () => ({
+      setIsTabBarVisible,
+      headerAnim,
+      setPagerScrollEnabled,
+      registerPagerRef,
+      setActivePagerPage,
+      pagerProgressShared,
+      pagerPositionNative,
+      pagerOffsetNative,
+      chipFollow,
+      setChipFollow,
+      clearRequestedPagerPage,
+      navigateToPagerPage,
+      feedRowAnim,
+      setFeedRowVisible,
+      setPlusVisible,
+      navBlurAnim,
+      feedHeaderBlurAnim,
+      reportPageEdges,
+      feedScrollY,
+    }),
+    [
+      setIsTabBarVisible,
+      headerAnim,
+      setPagerScrollEnabled,
+      registerPagerRef,
+      setActivePagerPage,
+      pagerProgressShared,
+      pagerPositionNative,
+      pagerOffsetNative,
+      chipFollow,
+      setChipFollow,
+      clearRequestedPagerPage,
+      navigateToPagerPage,
+      feedRowAnim,
+      setFeedRowVisible,
+      setPlusVisible,
+      navBlurAnim,
+      feedHeaderBlurAnim,
+      reportPageEdges,
+      feedScrollY,
+    ],
+  );
+
   return (
-    <TabBarVisibilityContext.Provider value={value}>
-      {children}
-    </TabBarVisibilityContext.Provider>
+    <TabBarActionsContext.Provider value={actionsValue}>
+      <TabBarVisibilityContext.Provider value={value}>
+        {children}
+      </TabBarVisibilityContext.Provider>
+    </TabBarActionsContext.Provider>
   );
 };
 
@@ -1643,13 +1842,43 @@ const CustomTabBar = ({ state, navigation }) => {
   const tabBarPillRef = useRef(null);
 
 
+  // client: "the options and the bottom nav never together" — the bar
+  // slides away while the create menu is open and returns when it closes
+  const barHiddenByState = !isTabBarVisible || menuOpen;
   useEffect(() => {
     Animated.timing(tabTranslateY, {
-      toValue: isTabBarVisible ? 0 : 300,
-      duration: 350,
+      toValue: barHiddenByState ? 300 : 0,
+      // snappy: the client wants the bar to react at once, not after a
+      // long slide (the Home feed drives it natively on top — see
+      // utils/navBarMotion)
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [isTabBarVisible]);
+  }, [barHiddenByState, tabTranslateY]);
+  // 0 shown … 1 hidden, from either source (JS state or the feed scroll)
+  const navHide = useMemo(
+    () =>
+      combineNavHide(
+        tabTranslateY.interpolate({
+          inputRange: [0, 300],
+          outputRange: [0, 1],
+          extrapolate: "clamp",
+        }),
+      ),
+    [tabTranslateY],
+  );
+  const navTranslateY = useMemo(
+    () =>
+      navHide.interpolate({
+        inputRange: [0, 1],
+        // just past the container (70 + offset) and its glass shadow. It
+        // used to travel 300pt over the 56pt hide distance — 5× the finger
+        // speed on the Home feed, which read as a jerk / pop.
+        outputRange: [0, 70 + tabBarBottomOffset + 16],
+      }),
+    [navHide, tabBarBottomOffset],
+  );
 
   // Threads-style "+" on the Home feed: hidden by default; when you scroll
   // down and the bar slides away, the "+" pops in as a floating button; when
@@ -1659,17 +1888,38 @@ const CustomTabBar = ({ state, navigation }) => {
   // visible and floats in when the bar hides on scroll
   // never on the camera page (pager page 0): the bar is hidden there and
   // the floating "+" sat on top of the shutter row (client screenshot)
+  // Client: the create options depend on the tab the user is on — a page
+  // with nothing to create (Matching) has no "+" at all
+  const menuItems = useMemo(
+    () => createMenuItemsFor(activePagerPage),
+    [activePagerPage],
+  );
+  const menuOffsets = useMemo(
+    () => createMenuOffsets(menuItems.length),
+    [menuItems.length],
+  );
   const plusVisibleEffective =
-    (menuOpen || !isTabBarVisible) && activePagerPage !== 0;
-  const plusAnim = useRef(new Animated.Value(0)).current;
+    (menuOpen || !isTabBarVisible) &&
+    activePagerPage !== 0 &&
+    menuItems.length > 0;
+  const plusAnimState = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(plusAnim, {
+    Animated.timing(plusAnimState, {
       toValue: plusVisibleEffective ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-      tension: 80,
-      friction: 10,
     }).start();
-  }, [plusVisibleEffective, plusAnim]);
+  }, [plusVisibleEffective, plusAnimState]);
+  // on the Home feed the "+" pops in natively as the bar slides away
+  // (same scroll value), so it is there the instant the bar is gone
+  const plusAnim = useMemo(
+    () =>
+      menuItems.length > 0 && activePagerPage !== 0
+        ? combineNavHide(plusAnimState)
+        : plusAnimState,
+    [plusAnimState, menuItems.length, activePagerPage],
+  );
   // Liquid Glass drops out of a layer that is faded, so with native glass
   // the "+" is hidden by scaling to 0 only; the fallback keeps the fade
   const plusScale = plusAnim.interpolate({
@@ -1681,8 +1931,8 @@ const CustomTabBar = ({ state, navigation }) => {
   // floating "+" is on — it no longer lives inside the bar container (which
   // slides away on scroll); it shows while the bar OR the "+" is up, and
   // still only while content sits under it (navBlurAnim)
-  const barShownAnim = tabTranslateY.interpolate({
-    inputRange: [0, 300],
+  const barShownAnim = navHide.interpolate({
+    inputRange: [0, 1],
     outputRange: [1, 0],
     extrapolate: "clamp",
   });
@@ -1711,6 +1961,7 @@ const CustomTabBar = ({ state, navigation }) => {
 
   // Animation values for right menu
   const rotateAnim = useRef(new Animated.Value(0)).current;
+  // one value per possible row (the longest menu); a page uses the first n
   const menuScale = useRef(
     CREATE_MENU_ITEMS.map(() => new Animated.Value(0)),
   ).current;
@@ -1746,8 +1997,8 @@ const CustomTabBar = ({ state, navigation }) => {
           duration: 300,
           useNativeDriver: true,
         }),
-        ...CREATE_MENU_ITEMS.flatMap((_, idx) => {
-          const delay = (CREATE_MENU_ITEMS.length - 1 - idx) * 40;
+        ...menuItems.flatMap((_, idx) => {
+          const delay = (menuItems.length - 1 - idx) * 40;
           return [
             Animated.spring(menuScale[idx], {
               toValue: 1,
@@ -1757,7 +2008,7 @@ const CustomTabBar = ({ state, navigation }) => {
               friction: 8,
             }),
             Animated.spring(menuTranslate[idx], {
-              toValue: CREATE_MENU_OFFSETS[idx],
+              toValue: menuOffsets[idx],
               delay,
               useNativeDriver: true,
               tension: 100,
@@ -1779,7 +2030,7 @@ const CustomTabBar = ({ state, navigation }) => {
           duration: 200,
           useNativeDriver: true,
         }),
-        ...CREATE_MENU_ITEMS.flatMap((_, idx) => [
+        ...menuItems.flatMap((_, idx) => [
           Animated.spring(menuScale[idx], {
             toValue: 0,
             useNativeDriver: true,
@@ -1797,6 +2048,8 @@ const CustomTabBar = ({ state, navigation }) => {
     }
   }, [
     menuOpen,
+    menuItems,
+    menuOffsets,
     overlayOpacity,
     rotateAnim,
     menuScale,
@@ -1924,7 +2177,7 @@ const CustomTabBar = ({ state, navigation }) => {
         duration: 200,
         useNativeDriver: true,
       }),
-      ...CREATE_MENU_ITEMS.flatMap((_, idx) => [
+      ...menuItems.flatMap((_, idx) => [
         Animated.spring(menuScale[idx], {
           toValue: 0,
           useNativeDriver: true,
@@ -1957,7 +2210,7 @@ const CustomTabBar = ({ state, navigation }) => {
         duration: 200,
         useNativeDriver: true,
       }),
-      ...CREATE_MENU_ITEMS.flatMap((_, idx) => [
+      ...menuItems.flatMap((_, idx) => [
         Animated.spring(menuScale[idx], {
           toValue: 0,
           useNativeDriver: true,
@@ -2243,13 +2496,13 @@ const CustomTabBar = ({ state, navigation }) => {
         <View
           style={[styles.menuContainer, { bottom: 30 + MENU_LIFT + tabBarBottomOffset }]}
         >
-          {CREATE_MENU_ITEMS.map((menuItem, idx) => (
+          {menuItems.map((menuItem, idx) => (
             <Animated.View
               key={menuItem.label}
               style={[
                 styles.menuOptionWrapper,
                 {
-                  marginBottom: idx === CREATE_MENU_ITEMS.length - 1 ? 20 : -46,
+                  marginBottom: idx === menuItems.length - 1 ? 20 : -46,
                   transform: [
                     { translateY: menuTranslate[idx] },
                     { scale: menuScale[idx] },
@@ -2450,11 +2703,19 @@ const CustomTabBar = ({ state, navigation }) => {
         ]}
       >
         <FooterProgressiveBlur
-          // the container already holds the 32pt band above the bar
-          fade={32}
+          // the blur eases in across most of the container (iOS): a full-
+          // strength slab behind the bar with a 32pt ramp on top read as a
+          // straight line once the bar slid away and only the "+" stayed
+          fade={Math.round(
+            (NAV_PROGRESSIVE_HEIGHT + tabBarBottomOffset - 10) *
+              NAV_PROGRESSIVE_RAMP,
+          )}
           overhang={0}
           tintMode="linear"
-          fillAlpha={1}
+          // frosted, never a solid hide (client): the blur carries the bar,
+          // the fill only steadies it — 100% read as a dark colour blob over
+          // the cards above the bar
+          fillAlpha={0.64}
         />
       </Animated.View>
       <Animated.View
@@ -2465,7 +2726,7 @@ const CustomTabBar = ({ state, navigation }) => {
             // bottom (was 20 + safe area, 24pt higher on Face ID phones);
             // 10 top margin + 60 bar + that offset
             height: 70 + tabBarBottomOffset,
-            transform: [{ translateY: tabTranslateY }],
+            transform: [{ translateY: navTranslateY }],
           },
         ]}
       >
@@ -2624,7 +2885,12 @@ const CustomTabBar = ({ state, navigation }) => {
 
       {/* Animated Plus Button */}
       <Animated.View
-        pointerEvents={plusVisibleEffective ? "auto" : "none"}
+        pointerEvents={
+          plusVisibleEffective ||
+          (activePagerPage === PAGER_HOME_INDEX && menuItems.length > 0)
+            ? "auto"
+            : "none"
+        }
         style={[
           styles.plusButton,
           NATIVE_GLASS && styles.plusButtonGlass,

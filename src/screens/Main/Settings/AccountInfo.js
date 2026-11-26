@@ -40,11 +40,20 @@ import { getProfile, uploadAndGetUrl } from "../../../utils/constants";
 import { COUNTRIES } from "../../../utils/COUNTRIES";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { blockedMessage } from "../../../utils/moderation";
+import { isProAccount } from "../../../utils/political";
 import { useTheme } from "../../../contexts/ThemeContext";
+
+// Categories were shipped misspelled ("Accociation", "Infulancer"): map a
+// stored value onto the corrected label so the picker still matches.
+const CATEGORY_FIXES = {
+  "Accociation Or Label": "Association Or Label",
+  "Infulancer": "Influencer",
+  "Sport Accociation": "Sport Association",
+};
 
 // Validation schema
 const validationSchema = Yup.object().shape({
-  accountType: Yup.string().required("Account type is required"),
+  userType: Yup.string(),
   category: Yup.string().required("Category is required"),
   aboutMe: Yup.string().max(200, "Maximum 200 characters allowed"),
   country: Yup.string().required("Country is required"),
@@ -97,7 +106,8 @@ const AccountInfoForm = ({
   setFieldValue,
   navigation,
   renderHeader,
-  accountTypes,
+  userTypes,
+  showUserType,
   categories,
   genders,
   countries,
@@ -120,14 +130,17 @@ const AccountInfoForm = ({
     }
   }, [route?.params?.pickedCountry]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const formData = [
-    {
-      id: "accountType",
+  const formRows = [
+    // Client (Nov 2026): this is the USER type — Individual or Entity (the
+    // backend `role`) — not the subscription plan. Plans are bought in
+    // Settings › Plans, never edited from this form.
+    showUserType && {
+      id: "userType",
       type: "dropdown",
-      label: "ACCOUNT TYPE",
-      value: values.accountType,
-      setValue: (val) => setFieldValue("accountType", val),
-      data: accountTypes,
+      label: "USER TYPE",
+      value: values.userType,
+      setValue: (val) => setFieldValue("userType", val),
+      data: userTypes,
     },
     {
       id: "category",
@@ -464,6 +477,9 @@ const AccountInfoForm = ({
     },
   ];
 
+  // rows hidden for this account (e.g. USER TYPE on a regular account)
+  const formData = formRows.filter(Boolean);
+
   const renderItem = ({ item }) => {
     switch (item.type) {
       case "dropdown":
@@ -484,7 +500,11 @@ const AccountInfoForm = ({
       case "membershipRow":
         return (
           <>
-            <TouchableOpacity style={styles.membershipRow}>
+            <TouchableOpacity
+              style={styles.membershipRow}
+              activeOpacity={0.6}
+              onPress={() => navigation.navigate("Monetization")}
+            >
               <View>
                 <CustomText
                   label={item.label}
@@ -807,12 +827,11 @@ const AccountInfo = () => {
 
   // Initial values for Formik
   const initialValues = {
-    accountType: userData?.accountType
-      ? userData.accountType.charAt(0).toUpperCase() +
-        userData.accountType.slice(1)
-      : "Pro",
-    category: userData?.profile?.category || "Brand/Supplier",
-    offerMembership: "No",
+    userType: userData?.role === "company" ? "Entity" : "Individual",
+    category: CATEGORY_FIXES[userData?.profile?.category] ||
+      userData?.profile?.category ||
+      "Brand/Supplier",
+    offerMembership: userData?.profile?.isPro ? "Yes" : "No",
     aboutMe: userData?.profile?.bio || "",
     country: userData?.profile?.country || "United States of America",
     city: userData?.profile?.city || "",
@@ -855,21 +874,18 @@ const AccountInfo = () => {
     bandMateProfile: userData?.socialMedia?.bandMate || "",
   };
 
-  const accountTypes = [
-    "User",
-    "Gold",
-    "Platinum",
-    "Premium",
-    "PremiumPlus",
-    "Pro",
-  ];
+  // Client (Nov 2026): the user type is Individual or Entity — it maps to the
+  // backend `role` and is only editable on Pro accounts (a regular account
+  // becomes Pro by subscribing, not from this form).
+  const userTypes = ["Individual", "Entity"];
+  const showUserType = isProAccount(userData);
   const categories = [
-    "Accociation Or Label",
+    "Association Or Label",
     "Brand/Supplier",
     "Public Figure",
-    "Infulancer",
+    "Influencer",
     "News Outlet",
-    "Sport Accociation",
+    "Sport Association",
   ];
   const genders = ["Male", "Female", "Other"];
   const countries = COUNTRIES.map((c) => c.name).sort();
@@ -927,11 +943,11 @@ const AccountInfo = () => {
         phone: values.phoneNumber,
         dob: moment(values.birthDate).format("YYYY-MM-DD"),
         gender: values.gender.toLowerCase(),
-        // Backend enum is camelCase ("premiumPlus"): only lower the first letter
-        accountType:
-          values.accountType.charAt(0).toLowerCase() +
-          values.accountType.slice(1),
-        industry: userData?.industry || "Technology",
+        // `accountType` (the plan) is set by the subscription flow, and
+        // `industry` by onboarding — this form must not overwrite either.
+        ...(isProAccount(userData)
+          ? { role: values.userType === "Entity" ? "company" : "individual" }
+          : {}),
         occupation: {
           jobTitle: values.jobTitle,
           company: values.companyName,
@@ -1153,7 +1169,8 @@ const AccountInfo = () => {
             {...formikProps}
             navigation={navigation}
             renderHeader={renderHeader}
-            accountTypes={accountTypes}
+            userTypes={userTypes}
+            showUserType={showUserType}
             categories={categories}
             genders={genders}
             countries={countries}

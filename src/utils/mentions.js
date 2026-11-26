@@ -56,3 +56,11 @@ export const mentionSegments = (text, ranges = []) => {
 /** post text (Figma "@Airbnb"): replace the trailing "@query" with "@Name " */
 export const insertMentionTag = (text, user) =>
   (text || "").replace(/(^|\s)@[\w.]*$/, `$1@${mentionName(user)} `);
+
+/**
+ * Client (Nov 2026): "@" is only the command to call the user, not the final
+ * render — once picked, the person shows as a chip (profile picture + display
+ * name) and the typed "@query" leaves the text.
+ */
+export const stripMentionQuery = (text) =>
+  (text || "").replace(/(^|\s)@[\w.]*$/, "$1");

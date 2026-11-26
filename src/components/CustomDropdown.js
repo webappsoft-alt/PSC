@@ -7,6 +7,7 @@ import {
 } from "react-native";
 
 import CustomText from "./CustomText";
+import EmptyState from "./EmptyState";
 import FloatingSheet from "./FloatingSheet";
 import ErrorComponent from "./ErrorComponent";
 import Icons from "./Icons";
@@ -295,14 +296,12 @@ const CustomDropdown = ({
               showsVerticalScrollIndicator={false}
             />
           ) : (
-            <View style={styles.noDataContainer}>
-              <CustomText
-                label={errorMess || "No results found"}
-                color={errorMess ? COLORS.red : COLORS.white}
-                fontSize={14}
-                style={{ textAlign: "center" }}
-              />
-            </View>
+            <EmptyState
+              compact
+              icon={errorMess ? "error" : "search_off"}
+              title={errorMess ? "Something Went Wrong" : "No Results"}
+              subtitle={errorMess || "Nothing matches this search."}
+            />
           )}
         </View>
       </FloatingSheet>

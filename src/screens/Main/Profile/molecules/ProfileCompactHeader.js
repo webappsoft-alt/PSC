@@ -36,7 +36,7 @@ const FIG = {
   plus: "M11.9999 8.66665H8.66659V12C8.66659 12.3666 8.36659 12.6666 7.99992 12.6666C7.63325 12.6666 7.33325 12.3666 7.33325 12V8.66665H3.99992C3.63325 8.66665 3.33325 8.36665 3.33325 7.99998C3.33325 7.63331 3.63325 7.33331 3.99992 7.33331H7.33325V3.99998C7.33325 3.63331 7.63325 3.33331 7.99992 3.33331C8.36659 3.33331 8.66659 3.63331 8.66659 3.99998V7.33331H11.9999C12.3666 7.33331 12.6666 7.63331 12.6666 7.99998C12.6666 8.36665 12.3666 8.66665 11.9999 8.66665Z",
 };
 // app tabs with no Figma icon → the matching Material Symbol (filled)
-const SYMBOL = { Career: "work", Replies: "forum", Liked: "favorite", Saved: "bookmark", About: "info", Jobs: "work", Events: "event" };
+const SYMBOL = { Career: "work", Replies: "forum", Liked: "favorite", Saved: "bookmark", About: "info", Jobs: "work", Store: "storefront", Events: "event" };
 
 const Glyph = ({ d, box = 24, color = "#FFFFFF" }) => (
   <Svg width={box} height={box} viewBox={`0 0 ${box} ${box}`}>

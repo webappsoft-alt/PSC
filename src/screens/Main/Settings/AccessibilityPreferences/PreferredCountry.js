@@ -1,85 +1,175 @@
-import React, { useState, useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
-import Divider from "../../../../components/Divider";
+
+import fonts from "../../../../assets/fonts";
+import CustomText from "../../../../components/CustomText";
+import FlagImage from "../../../../components/FlagImage";
 import Header from "../../../../components/Header";
+import Icons from "../../../../components/Icons";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
-import ToggleCard from "../molecules/ToggleCard";
+import useSettingsAccent from "../../../../hooks/useSettingsAccent";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
 
-const POPULAR_COUNTRIES = [
-  { id: "1", name: "United States of America", subtitle: "🇺🇸 USD ($)" },
-  { id: "2", name: "United Kingdom", subtitle: "🇬🇧 GBP (£)" },
-  { id: "3", name: "Canada", subtitle: "🇨🇦 CAD ($)" },
-  { id: "4", name: "Australia", subtitle: "🇦🇺 AUD ($)" },
-  { id: "5", name: "Switzerland", subtitle: "🇨🇭 CHF (Fr)" },
-  { id: "6", name: "Germany", subtitle: "🇩🇪 EUR (€)" },
-  { id: "7", name: "France", subtitle: "🇫🇷 EUR (€)" },
-  { id: "8", name: "United Arab Emirates", subtitle: "🇦🇪 AED (د.إ)" },
-  { id: "9", name: "Saudi Arabia", subtitle: "🇸🇦 SAR (﷼)" },
-  { id: "10", name: "Pakistan", subtitle: "🇵🇰 PKR (₨)" },
-  { id: "11", name: "India", subtitle: "🇮🇳 INR (₹)" },
-  { id: "12", name: "China", subtitle: "🇨🇳 CNY (¥)" },
-  { id: "13", name: "Japan", subtitle: "🇯🇵 JPY (¥)" },
-  { id: "14", name: "Singapore", subtitle: "🇸🇬 SGD ($)" },
-  { id: "15", name: "Brazil", subtitle: "🇧🇷 BRL (R$)" },
-  { id: "16", name: "Mexico", subtitle: "🇲🇽 MXN ($)" },
-  { id: "17", name: "Spain", subtitle: "🇪🇸 EUR (€)" },
-  { id: "18", name: "Italy", subtitle: "🇮🇹 EUR (€)" },
-  { id: "19", name: "Turkey", subtitle: "🇹🇷 TRY (₺)" },
-  { id: "20", name: "South Africa", subtitle: "🇿🇦 ZAR (R)" },
+const WHITE_4 = "rgba(255, 255, 255, 0.04)";
+const WHITE_32 = "rgba(255, 255, 255, 0.32)";
+const WHITE_48 = "rgba(255, 255, 255, 0.48)";
+const WHITE_64 = "rgba(255, 255, 255, 0.64)";
+
+/**
+ * Figma "Preferred Currency" (2268:3483) — the same list as App-language:
+ * body padding 12, info row (16 icon · 4 · Regular 14 −3% white 48%), 8, then
+ * the list at padding 14/0 with rows split by a 1pt white 4% rule 16 above and
+ * below — 16 round flag · 8 · Medium 16 −0.5 · 10 · Regular 12 white 48% ·
+ * 24 radio (white 32% / the plan accent when picked).
+ *
+ * Client rule: the flag is always a 1:1 fully-rounded image, never emoji.
+ */
+const COUNTRIES = [
+  {
+    name: "United States of America",
+    code: "US",
+    currency: "USD",
+    symbol: "$",
+  },
+  { name: "United Kingdom", code: "GB", currency: "GBP", symbol: "£" },
+  { name: "Canada", code: "CA", currency: "CAD", symbol: "$" },
+  { name: "Australia", code: "AU", currency: "AUD", symbol: "$" },
+  { name: "Switzerland", code: "CH", currency: "CHF", symbol: "Fr" },
+  { name: "Germany", code: "DE", currency: "EUR", symbol: "€" },
+  { name: "France", code: "FR", currency: "EUR", symbol: "€" },
+  { name: "United Arab Emirates", code: "AE", currency: "AED", symbol: "د.إ" },
+  { name: "Saudi Arabia", code: "SA", currency: "SAR", symbol: "﷼" },
+  { name: "Pakistan", code: "PK", currency: "PKR", symbol: "₨" },
+  { name: "India", code: "IN", currency: "INR", symbol: "₹" },
+  { name: "China", code: "CN", currency: "CNY", symbol: "¥" },
+  { name: "Japan", code: "JP", currency: "JPY", symbol: "¥" },
+  { name: "Singapore", code: "SG", currency: "SGD", symbol: "$" },
+  { name: "Brazil", code: "BR", currency: "BRL", symbol: "R$" },
+  { name: "Mexico", code: "MX", currency: "MXN", symbol: "$" },
+  { name: "Spain", code: "ES", currency: "EUR", symbol: "€" },
+  { name: "Italy", code: "IT", currency: "EUR", symbol: "€" },
+  { name: "Turkey", code: "TR", currency: "TRY", symbol: "₺" },
+  { name: "South Africa", code: "ZA", currency: "ZAR", symbol: "R" },
 ];
 
 const PreferredCountry = () => {
   const dispatch = useDispatch();
+  const accent = useSettingsAccent();
   const { userData } = useSelector((state) => state.users);
-  const [selectedCountry, setSelectedCountry] = useState("United States of America");
+  const [selected, setSelected] = useState("United States of America");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (userData?.profile?.prefferedCountry) {
-      setSelectedCountry(userData.profile.prefferedCountry);
+      setSelected(userData.profile.prefferedCountry);
     } else if (userData?.profile?.country) {
-      setSelectedCountry(userData.profile.country);
+      setSelected(userData.profile.country);
     }
   }, [userData]);
 
-  const handleCountryChange = async (countryName) => {
-    if (loading || selectedCountry === countryName) return;
-    setSelectedCountry(countryName);
+  const choose = async (name) => {
+    if (loading || selected === name) return;
+    setSelected(name);
     setLoading(true);
     await updateProfilePreference(
       dispatch,
       userData,
-      { prefferedCountry: countryName },
-      "Preferred country updated successfully"
+      { prefferedCountry: name },
+      "Preferred currency updated successfully",
     );
     setLoading(false);
   };
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title={"Preferred Country"} />}
-      scrollEnabled={true}
-      paddingHorizontal={0.1}
+      headerUnScrollable={() => <Header title="Preferred Currency" textTransform="none" />}
+      scrollEnabled
+      paddingHorizontal={12}
     >
-      <Divider thickness={4} marginVertical={0.1} />
-      {POPULAR_COUNTRIES.map((item, index) => (
-        <ToggleCard
-          key={item.id}
-          title={item.name}
-          subtitle={item.subtitle}
-          value={selectedCountry === item.name}
-          onPress={() => handleCountryChange(item.name)}
-          isBorder={true}
-          isOption={true}
-          marginBottom={index === POPULAR_COUNTRIES.length - 1 ? 40 : 0}
-        />
-      ))}
+      <View style={styles.body}>
+        <View style={styles.info}>
+          <Icons
+            family="MaterialSymbolsRounded"
+            name="language"
+            size={16}
+            color={WHITE_48}
+          />
+          <CustomText
+            label="Select your preferred app currency"
+            fontSize={14}
+            letterSpacing={-0.42}
+            color={WHITE_48}
+            marginTop={(16 - 19.6) / 2}
+            marginBottom={(16 - 19.6) / 2}
+          />
+        </View>
+        <View style={styles.list}>
+          {COUNTRIES.map((country, index) => {
+            const on = selected === country.name;
+            return (
+              <View key={country.code} style={styles.item}>
+                {index > 0 ? <View style={styles.separator} /> : null}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => choose(country.name)}
+                  style={styles.row}
+                >
+                  <View style={styles.column}>
+                    <View style={styles.nameRow}>
+                      <FlagImage code={country.code} size={16} />
+                      <CustomText
+                        label={country.name}
+                        fontSize={16}
+                        letterSpacing={-0.5}
+                        fontFamily={fonts.medium}
+                        color={on ? "#FFFFFF" : WHITE_64}
+                        numberOfLines={1}
+                        marginTop={(16 - 22.4) / 2}
+                        marginBottom={(16 - 22.4) / 2}
+                      />
+                    </View>
+                    <CustomText
+                      label={`${country.currency} (${country.symbol})`}
+                      fontSize={12}
+                      color={WHITE_48}
+                      numberOfLines={1}
+                      marginTop={(8 - 16.8) / 2}
+                      marginBottom={(8 - 16.8) / 2}
+                    />
+                  </View>
+                  <Icons
+                    family="MaterialSymbolsRounded"
+                    name={
+                      on ? "radio_button_checked" : "radio_button_unchecked"
+                    }
+                    size={24}
+                    color={on ? accent : WHITE_32}
+                  />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      </View>
     </ScreenWrapper>
   );
 };
 
 export default PreferredCountry;
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  body: { paddingTop: 24, paddingBottom: 106, gap: 8 },
+  info: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
+  list: { paddingVertical: 14, gap: 16 },
+  item: { gap: 16 },
+  separator: { height: 1, backgroundColor: WHITE_4 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 54,
+  },
+  column: { flex: 1, gap: 10 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 16 },
+});

@@ -13,11 +13,14 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from "react-native-svg";
 
 import fonts from "../../../../assets/fonts";
-import { SlidingSegmentControl } from "../../../../components/Auth/SlidingSegmentControl";
+import TimeRangeSelector from "../../../../components/charts/TimeRangeSelector";
+import { GREY_LINE, ScrubDefs, ScrubMarker } from "../../../../components/charts/ScrubDecor";
+import { rangeXFormat } from "../../../../components/charts/timeRanges";
 import CustomText from "../../../../components/CustomText";
+import AnimatedNumber from "../../../../components/AnimatedNumber";
 import Icons from "../../../../components/Icons";
 import LogoAvatar from "../../../../components/LogoAvatar";
 import { get } from "../../../../services/ApiRequest";
@@ -103,8 +106,7 @@ const resample = (points) => {
   return { ys, lo, hi, step, pcts };
 };
 
-const xLabelFormat = (range) =>
-  range === "1D" ? "HH:mm" : range === "1W" ? "ddd" : range === "1M" || range === "3M" ? "D MMM" : "MMM";
+const xLabelFormat = (range) => rangeXFormat(range);
 
 /**
  * Stock section (Figma Profile-Premium+ 8064:13706, "Frame 2085664250"):
@@ -212,6 +214,28 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
     }
     return { d, stroke: interpolateColor(upT.value, [0, 1], [DOWN, UP]) };
   });
+  // the same line in grey — drawn over the "future" side while scrubbing
+  const greyLineProps = useAnimatedProps(() => {
+    let d = "";
+    for (let i = 0; i < N; i++) {
+      const y = prevYs.value[i] + (nextYs.value[i] - prevYs.value[i]) * t.value;
+      const px = (i / (N - 1)) * plotW;
+      const py = EDGE + (1 - y) * (PLOT_H - 2 * EDGE);
+      d += `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`;
+    }
+    return { d };
+  });
+  const greyAreaProps = useAnimatedProps(() => {
+    let d = "";
+    for (let i = 0; i < N; i++) {
+      const y = prevYs.value[i] + (nextYs.value[i] - prevYs.value[i]) * t.value;
+      const px = (i / (N - 1)) * plotW;
+      const py = EDGE + (1 - y) * (PLOT_H - 2 * EDGE);
+      d += `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`;
+    }
+    d += `L${plotW} ${PLOT_H}L0 ${PLOT_H}Z`;
+    return { d };
+  });
   // green and red fills cross-fade when the trend flips (path inlined in
   // each worklet so both re-run on every frame of the morph)
   const upAreaProps = useAnimatedProps(() => {
@@ -281,7 +305,6 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
   }
 
   const changeUp = (data.change ?? 0) >= 0;
-  const items = [...data.ranges.map((k) => ({ key: k, label: k }))];
 
   return (
     <View style={styles.section}>
@@ -308,7 +331,8 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
           </View>
         </View>
         <View style={styles.priceBlock}>
-          <T fs={24} ls={-0.96} ff={fonts.semiBold} label={money(data.price, data.currency)} />
+          {/* rolling digits (client: dynamic numbers animate) */}
+          <AnimatedNumber value={money(data.price, data.currency)} fontSize={24} letterSpacing={-0.96} fontFamily={fonts.semiBold} containerStyle={{ marginTop: -X(24), marginBottom: -X(24) }} />
           <View style={styles.changeBlock}>
             <View style={styles.changeRow}>
               <Icons family="MaterialSymbolsRoundedFilled" name={changeUp ? "trending_up" : "trending_down"} size={12} color={changeUp ? UP : DOWN} />
@@ -330,34 +354,20 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
         </View>
       </View>
 
-      <View style={styles.switchRow}>
-        <View style={styles.grow}>
-          <SlidingSegmentControl
-            items={items}
-            selectedKey={range === "custom" ? null : range}
-            onChange={(k) => {
-              setFrom(null);
-              setRange(k);
-            }}
-            trackColor={W4}
-            pillColor={W8}
-            activeLabelColor="#FFFFFF"
-            inactiveLabelColor="#F2F2F2"
-            height={36}
-            padding={2}
-            gap={0}
-            labelStyle={styles.segLabel}
-            activeLabelStyle={styles.segLabelActive}
-          />
-        </View>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => setPickOpen(true)}
-          style={[styles.calendar, range === "custom" && { backgroundColor: W8 }]}
-        >
-          <Icons family="MaterialSymbolsRounded" name="date_range" size={16} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+      {/* client: the 15-preset selector with the fine knob, as under the
+          election graph — same block on every graph */}
+      <TimeRangeSelector
+        value={range}
+        onChange={(k, meta) => {
+          // while the knob is dragged only ranges already loaded preview,
+          // the release always applies
+          if (meta?.preview && !byRange.current[k]) return;
+          setFrom(null);
+          setRange(k);
+        }}
+        onCalendar={() => setPickOpen(true)}
+        customLabel={from ? `Since ${moment(from).format("D MMM YYYY")}` : "Custom"}
+      />
 
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         <View style={styles.graphRow}>
@@ -365,6 +375,7 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
             <View style={{ width: plotW, height: PLOT_H }}>
               {plotW > 0 && (
                 <Svg width={plotW} height={PLOT_H}>
+                  <ScrubDefs id="stock" color={up ? UP : DOWN} x={tip?.x} plotW={plotW} plotH={PLOT_H} />
                   <Defs>
                     <LinearGradient id="stockUp" x1="0" y1="0" x2="0" y2="1">
                       <Stop offset="0" stopColor={UP} stopOpacity={0.32} />
@@ -376,17 +387,25 @@ const CompanyStockSection = ({ userId, logo, initialData }) => {
                     </LinearGradient>
                   </Defs>
                   {[0, 1, 2, 3].map((k) => (
-                    <Line key={k} x1={0} x2={plotW} y1={k * 44 + 0.5} y2={k * 44 + 0.5} stroke={GRID} strokeWidth={1} />
+                    <Line key={k} x1={0} x2={plotW} y1={k * 44 + 0.5} y2={k * 44 + 0.5} stroke={GRID} strokeWidth={1} strokeDasharray="9 9" opacity={0.62} />
                   ))}
-                  <AnimatedPath animatedProps={upAreaProps} fill="url(#stockUp)" />
-                  <AnimatedPath animatedProps={downAreaProps} fill="url(#stockDown)" />
-                  <AnimatedPath animatedProps={lineProps} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-                  {tip && <Line x1={tip.x} x2={tip.x} y1={0} y2={PLOT_H} stroke={GRID} strokeWidth={1} />}
+                  <G clipPath={tip ? "url(#stock-past)" : undefined}>
+                    <AnimatedPath animatedProps={upAreaProps} fill="url(#stockUp)" />
+                    <AnimatedPath animatedProps={downAreaProps} fill="url(#stockDown)" />
+                    <AnimatedPath animatedProps={lineProps} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                  </G>
+                  {tip && (
+                    // the "future" after the finger, greyscale (client)
+                    <G clipPath="url(#stock-future)">
+                      <AnimatedPath animatedProps={greyAreaProps} fill="url(#stock-grey-area)" />
+                      <AnimatedPath animatedProps={greyLineProps} stroke={GREY_LINE} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                    </G>
+                  )}
+                  {tip && <ScrubMarker id="stock" color={up ? UP : DOWN} x={tip.x} y={tip.y} plotW={plotW} plotH={PLOT_H} />}
                 </Svg>
               )}
               {tip && (
                 <>
-                  <View style={[styles.tipDot, { left: tip.x - 4, top: tip.y - 4 }]} />
                   <View style={[styles.tipBox, tip.x > plotW / 2 ? { right: plotW - tip.x + 8 } : { left: tip.x + 8 }]}>
                     <T fs={8} ff={fonts.bold} label={tip.date.toUpperCase()} />
                     <T fs={10} ff={fonts.bold} label={tip.price} />

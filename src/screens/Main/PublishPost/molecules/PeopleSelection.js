@@ -16,6 +16,7 @@ import { BottomSheetFlatList } from "@gorhom/bottom-sheet";
 import BottomSheetComponent from "../../../../components/BottomSheetComponent";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import UserBadge from "../../../../components/UserBadge";
 import Header from "../../../../components/Header";
 import ImageFast from "../../../../components/ImageFast";
@@ -309,12 +310,12 @@ const PeopleSelection = ({
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.listContainer}
                 ListEmptyComponent={
-                  <View style={styles.emptyContainer}>
-                    <CustomText
-                      label="No friends found"
-                      color={colors.textSecondary}
-                    />
-                  </View>
+                  <EmptyState
+                    compact
+                    icon="group"
+                    title="No Friends"
+                    subtitle="No friend matches this search."
+                  />
                 }
               />
             </View>

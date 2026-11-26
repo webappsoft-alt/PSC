@@ -1,3 +1,4 @@
+import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import React, { useEffect, useState } from "react";
 import {
@@ -209,12 +210,7 @@ const CollaborationModal = ({
               />
             </View>
             <View style={styles.headerActions}>
-              <ImageFast
-                removeLoading
-                onPress={onClose}
-                source={Images.crossBg || Images.cross}
-                style={styles.actionIcon}
-              />
+              <SheetCloseButton onPress={onClose} />
             </View>
           </View>
 

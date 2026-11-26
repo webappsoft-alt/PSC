@@ -65,6 +65,7 @@ import SelectJobTitle from "../screens/Main/Career/SelectJobTitle";
 import SelectEmploymentType from "../screens/Main/Career/SelectEmploymentType";
 import MyJobOffers from "../screens/Main/Jobs/MyJobOffers";
 import CreateJob from "../screens/Main/Jobs/CreateJob";
+import AddProduct from "../screens/Main/Store/AddProduct";
 import JobSalaryRange from "../screens/Main/Jobs/SalaryRange";
 import JobDetail from "../screens/Main/Jobs/JobDetail";
 import JobOffer from "../screens/Main/Jobs/JobOffer";
@@ -387,6 +388,7 @@ const MainStack = () => {
         <Stack.Screen name="SelectEmploymentType" component={SelectEmploymentType} />
         <Stack.Screen name="MyJobOffers" component={MyJobOffers} />
         <Stack.Screen name="CreateJob" component={CreateJob} />
+        <Stack.Screen name="AddProduct" component={AddProduct} />
         <Stack.Screen name="JobSalaryRange" component={JobSalaryRange} />
         <Stack.Screen name="JobDetail" component={JobDetail} />
         <Stack.Screen name="JobOffer" component={JobOffer} />

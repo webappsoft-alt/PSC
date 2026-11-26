@@ -21,6 +21,7 @@ import {
 import fonts from "../../../assets/fonts";
 import { post } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
+import { isValidEmail } from "../../../utils/constants";
 import { applySession } from "../../../utils/accountSession";
 
 const MAX_LENGTH = 37;
@@ -153,7 +154,14 @@ const Login = () => {
 
       <TouchableOpacity
         activeOpacity={0.7}
-        onPress={() => navigation.navigate("ForgotPass")}
+        // client: carry the typed email over so it isn't typed twice
+        onPress={() => {
+          const typed = identifier.trim().toLowerCase();
+          navigation.navigate(
+            "ForgotPass",
+            isValidEmail(typed) ? { email: typed } : undefined,
+          );
+        }}
         style={[styles.forgotRow, { marginTop: 12 - HINT_ROW_EXTRA }]}
       >
         <CustomText

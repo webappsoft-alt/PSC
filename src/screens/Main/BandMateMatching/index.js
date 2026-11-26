@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, memo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
 import { Matching } from "../../../assets/svgs";
@@ -163,7 +163,9 @@ const BandMateMatching = () => {
   );
 };
 
-export default BandMateMatching;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(BandMateMatching);
 
 const styles = StyleSheet.create({
   emptyContainer: {

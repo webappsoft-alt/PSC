@@ -44,7 +44,7 @@ const CircleButton = ({ name, onPress, children }) => (
     onPress={onPress}
     style={styles.circle}
   >
-    <GlassFill />
+    <GlassFill glass />
     <Icons
       family="MaterialSymbolsRounded"
       name={name}
@@ -144,7 +144,7 @@ const MatchingHeader = ({
 
       {/* For You / Nearby */}
       <View style={styles.toggle}>
-        <GlassFill />
+        <GlassFill glass />
         {tabNames.map((name) => {
           const active = tab === name;
           return (

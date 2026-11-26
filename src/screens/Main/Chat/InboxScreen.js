@@ -1,10 +1,15 @@
-import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CameraRoll } from "@react-native-camera-roll/camera-roll";
+import { check, PERMISSIONS, RESULTS } from "react-native-permissions";
 import {
+  AppState,
   FlatList,
   Keyboard,
+  PermissionsAndroid,
   Platform,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -38,15 +43,18 @@ import moment from "moment";
 import AnimatedListItem from "../../../utils/AnimatedListItem";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { insertMention, mentionName, mentionRanges } from "../../../utils/mentions";
+import ImageFast from "../../../components/ImageFast";
+import UserBadge from "../../../components/UserBadge";
+import InitialsFill from "../../../components/InitialsFill";
 
 /**
- * Figma Inbox_General-Default (2212:7108) dividers.
- * Date: 0.5 lines #828186 (right 50%) · 8 · chip 20 (r100 white 4%, pad
- * 0/4/0/8, gap 4: "MAR 12, 2025" Regular 12 #828186 + expand_more 12) · 8.
- * Info ("You matched with … on …", "… is not available at the moment"):
- * full-width lines · 8 · Regular / Medium 12 #828186.
+ * Figma Inbox_General-Default 2212:6975 dividers (full screen width):
+ *  left line 0.5pt white 16% · 8 · label · 8 · right line 1pt white 16% at
+ *  50% layer opacity.
+ *  Date: chip 20 (r100 white 4%, pad 0/8) "MAR 12, 2025" Regular 12 @64%.
+ *  Info ("YOU MATCHED WITH JENSEN ON JAN 4, 2026", "CATIA IS NOT AVAILABLE
+ *  AT THE MOMENT"): row 12, Regular 12 @64% uppercase (the name Medium white).
  */
-const GRAY = "#828186";
 const dayKey = (m) => moment(m?.createdAt || m?.timestamp).format("YYYY-MM-DD");
 const dayLabel = (m) => {
   const d = moment(m?.createdAt || m?.timestamp);
@@ -54,64 +62,78 @@ const dayLabel = (m) => {
   if (d.isSame(moment().subtract(1, "day"), "day")) return "YESTERDAY";
   return d.format("MMM D, YYYY").toUpperCase();
 };
-const Lines = ({ children, bleed }) => (
-  <View style={[dividerStyles.row, bleed && dividerStyles.bleed]}>
-    <View style={[dividerStyles.line, dividerStyles.left]} />
-    {children}
-    <View style={[dividerStyles.line, dividerStyles.right]} />
-  </View>
-);
-const DateDivider = ({ label }) => {
+const useTint = () => {
   const { isDark } = useTheme();
+  return (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
+};
+const Lines = ({ children, height = 20, style }) => {
+  const tint = useTint();
   return (
-    <Lines>
-      <View style={[dividerStyles.chip, { backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(18, 18, 18, 0.04)" }]}>
-        <CustomText label={label} fontSize={12} color={GRAY} />
-        <Icons family="MaterialSymbolsRounded" name="expand_more" size={12} color={GRAY} />
+    <View style={[dividerStyles.row, { height }, style]}>
+      <View style={[dividerStyles.left, { backgroundColor: tint(0.16) }]} />
+      {children}
+      <View style={[dividerStyles.right, { backgroundColor: tint(0.08) }]} />
+    </View>
+  );
+};
+const DateDivider = ({ label }) => {
+  const tint = useTint();
+  return (
+    <Lines style={dividerStyles.spaced}>
+      <View style={[dividerStyles.chip, { backgroundColor: tint(0.04) }]}>
+        <CustomText label={label} fontSize={12} color={tint(0.64)} />
       </View>
     </Lines>
   );
 };
-const InfoDivider = ({ label, medium }) => (
-  <Lines bleed>
-    <CustomText label={label} fontSize={12} fontFamily={medium ? fonts.medium : fonts.regular} color={GRAY} textAlign="center" containerStyle={dividerStyles.text} />
-  </Lines>
-);
+// `parts`: [{ text, strong }] — strong = Medium white (the person's name)
+const InfoDivider = ({ parts, style }) => {
+  const tint = useTint();
+  return (
+    <Lines height={12} style={style}>
+      <CustomText fontSize={12} color={tint(0.64)} textAlign="center" containerStyle={dividerStyles.text}>
+        {parts.map((p, i) => (
+          <Text key={i} style={p.strong ? { fontFamily: fonts.medium, color: tint(1) } : null}>
+            {String(p.text || "").toUpperCase()}
+          </Text>
+        ))}
+      </CustomText>
+    </Lines>
+  );
+};
 const dividerStyles = StyleSheet.create({
   row: {
-    height: 20,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginHorizontal: 4, // Messages pad 16 (bubbles sit at 12)
+    marginHorizontal: -16, // full screen width (messages pad 16)
+  },
+  spaced: {
     marginBottom: 20,
   },
-  bleed: {
-    marginHorizontal: -12, // full screen width
-  },
-  line: {
+  left: {
     flex: 1,
     minWidth: 24,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: GRAY,
+    height: 0.5,
   },
-  left: {},
   right: {
-    opacity: 0.5,
+    flex: 1,
+    minWidth: 24,
+    height: 1,
   },
   chip: {
     height: 20,
     borderRadius: 100,
-    paddingLeft: 8,
-    paddingRight: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+    paddingHorizontal: 8,
+    justifyContent: "center",
   },
   text: {
     flexShrink: 1,
   },
 });
+
+// New gallery photo shortcut (as in Viral): photos added in the last 10 min.
+const RECENT_MEDIA_WINDOW_MS = 10 * 60 * 1000;
 
 // The socket acks a send with { success, message: <saved message> } (older
 // code read `data`): take whichever holds the saved message object.
@@ -159,6 +181,77 @@ const InboxScreen = ({ route }) => {
   const comingSoon = (what) => () => ToastMessage(`${what} is coming soon`);
   const pinShown = useRef(false);
   const cameraRef = useRef(null);
+
+  // Viral: the newest gallery photo (added in the last 10 min) shows as a
+  // shortcut in the chat bar. Only read when photo access is already given —
+  // this never prompts; once used it disappears.
+  const [recentMedia, setRecentMedia] = useState(null); // { id, uri, node }
+  const usedRecentMediaIds = useRef(new Set());
+  const checkRecentMedia = useCallback(async () => {
+    try {
+      let allowed = false;
+      if (Platform.OS === "ios") {
+        const st = await check(PERMISSIONS.IOS.PHOTO_LIBRARY);
+        allowed = st === RESULTS.GRANTED || st === RESULTS.LIMITED;
+      } else {
+        const perm =
+          Platform.Version >= 33
+            ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES
+            : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+        allowed = await PermissionsAndroid.check(perm);
+      }
+      if (!allowed) {
+        setRecentMedia(null);
+        return;
+      }
+      const page = await CameraRoll.getPhotos({ first: 1, assetType: "Photos", include: ["filename", "imageSize", "fileSize"] });
+      const node = page?.edges?.[0]?.node;
+      const addedAt = node ? Math.max(node.timestamp || 0, node.modificationTimestamp || 0) * 1000 : 0;
+      const id = node?.id || node?.image?.uri;
+      if (!node || !id || usedRecentMediaIds.current.has(id) || Date.now() - addedAt > RECENT_MEDIA_WINDOW_MS) {
+        setRecentMedia(null);
+        return;
+      }
+      // iOS gives ph:// URIs: resolve the file so it can be shown and uploaded
+      let uri = node.image?.uri;
+      if (Platform.OS === "ios" && node.id) {
+        const full = await CameraRoll.iosGetImageDataById(node.id, { convertHeicImages: true });
+        uri = full?.node?.image?.filepath || full?.node?.image?.uri || uri;
+      }
+      if (!uri || String(uri).startsWith("ph://")) {
+        setRecentMedia(null);
+        return;
+      }
+      setRecentMedia({ id, uri, node });
+    } catch (e) {
+      setRecentMedia(null);
+    }
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      checkRecentMedia();
+      const sub = AppState.addEventListener("change", (st) => {
+        if (st === "active") checkRecentMedia();
+      });
+      return () => sub.remove();
+    }, [checkRecentMedia]),
+  );
+  const openRecentMedia = () => {
+    if (!recentMedia?.uri) return;
+    const { id, uri, node } = recentMedia;
+    usedRecentMediaIds.current.add(id);
+    setRecentMedia(null);
+    const path = uri.startsWith("file://") || uri.startsWith("content://") ? uri : `file://${uri}`;
+    handleMediaSelect({
+      path,
+      mime: "image/jpeg",
+      width: node?.image?.width,
+      height: node?.image?.height,
+      size: node?.image?.fileSize,
+      filename: node?.image?.filename || path.split("/").pop(),
+      source: "gallery",
+    });
+  };
 
   const otherUser = route?.params?.otherUser || null;
   // header "CEO at [logo] Nvidia": the current Career experience picked from
@@ -679,6 +772,9 @@ const InboxScreen = ({ route }) => {
       translucent
       statusBarColor="transparent"
       paddingHorizontal={10}
+      // Figma 2212:6975: page #080808, header / footer #121212 @64% + blur
+      backgroundColor={isDark ? "#080808" : undefined}
+      headerBlurColor={isDark ? "#121212" : undefined}
       // header floats; messages scroll under its progressive blur
       headerBlur
       headerUnScrollable={() => (
@@ -739,9 +835,10 @@ const InboxScreen = ({ route }) => {
           recipientName={recipientName}
           otherUserTyping={otherUserTyping}
           onCameraPress={takePhoto}
-          onGalleryPress={pickFromLibrary}
-          onGifPress={pickGif}
+          recentMedia={recentMedia}
+          onRecentMediaPress={openRecentMedia}
           typingName={isGroup ? "Someone" : otherInfo?.firstName || recipientName}
+          typingColor={isGroup ? undefined : otherInfo?.profile?.profileColor}
           recordSignal={recordSignal}
           showScrollDown={scrolledUp}
           onScrollDown={() => flatListRef?.current?.scrollToOffset({ offset: 0, animated: true })}
@@ -774,10 +871,19 @@ const InboxScreen = ({ route }) => {
           keyExtractor={(item, i) => item._id || i.toString()}
           contentContainerStyle={[
             styles.contentContainer,
-            { paddingBottom: keyboardHeight + 10 },
+            // no keyboard padding: the footer already rises with the
+            // keyboard and the list shrinks above it — and in an inverted
+            // list paddingBottom sits at the TOP (blank area over the
+            // oldest messages while the keyboard is open)
             messages.length === 0 && { flexGrow: 1 },
           ]}
-          onScroll={(e) => setScrolledUp(e.nativeEvent.contentOffset.y > 200)}
+          // the latest message is out of view once the list has moved ~1
+          // message up (200 never triggered in short chats: their whole
+          // scroll range is about that, so the button flickered at the edge)
+          onScroll={(e) => {
+            const next = e.nativeEvent.contentOffset.y > 60;
+            setScrolledUp((prev) => (prev === next ? prev : next));
+          }}
           scrollEventThrottle={100}
           // inverted list: the footer sits at the top (above the oldest
           // message), the header at the bottom (below the latest).
@@ -787,8 +893,47 @@ const InboxScreen = ({ route }) => {
             <ScreenHeaderSpacer />
             {messages.length > 0 ? (
               <View style={styles.intro}>
+                {/* Figma 8524:12955: photo 92 r16 · 12 · "Jensen, 63" Medium
+                    18 −3% + badges (gap 4) · 16 · matched line */}
+                <View style={styles.introHead}>
+                  <View style={styles.introPhoto}>
+                    {(isGroup ? route?.params?.groupPicture : otherInfo?.profile?.avatar) ? (
+                      <ImageFast
+                        source={{ uri: isGroup ? route?.params?.groupPicture : otherInfo?.profile?.avatar }}
+                        style={styles.introPhotoImg}
+                      />
+                    ) : (
+                      <InitialsFill user={isGroup ? { firstName: recipientName } : otherInfo || { firstName: recipientName }} size={92} />
+                    )}
+                  </View>
+                  <View style={[styles.introName, !matchedAt && styles.introNameLast]}>
+                    <CustomText
+                      label={
+                        isGroup
+                          ? recipientName
+                          : otherInfo?.firstName
+                          ? `${otherInfo.firstName}${otherInfo?.age ? `, ${otherInfo.age}` : ""}`
+                          : recipientName
+                      }
+                      fontSize={18}
+                      fontFamily={fonts.medium}
+                      letterSpacing={-0.54}
+                      color={colors.text}
+                      numberOfLines={1}
+                      containerStyle={styles.shrink}
+                    />
+                    {!isGroup && !!otherInfo && <UserBadge user={otherInfo} size={14} />}
+                  </View>
+                </View>
                 {!!matchedAt && (
-                  <InfoDivider label={`You matched with ${otherInfo?.firstName || recipientName} on ${moment(matchedAt).format("MMM D, YYYY")}`} />
+                  <InfoDivider
+                    style={styles.matched}
+                    parts={[
+                      { text: "You matched with " },
+                      { text: otherInfo?.firstName || recipientName, strong: true },
+                      { text: ` on ${moment(matchedAt).format("MMM D, YYYY")}` },
+                    ]}
+                  />
                 )}
                 {!!welcome && (
                   <CustomText label={welcome} fontSize={14} fontFamily={fonts.medium} letterSpacing={-0.28} color={COLORS.gray64} textAlign="center" containerStyle={styles.welcome} />
@@ -800,7 +945,7 @@ const InboxScreen = ({ route }) => {
           }
           ListHeaderComponent={
             !isGroup && ["dnd", "idle"].includes(otherInfo?.status) ? (
-              <InfoDivider medium label={`${otherInfo?.firstName || recipientName} is not available at the moment`} />
+              <InfoDivider parts={[{ text: `${otherInfo?.firstName || recipientName} is not available at the moment` }]} style={styles.unavailable} />
             ) : null
           }
           ListEmptyComponent={
@@ -913,6 +1058,7 @@ const InboxScreen = ({ route }) => {
                   setRecordSignal((n) => n + 1);
                 }}
                 onReact={handleReaction}
+                onSave={comingSoon("Saving messages")}
                 allowCopy={!security.blockCopying}
                 themeColor={themeColor}
                 senderSelfName={userData?.firstName}
@@ -980,12 +1126,50 @@ const createStyles = (colors, isDark) => StyleSheet.create({
   },
   // Figma: 40 under the header, 20 between items, bubbles 12 from the edges
   contentContainer: {
-    paddingHorizontal: 2, // + ScreenWrapper 10 = 12
+    paddingHorizontal: 6, // + ScreenWrapper 10 = 16 (Figma Messages pad 16)
     paddingTop: 20,
     paddingBottom: 10,
   },
+  // Figma: the photo starts 20 under the header
   intro: {
-    paddingTop: 40,
+    paddingTop: 20,
+  },
+  introHead: {
+    alignItems: "center",
+  },
+  introPhoto: {
+    width: 92,
+    height: 92,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  introPhotoImg: {
+    width: 92,
+    height: 92,
+  },
+  // photo → name caps 12 (Medium 18 box 25.2, caps 13 → 6.1 above them)
+  introName: {
+    marginTop: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    maxWidth: "100%",
+  },
+  // name caps → first message 16 (box 6.1 under the caps)
+  introNameLast: {
+    marginBottom: 10,
+  },
+  // name caps → matched caps 18.5 (row 12, caps 1.7 into it); then 16
+  matched: {
+    marginTop: 10.7,
+    marginBottom: 16,
+  },
+  unavailable: {
+    marginBottom: 20,
+  },
+  shrink: {
+    flexShrink: 1,
   },
   welcome: {
     marginBottom: 20,

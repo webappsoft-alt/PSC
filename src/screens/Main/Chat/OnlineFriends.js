@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../assets/fonts";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
+import EmptyState from "../../../components/EmptyState";
+import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -227,8 +228,9 @@ const OnlineFriends = ({ embedded = false }) => {
           <View style={styles.headerRow}>
           {/* New chat picker (Inbox "+"): same back button as the app Header */}
           {/* Figma Inbox-1-on-1: 40 circle white 4%, chevron_left 24 @64% */}
-          <GlassBackButton onPress={() => navigation.goBack()} fill={tint(0.04)} />
-          <View style={[styles.searchBar, { backgroundColor: tint(0.04) }]}>
+          <GlassBackButton onPress={() => navigation.goBack()} />
+          <View style={styles.searchBar}>
+            <GlassSurface />
             <Icons
               family="MaterialSymbolsRounded"
               name="search"
@@ -285,34 +287,23 @@ const OnlineFriends = ({ embedded = false }) => {
               <View style={[styles.line, { backgroundColor: tint(0.04) }]} />
             )}
             ListEmptyComponent={
-              <View style={styles.empty}>
-                <CustomText
-                  label={query ? "No friends match this name" : "No friends yet"}
-                  fontSize={16}
-                  fontFamily={fonts.semiBold}
-                  color={colors.text}
-                  textAlign="center"
-                />
-                <CustomText
-                  label={
-                    query
-                      ? "Try another name."
-                      : "When you and someone follow each other, they show up here."
-                  }
-                  fontSize={14}
-                  color={tint(0.64)}
-                  textAlign="center"
-                  marginTop={4}
-                />
-                {!query && (
-                  <CustomButton
-                    title="Find people"
-                    onPress={() => navigation.navigate("SearchScreen")}
-                    width={180}
-                    marginTop={20}
-                  />
-                )}
-              </View>
+              <EmptyState
+                icon="group"
+                title={query ? "No Friends Found" : "No Friends Yet"}
+                subtitle={
+                  query
+                    ? "Try another name."
+                    : "When you and someone follow each other, they show up here."
+                }
+                action={
+                  query
+                    ? null
+                    : {
+                        label: "Find People",
+                        onPress: () => navigation.navigate("SearchScreen"),
+                      }
+                }
+              />
             }
           />
         )}

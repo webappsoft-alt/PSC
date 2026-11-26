@@ -15,6 +15,7 @@ import { PNGIcons } from "../../../assets/images/icons";
 import Border from "../../../components/Border";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
+import EmptyState from "../../../components/EmptyState";
 import Header from "../../../components/Header";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
@@ -272,13 +273,11 @@ const FoodBeverage = ({ route }) => {
         />
       </View>
       {filteredProducts?.length === 0 && (
-        <CustomText
-          label={"No products found"}
-          textAlign={"center"}
-          marginTop={40}
-          fontFamily={fonts.medium}
-          fontSize={18}
-          color={colors.iconMuted}
+        <EmptyState
+          compact
+          icon="restaurant"
+          title="No Products"
+          subtitle="No product matches this search."
         />
       )}
       {filteredProducts?.map((item, index) => {

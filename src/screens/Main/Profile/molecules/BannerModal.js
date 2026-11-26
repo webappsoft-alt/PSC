@@ -1,3 +1,4 @@
+import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import { useRef, useState } from "react";
 import {
@@ -204,11 +205,7 @@ const BannerModal = ({ isVisible, onClose, user, onHidePress }) => {
               </View>
             </View>
             <View style={styles.headerActions}>
-              <ImageFast
-                onPress={onClose}
-                source={Images.crossBg || Images.cross}
-                style={[styles.actionIcon, { tintColor: colors.text }]}
-              />
+              <SheetCloseButton onPress={onClose} />
             </View>
           </View>
 

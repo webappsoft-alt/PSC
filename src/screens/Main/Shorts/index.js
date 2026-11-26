@@ -7,7 +7,7 @@ import {
 } from "@react-navigation/native";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import LottieView from "lottie-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -31,6 +31,7 @@ import { Movie } from "../../../assets/svgs";
 import Blur from "../../../components/Blur";
 import BottomSheetComponent from "../../../components/BottomSheetComponent";
 import CustomText from "../../../components/CustomText";
+import { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -796,16 +797,8 @@ const Shorts = ({
                   source={Images.CommentEmojie}
                   style={{ height: 40, width: 40, marginRight: 8 }}
                 />
-                <View
-                  style={[
-                    styles.commentInputContainer,
-                    {
-                      backgroundColor: isDark
-                        ? "rgba(255, 255, 255, 0.05)"
-                        : colors.surfaceAlt,
-                    },
-                  ]}
-                >
+                <View style={styles.commentInputContainer}>
+                  <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
                   <TextInput
                     ref={commentInputRef}
                     value={commentText}
@@ -939,7 +932,9 @@ const Shorts = ({
   );
 };
 
-export default Shorts;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(Shorts);
 
 const styles = StyleSheet.create({
   container: {

@@ -11,16 +11,17 @@ import { useTheme } from "../../../../contexts/ThemeContext";
 import CallOptionsSheet from "./CallOptionsSheet";
 
 /**
- * Figma Chat page "Inbox_General-Default" (2212:7108) / "Conversation" header —
- * floats over the messages with the progressive blur 16 → 0 behind it (drawn
- * by ScreenWrapper `headerBlur`, status bar included), row 60 (pad 12/12/8/12, gap 12):
- *  back 40 white 8% + chevron_left 20 #F8F9FB ·
- *  [online dot 8 #64CD75 · 6 · "Clark, 48" Medium 18 −2% white]
- *  · 8 · ["Founder" Regular 12 #828186 · 4 dot #828186 · company Regular 12]
- *  · call 40 white 8% + call 20 white (opens Call-Options).
+ * Figma Chat page "Inbox_General-Default" 2212:6975 header 2212:7082 —
+ * floats over the messages (blur behind it drawn by ScreenWrapper
+ * `headerBlur`, status bar included), row 56 (pad 8/12/8/12, gap 12):
+ *  Back-button glass 40 (white 4%, chevron_left 20 white @64%) ·
+ *  [online dot 8 #64CD75 · 6 · "Jensen, 63" Medium 18 −3% white]
+ *  · 4 · [pin_drop 12 #007BFF · 4 · "Los Angeles" · 4 dot · "CEO at" ·
+ *  logo 14 r2 · "Nvidia" — Regular 12 white @64%, gaps 4]
+ *  · call: glass 40 (white 4%, classic Material "phone" 20 @64%) → Call-Options.
  * Tapping the name opens the conversation settings.
  */
-const GRAY = "#828186";
+
 
 const ChatHeader = ({
   title,
@@ -38,16 +39,12 @@ const ChatHeader = ({
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
   const [calls, setCalls] = useState(false);
   const insets = useSafeAreaInsets();
+  const sub = tint(0.64);
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       {/* background: ScreenWrapper `headerBlur` draws the Figma progressive blur behind this header */}
-      <GlassBackButton
-        onPress={() => navigation.goBack()}
-        fill={tint(0.08)}
-        iconSize={20}
-        color={isDark ? "#F8F9FB" : colors.text}
-      />
+      <GlassBackButton onPress={() => navigation.goBack()} iconSize={20} />
 
       <TouchableOpacity activeOpacity={0.7} onPress={onSettingsPress} disabled={!onSettingsPress} style={styles.texts}>
         <View style={styles.nameRow}>
@@ -56,35 +53,37 @@ const ChatHeader = ({
             label={title || "Chat"}
             fontSize={18}
             fontFamily={fonts.medium}
-            letterSpacing={-0.36}
+            letterSpacing={-0.54}
             color={colors.text}
             numberOfLines={1}
             containerStyle={styles.shrink}
           />
         </View>
-        {/* Figma Inbox_General-Default (2212:6795): row 16, gap 4, #828186 —
-            location_on 16 · "Los Angeles" · 4 dot · "CEO" · "at" · logo 16 ·
-            "Nvidia" (client: company = current Career experience, with logo) */}
         {(!!subtitle || !!company || !!location) && (
           <View style={styles.subRow}>
             {!!location && (
-              <>
-                <Icons family="MaterialSymbolsRoundedFilled" name="location_on" size={16} color={GRAY} />
-                <CustomText label={location} fontSize={12} color={GRAY} numberOfLines={1} containerStyle={styles.shrink} />
-              </>
+              <View style={styles.locGroup}>
+                <Icons family="MaterialSymbolsRoundedFilled" name="pin_drop" size={12} color="#007BFF" />
+                <CustomText label={location} fontSize={12} color={sub} numberOfLines={1} containerStyle={styles.shrink} />
+              </View>
             )}
-            {!!location && (!!subtitle || !!company) && <View style={styles.sep} />}
-            {!!subtitle && <CustomText label={subtitle} fontSize={12} color={GRAY} numberOfLines={1} containerStyle={styles.noShrink} />}
-            {!!subtitle && !!company && <CustomText label="at" fontSize={12} color={GRAY} numberOfLines={1} containerStyle={styles.noShrink} />}
+            {!!location && (!!subtitle || !!company) && <View style={[styles.sep, { backgroundColor: sub }]} />}
+            {!!subtitle && (
+              <CustomText label={company ? `${subtitle} at` : subtitle} fontSize={12} color={sub} numberOfLines={1} containerStyle={styles.noShrink} />
+            )}
             {!!company && !!companyLogo && <ImageFast source={{ uri: companyLogo }} style={styles.logo} />}
-            {!!company && <CustomText label={company} fontSize={12} color={GRAY} numberOfLines={1} containerStyle={styles.shrink} />}
+            {!!company && <CustomText label={company} fontSize={12} color={sub} numberOfLines={1} containerStyle={styles.shrink} />}
           </View>
         )}
       </TouchableOpacity>
 
-      <TouchableOpacity activeOpacity={0.7} onPress={() => setCalls(true)} style={[styles.circle, { backgroundColor: tint(0.08) }]}>
-        <Icons family="MaterialSymbolsRoundedFilled" name="call" size={20} color={colors.text} />
-      </TouchableOpacity>
+      <GlassBackButton
+        onPress={() => setCalls(true)}
+        icon="phone"
+        iconFamily="MaterialIcons"
+        iconSize={20}
+        accessibilityLabel="Call"
+      />
 
       <CallOptionsSheet visible={calls} onClose={() => setCalls(false)} onVoice={onVoiceCall} onVideo={onVideoCall} />
     </View>
@@ -95,20 +94,12 @@ export default ChatHeader;
 
 const styles = StyleSheet.create({
   header: {
-    paddingTop: 12,
     paddingBottom: 8,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     overflow: "hidden",
-  },
-  circle: {
-    width: 40,
-    height: 40,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
   },
   texts: {
     flex: 1,
@@ -132,13 +123,18 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: -1.9,
   },
+  locGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 1,
+  },
   sep: {
     width: 4,
     height: 4,
     borderRadius: 100,
-    backgroundColor: GRAY,
   },
-  logo: { width: 16, height: 16, borderRadius: 4 },
+  logo: { width: 14, height: 14, borderRadius: 2 },
   shrink: { flexShrink: 1 },
   noShrink: { flexShrink: 0 },
 });

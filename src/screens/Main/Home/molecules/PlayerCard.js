@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { combineNavHide } from "../../../../utils/navBarMotion";
 import {
   ActivityIndicator,
   Animated,
   AppState,
   Easing,
   Image,
+  NativeEventEmitter,
+  NativeModules,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -36,7 +39,17 @@ import {
   setPlayingRadioId,
   setShowRadioPlayer,
   resetRadioPlayback,
+  requestRadioPlay,
 } from "../../../../store/reducer/playerSlice";
+import { playRadio } from "../../../../services/radioApi";
+
+// lock-screen previous / next (ios/PrivateSocialClub/NowPlayingCommands.m).
+// Absent until the app is rebuilt natively — then the lock screen simply
+// keeps react-native-video's ±10 s buttons.
+const NowPlayingCommands = NativeModules.NowPlayingCommands;
+const nowPlayingEvents = NowPlayingCommands
+  ? new NativeEventEmitter(NowPlayingCommands)
+  : null;
 import { COLORS } from "../../../../utils/COLORS";
 import Blur from "../../../../components/Blur";
 import moment from "moment";
@@ -123,7 +136,45 @@ const PlayerCard = () => {
     (state) => state.player.isPlayerSuppressed,
   );
   const playRequest = useSelector((state) => state.player.playRequest);
+  const playingRadioId = useSelector((state) => state.player.playingRadioId);
+  const radioQueue = useSelector((state) => state.player.radioQueue);
   const { colors, isDark } = useTheme();
+
+  // Lock screen like the client's reference (Apple Music): previous / next
+  // instead of the ±10 s seek buttons, moving through the radios the
+  // playing one was started from
+  const queueIndex = Array.isArray(radioQueue)
+    ? radioQueue.findIndex((r) => r?._id === playingRadioId)
+    : -1;
+  const hasPrevRadio = queueIndex > 0;
+  const hasNextRadio = queueIndex >= 0 && queueIndex < radioQueue.length - 1;
+  const radioActive = !!(showRadioPlayer && audioUrl);
+  useEffect(() => {
+    if (!NowPlayingCommands) return;
+    if (radioActive) {
+      NowPlayingCommands.enableTrackCommands(hasPrevRadio, hasNextRadio);
+    } else {
+      NowPlayingCommands.disableTrackCommands();
+    }
+  }, [radioActive, hasPrevRadio, hasNextRadio, playRequest]);
+  const queueRef = useRef({ radioQueue, queueIndex });
+  queueRef.current = { radioQueue, queueIndex };
+  useEffect(() => {
+    if (!nowPlayingEvents) return undefined;
+    const go = (offset) => {
+      const { radioQueue: q, queueIndex: i } = queueRef.current;
+      const target = i >= 0 ? q?.[i + offset] : null;
+      if (!target?._id || !target?.audio) return;
+      dispatch(requestRadioPlay(target));
+      dispatch(setPlaying(true));
+      playRadio(target._id).catch(() => {});
+    };
+    const subs = [
+      nowPlayingEvents.addListener("nowPlayingNext", () => go(1)),
+      nowPlayingEvents.addListener("nowPlayingPrevious", () => go(-1)),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, [dispatch]);
 
   const animValue = useRef(new Animated.Value(isTabBarVisible ? 1 : 0)).current;
   // Bottom nav geometry (TabStack): offset = max(12, safe area − 4); the
@@ -171,9 +222,16 @@ const PlayerCard = () => {
   // 8 above the bar while it shows; when the bar hides on scroll the
   // floating "+" takes that row and the player used to land on top of it
   // (client screenshot) — then it stays 8 above the "+".
-  const translateY = animValue.interpolate({
+  // the Home feed hides the bar natively from its scroll offset
+  // (utils/navBarMotion) — the player follows the same value, so it moves
+  // in step with the bar and the "+"
+  const navHide = useMemo(
+    () => combineNavHide(Animated.subtract(1, animValue)),
+    [animValue],
+  );
+  const translateY = navHide.interpolate({
     inputRange: [0, 1],
-    outputRange: [-aboveFab, -aboveBar],
+    outputRange: [-aboveBar, -aboveFab],
   });
 
   // drive the traveling wave while playing

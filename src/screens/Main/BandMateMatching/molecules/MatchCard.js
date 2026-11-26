@@ -16,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { getNavBarClearance, useTabBarVisibility } from "../../../../navigation/TabStack";
+import { getNavBarClearance, useTabBarActions } from "../../../../navigation/TabStack";
 import FastImage from "react-native-fast-image";
 import LinearGradient from "react-native-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -76,7 +76,7 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
   const isAnimatingRef = useRef(false);
   const stackSizeRef = useRef(0);
 
-  const { setPagerScrollEnabled } = useTabBarVisibility();
+  const { setPagerScrollEnabled } = useTabBarActions();
   const pagerScrollRef = useRef();
   pagerScrollRef.current = setPagerScrollEnabled;
 

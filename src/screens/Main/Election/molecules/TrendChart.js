@@ -1,10 +1,13 @@
 import moment from "moment";
 import { memo, useCallback, useMemo, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import { GREY_LINE, ScrubDefs, ScrubMarker } from "../../../../components/charts/ScrubDecor";
+import { rangeXFormat } from "../../../../components/charts/timeRanges";
 import fonts from "../../../../assets/fonts";
 import { EL, Fit, GlassFill, Txt, colorOf } from "./electionLayout";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import { fitLine } from "../../TvShow/molecules/showsLayout";
 
 /**
@@ -58,18 +61,7 @@ const smoothPath = (pts) => {
   return d;
 };
 
-const xFormat = (range) => {
-  switch (range) {
-    case "1D":
-      return "HH:mm";
-    case "1W":
-      return "ddd";
-    case "1M":
-      return "D MMM";
-    default:
-      return "MMM";
-  }
-};
+const xFormat = (range) => rangeXFormat(range);
 
 const lastName = (r) =>
   r?.user?.lastName || String(r?.name || "").split(" ").slice(-1)[0] || r?.shortLabel || "";
@@ -165,9 +157,13 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
           onMoveShouldSetResponder={() => true}
           onResponderGrant={touch}
           onResponderMove={touch}
+          // X: the marker and the grey "future" leave with the finger
+          onResponderRelease={() => setActive(null)}
+          onResponderTerminate={() => setActive(null)}
           onResponderTerminationRequest={() => true}
         >
           <Svg width={plotW} height={H} pointerEvents="none">
+            <ScrubDefs id="trend" color={paths[0]?.color || EL.white} x={tip ? tipX : undefined} plotW={plotW} plotH={H} />
             <Defs>
               {paths.map((p) => (
                 <LinearGradient key={p.id} id={`g${p.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -176,25 +172,50 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
                 </LinearGradient>
               ))}
             </Defs>
-            {paths.map((p) => (
-              <Path key={`a${p.id}`} d={p.area} fill={`url(#g${p.id})`} />
-            ))}
-            {paths.map((p) => (
-              <Path
-                key={`l${p.id}`}
-                d={p.line}
-                fill="none"
-                stroke={p.color}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ))}
+            {/* coloured up to the finger … */}
+            <G clipPath={tip ? "url(#trend-past)" : undefined}>
+              {paths.map((p) => (
+                <Path key={`a${p.id}`} d={p.area} fill={`url(#g${p.id})`} />
+              ))}
+              {paths.map((p) => (
+                <Path
+                  key={`l${p.id}`}
+                  d={p.line}
+                  fill="none"
+                  stroke={p.color}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
+            </G>
+            {/* … greyscale after it (the "future", client) */}
+            {tip ? (
+              <G clipPath="url(#trend-future)">
+                {paths.map((p) => (
+                  <Path key={`ga${p.id}`} d={p.area} fill="url(#trend-grey-area)" />
+                ))}
+                {paths.map((p) => (
+                  <Path
+                    key={`gl${p.id}`}
+                    d={p.line}
+                    fill="none"
+                    stroke={GREY_LINE}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </G>
+            ) : null}
+            {tip ? (
+              <ScrubMarker id="trend" color={paths[0]?.color || EL.white} x={tipX} y={dotY} plotW={plotW} plotH={PLOT_BOTTOM} />
+            ) : null}
           </Svg>
         </View>
       ) : (
         <View style={[styles.plot, styles.empty, { width: plotW }]}>
-          <Txt size={12} label="No votes yet" color={EL.white64} />
+          <EmptyState compact icon="ballot" title="No Votes Yet" subtitle="The trend appears once people vote." style={{ paddingVertical: 8 }} />
         </View>
       )}
 
@@ -236,7 +257,6 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
               },
             ]}
           />
-          <View pointerEvents="none" style={[styles.dot, { left: tipX - 4, top: dotY - 4 }]} />
           <View pointerEvents="none" style={[styles.tip, { left: tipLeft, top: tipTop }]}>
             <GlassFill fill={EL.white04} borderRadius={8} />
             <Fit
@@ -282,11 +302,14 @@ export default memo(TrendChart);
 
 const styles = StyleSheet.create({
   wrap: { height: H, alignSelf: "stretch" },
+  // Figma: 1pt #F2F2F2 20% at 62%, dash 9 / 9
   grid: {
     position: "absolute",
     left: 0,
     height: 1,
-    backgroundColor: "rgba(242, 242, 242, 0.2)",
+    borderTopWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(242, 242, 242, 0.2)",
     opacity: 0.62,
   },
   // Figma Y value: left-aligned at plot width + 4, 24 wide — hugs so "100%"

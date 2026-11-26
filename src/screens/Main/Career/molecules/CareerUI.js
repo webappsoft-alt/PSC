@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import fonts from "../../../../assets/fonts";
@@ -118,7 +118,7 @@ export const SearchPill = ({
         paddingRight != null && { paddingRight },
       ]}
     >
-      <GlassFill borderRadius={100} />
+      <GlassFill borderRadius={100} glass />
       {outline ? <GradientBorder colors={outline} borderRadius={100} strokeWidth={1} fill={null} /> : null}
       {showIcon && <Icons family={MS} name="search" size={iconSize} color={iconColor} />}
       <View style={styles.inputWrap}>
@@ -162,40 +162,66 @@ export const SearchPill = ({
 
 /**
  * Placeholder that cycles through suggestions ("Michael Jordan..." in
- * Figma Search-Posts): each one rises in and fades out every 3 s.
+ * Figma Search-Posts). Client ref (Raycast home search): a vertical ticker
+ * — the current line slides UP and fades out while the next one rises in
+ * from below at the same time, one continuous motion every 3 s.
  */
 const ROTATE_MS = 3000;
+const SWAP_MS = 320;
+const RISE = 10;
 const RotatingPlaceholder = ({ items, shown, fontSize, letterSpacing, color }) => {
   const [index, setIndex] = useState(0);
-  const anim = useRef(new Animated.Value(1)).current;
+  // 0 → current line at rest; 1 → current line gone up, next line in place
+  const swap = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (items.length < 2) return undefined;
+    let running = false;
     const id = setInterval(() => {
-      Animated.timing(anim, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+      if (running) return;
+      running = true;
+      Animated.timing(swap, {
+        toValue: 1,
+        duration: SWAP_MS,
+        easing: Easing.bezier(0.4, 0, 0.2, 1),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        running = false;
+        if (!finished) return;
         setIndex((i) => (i + 1) % items.length);
-        Animated.timing(anim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+        swap.setValue(0);
       });
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [items, anim]);
-  const label = items[index % items.length];
+  }, [items, swap]);
+  const current = items[index % items.length];
+  const next = items[(index + 1) % items.length];
+  const outOpacity = swap.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const outY = swap.interpolate({ inputRange: [0, 1], outputRange: [0, -RISE] });
+  const inY = swap.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] });
+  const textStyle = { fontFamily: fonts.medium, fontSize, letterSpacing, color };
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.rotating,
-        {
-          opacity: shown ? Animated.multiply(anim, shown) : anim,
-          transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
-        },
-      ]}
+      style={[styles.rotating, shown ? { opacity: shown } : null]}
     >
-      <Text
-        numberOfLines={1}
-        style={{ fontFamily: fonts.medium, fontSize, letterSpacing, color }}
-      >
-        {`${label}...`}
-      </Text>
+      <View>
+        <Animated.Text
+          numberOfLines={1}
+          style={[textStyle, { opacity: outOpacity, transform: [{ translateY: outY }] }]}
+        >
+          {`${current}...`}
+        </Animated.Text>
+        <Animated.Text
+          numberOfLines={1}
+          style={[
+            textStyle,
+            styles.rotatingNext,
+            { opacity: swap, transform: [{ translateY: inY }] },
+          ]}
+        >
+          {`${next}...`}
+        </Animated.Text>
+      </View>
     </Animated.View>
   );
 };
@@ -460,6 +486,7 @@ const styles = StyleSheet.create({
   },
   inputWrap: { flex: 1, height: "100%", justifyContent: "center" },
   rotating: { ...StyleSheet.absoluteFillObject, justifyContent: "center" },
+  rotatingNext: { position: "absolute", top: 0, left: 0, right: 0 },
   searchInput: {
     flex: 1,
     padding: 0,

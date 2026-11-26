@@ -286,8 +286,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // its own circle, concentric inside the 2px ring: an absolute-fill square
+  // let its corners run over the ring (outline looked uneven / cut)
   avatarImg: {
-    ...StyleSheet.absoluteFillObject,
+    width: 72 - 2 * 2,
+    height: 72 - 2 * 2,
+    borderRadius: (72 - 2 * 2) / 2,
   },
   nameRow: {
     flexDirection: "row",

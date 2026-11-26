@@ -12,6 +12,8 @@ import { useSelector } from "react-redux";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
+import { titleCase } from "../../../../utils/career";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 import LogoAvatar, { isLogoAvatar } from "../../../../components/LogoAvatar";
@@ -78,7 +80,7 @@ export const PersonRow = ({
   const av = { width: avatarSize, height: avatarSize };
   const name =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
-  const topics = (user.industry || []).slice(0, 3);
+  const topics = (user.industry || []).slice(0, 3).map(titleCase);
   return (
     <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={styles.row}>
       <View style={styles.rowMain}>
@@ -545,13 +547,11 @@ const PeopleSearchList = ({ query, tagQuery, topic, onTopic, isActive }) => {
             </View>
           </SkeletonGroup>
         ) : (
-          <View style={styles.empty}>
-            <CustomText
-              label="No people found"
-              fontFamily={fonts.medium}
-              color={W64}
-            />
-          </View>
+          <EmptyState
+            icon="person_search"
+            title="No People"
+            subtitle="Nobody matches this search."
+          />
         )
       }
       ListFooterComponent={

@@ -97,13 +97,23 @@ export function unregisterNavMedia(key) {
   media.delete(key);
 }
 
-/** Re-check what is under the tab bar (cheap; coalesced to one per frame). */
+/**
+ * Re-check what is under the tab bar. Throttled: it measured every mounted
+ * post (measureInWindow + a timer each) on EVERY scroll frame — dozens of
+ * native round-trips per frame on the JS thread while the feed scrolled,
+ * a big part of the feed lag and the phone heating up. The tone only needs
+ * to follow the media a few times a second (it then cross-fades over 220ms).
+ */
+const EVAL_INTERVAL_MS = 150;
+let lastEvalAt = 0;
 let evalId = 0;
 export function evaluateNavTone() {
   if (!enabled || !navRect || pending) return;
   pending = true;
-  requestAnimationFrame(() => {
+  const wait = Math.max(0, EVAL_INTERVAL_MS - (Date.now() - lastEvalAt));
+  setTimeout(() => {
     pending = false;
+    lastEvalAt = Date.now();
     const id = ++evalId;
     const probeY = navRect.y + navRect.height / 2;
     const entries = Array.from(media.entries()).filter(
@@ -149,5 +159,5 @@ export function evaluateNavTone() {
         }
       }, 100);
     });
-  });
+  }, wait);
 }

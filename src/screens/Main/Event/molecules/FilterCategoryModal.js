@@ -1,3 +1,4 @@
+import GlassBackButton from "../../../../components/GlassBackButton";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useState } from "react";
 import CustomText from "../../../../components/CustomText";
@@ -77,13 +78,7 @@ const FilterCategoryModal = ({
           fontSize={24}
           lineHeight={24 * 1.4}
         />
-        <TouchableOpacity
-          style={styles.iconContainer}
-          activeOpacity={0.8}
-          onPress={onBack}
-        >
-          <Image source={Images.cross} style={{ height: 20, width: 20, tintColor: colors.text }} />
-        </TouchableOpacity>
+        <GlassBackButton onPress={onBack} icon="close" iconSize={20} accessibilityLabel="Close" />
       </View>
 
       <CustomText

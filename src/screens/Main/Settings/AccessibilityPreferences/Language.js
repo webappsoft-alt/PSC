@@ -10,6 +10,7 @@ import Header from "../../../../components/Header";
 import Icons from "../../../../components/Icons";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
 import { LANGUAGES, languageOf } from "../../../../utils/languages";
+import useSettingsAccent from "../../../../hooks/useSettingsAccent";
 import { resolvePick } from "../../../../utils/pickerBus";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
 
@@ -17,7 +18,6 @@ const WHITE_4 = "rgba(255, 255, 255, 0.04)";
 const WHITE_32 = "rgba(255, 255, 255, 0.32)";
 const WHITE_48 = "rgba(255, 255, 255, 0.48)";
 const WHITE_64 = "rgba(255, 255, 255, 0.64)";
-const GOLD = "#A19375";
 
 /**
  * Figma Matching/Jobs › "App-language" (8276:9334). One screen for the app
@@ -28,15 +28,19 @@ const GOLD = "#A19375";
  * 14 −3% white 48% (gap 4) · 8 · list padding 14/0, rows split by 1pt white
  * 4% with 16 above and below: 16 round flag · 8 · name Medium 16 −0.5
  * (white 64%, white when picked) · 10 · native Regular 12 white 48% — 24
- * radio (white 32% / #A19375 checked).
+ * radio (white 32% / the account's plan accent when checked).
  */
 const Language = ({ route }) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const { userData } = useSelector((state) => state.users);
   const pickMode = !!route?.params?.pick;
+  // client (Nov 2026): the settings accent is the account's plan colour
+  const accent = useSettingsAccent();
   const [selected, setSelected] = useState(() =>
-    pickMode ? languageOf(route?.params?.value)?.code || null : languageOf(userData?.profile?.language)?.code || "en",
+    pickMode
+      ? languageOf(route?.params?.value)?.code || null
+      : languageOf(userData?.profile?.language)?.code || "en",
   );
   const [loading, setLoading] = useState(false);
 
@@ -57,16 +61,37 @@ const Language = ({ route }) => {
     if (loading || selected === lang.code) return;
     setSelected(lang.code);
     setLoading(true);
-    await updateProfilePreference(dispatch, userData, { language: lang.code }, "Language updated successfully");
+    await updateProfilePreference(
+      dispatch,
+      userData,
+      { language: lang.code },
+      "Language updated successfully",
+    );
     setLoading(false);
   };
 
   return (
-    <ScreenWrapper headerUnScrollable={() => <Header title="Language" />} scrollEnabled paddingHorizontal={12}>
+    <ScreenWrapper
+      headerUnScrollable={() => <Header title="App Language" textTransform="none" />}
+      scrollEnabled
+      paddingHorizontal={12}
+    >
       <View style={styles.body}>
         <View style={styles.info}>
-          <Icons family="MaterialSymbolsRounded" name="language" size={16} color={WHITE_48} />
-          <CustomText label="Select your language" fontSize={14} letterSpacing={-0.42} color={WHITE_48} marginTop={(16 - 19.6) / 2} marginBottom={(16 - 19.6) / 2} />
+          <Icons
+            family="MaterialSymbolsRounded"
+            name="language"
+            size={16}
+            color={WHITE_48}
+          />
+          <CustomText
+            label="Select your preferred app language"
+            fontSize={14}
+            letterSpacing={-0.42}
+            color={WHITE_48}
+            marginTop={(16 - 19.6) / 2}
+            marginBottom={(16 - 19.6) / 2}
+          />
         </View>
         <View style={styles.list}>
           {LANGUAGES.map((lang, i) => {
@@ -74,7 +99,11 @@ const Language = ({ route }) => {
             return (
               <View key={lang.code} style={styles.item}>
                 {i > 0 && <View style={styles.separator} />}
-                <TouchableOpacity activeOpacity={0.7} onPress={() => choose(lang)} style={styles.row}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => choose(lang)}
+                  style={styles.row}
+                >
                   <View style={styles.column}>
                     <View style={styles.nameRow}>
                       <FlagImage code={lang.flag} size={16} />
@@ -100,9 +129,11 @@ const Language = ({ route }) => {
                   </View>
                   <Icons
                     family="MaterialSymbolsRounded"
-                    name={on ? "radio_button_checked" : "radio_button_unchecked"}
+                    name={
+                      on ? "radio_button_checked" : "radio_button_unchecked"
+                    }
                     size={24}
-                    color={on ? GOLD : WHITE_32}
+                    color={on ? accent : WHITE_32}
                   />
                 </TouchableOpacity>
               </View>
@@ -123,7 +154,12 @@ const styles = StyleSheet.create({
   list: { paddingVertical: 14, gap: 16 },
   item: { gap: 16 },
   separator: { height: 1, backgroundColor: WHITE_4 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 54 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 54,
+  },
   column: { flex: 1, gap: 10 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 16 },
 });

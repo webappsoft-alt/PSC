@@ -16,6 +16,7 @@ import {
   setPlayingRadioId,
   setShowRadioPlayer,
   requestRadioPlay,
+  setRadioQueue,
 } from "../../../../store/reducer/playerSlice";
 import { COLORS } from "../../../../utils/COLORS";
 import moment from "moment";
@@ -33,13 +34,14 @@ const RadioCard = ({ data = [] }) => {
   const handlePlay = useCallback(
     async (item) => {
       try {
+        dispatch(setRadioQueue(data));
         dispatch(requestRadioPlay(item));
         post(`radio/${item._id}/play`);
       } catch (error) {
         console.log("Radio play error", error);
       }
     },
-    [dispatch],
+    [dispatch, data],
   );
 
   const handleStop = useCallback(() => {
@@ -117,6 +119,16 @@ const RadioCard = ({ data = [] }) => {
           const isNew =
             !!item?.createdAt &&
             moment().diff(moment(item.createdAt), "hours") < 24;
+          // Client (Nov 2026): the card line is the poster's display name
+          // (with their badge), not the radio title
+          const poster = item?.userId || {};
+          const posterName =
+            poster?.profile?.displayName ||
+            poster?.displayName ||
+            [poster?.firstName, poster?.lastName].filter(Boolean).join(" ") ||
+            poster?.username ||
+            item?.title ||
+            "PSC";
 
           return (
             <TouchableOpacity
@@ -213,7 +225,7 @@ const RadioCard = ({ data = [] }) => {
                     </View>
                     <View style={styles.titleLine}>
                       <CustomText
-                        label={item?.title || "Untitled"}
+                        label={posterName}
                         fontFamily={fonts.medium}
                         fontSize={14}
                         letterSpacing={-0.07}

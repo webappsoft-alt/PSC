@@ -25,6 +25,7 @@ import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
 import BottomSheetComponent from "../../../components/BottomSheetComponent";
 import CustomText from "../../../components/CustomText";
+import { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
@@ -806,7 +807,8 @@ const CommentScreen = ({ route }) => {
             /> */}
 
             <View style={[styles.inputWrapper, { overflow: "hidden" }]}>
-              {isDark && <Blur blurAmount={3} blurType="dark" />}
+              {/* Figma GLASS input (white 4%) — app-wide glass rule */}
+                  <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
               <TextInput
                 ref={inputRef}
                 value={commentText}
@@ -1097,7 +1099,6 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     minHeight: 48,
     maxHeight: 48,
     borderRadius: 99,
-    backgroundColor: colors.surfaceAlt,
     paddingLeft: 16,
     paddingRight: 12,
     paddingVertical: 8,

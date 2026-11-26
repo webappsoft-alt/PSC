@@ -21,6 +21,7 @@ const TextStep = forwardRef(
   (
     {
       title,
+      label,
       placeholder,
       initialValue = "",
       hints = [],
@@ -54,6 +55,7 @@ const TextStep = forwardRef(
       <View>
         <AuthStepTitle label={title} />
         <AuthTextField
+          label={label}
           value={value}
           onChangeText={(t) => {
             setValue(t);

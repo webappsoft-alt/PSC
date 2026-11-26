@@ -1,100 +1,134 @@
-import { useState, useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import Divider from "../../../../components/Divider";
+
 import Header from "../../../../components/Header";
+import Icons from "../../../../components/Icons";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
-import { COLORS } from "../../../../utils/COLORS";
-import ToggleCard from "../molecules/ToggleCard";
+import useSettingsAccent from "../../../../hooks/useSettingsAccent";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
+import { PreferenceList, PreferenceRow } from "../molecules/PreferenceList";
+
+/**
+ * Figma Time-zone (2268:3383) — the 64-tall line rows. The first row is the
+ * device's own zone, marked with the 16 location pin; the rest are the
+ * Figma's offsets with their reference cities.
+ */
+const ZONES = [
+  { value: "UTC+0", cities: "London, Lisbon, Accra", offset: 0 },
+  { value: "UTC+1", cities: "Berlin, Paris, Rome", offset: 60 },
+  { value: "UTC+2", cities: "Athens, Bucharest, Cairo", offset: 120 },
+  { value: "UTC+3", cities: "Moscow, Istanbul, Nairobi", offset: 180 },
+  { value: "UTC+5:30", cities: "New Delhi, Mumbai", offset: 330 },
+  { value: "UTC+8", cities: "Beijing, Singapore, Perth", offset: 480 },
+  { value: "UTC+9", cities: "Tokyo, Seoul", offset: 540 },
+  { value: "UTC+10", cities: "Sydney, Melbourne", offset: 600 },
+  { value: "UTC-8", cities: "Los Angeles, Vancouver", offset: -480 },
+  { value: "UTC-5", cities: "New York, Toronto, Lima", offset: -300 },
+  { value: "UTC-3", cities: "São Paulo, Buenos Aires", offset: -180 },
+  { value: "UTC+12", cities: "Auckland, Wellington", offset: 720 },
+  { value: "UTC+14", cities: "Kiritimati (Christmas Island, Kiribati)", offset: 840 },
+];
+
+/** "Karachi" from "Asia/Karachi" — the device's own zone, never invented. */
+const deviceCity = () => {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const city = zone.split("/").pop();
+    return city ? city.replace(/_/g, " ") : "";
+  } catch (e) {
+    return "";
+  }
+};
+
+/** "UTC+5:30" for the device's current offset. */
+const deviceOffsetLabel = () => {
+  const minutes = -new Date().getTimezoneOffset();
+  const sign = minutes < 0 ? "-" : "+";
+  const abs = Math.abs(minutes);
+  const hours = Math.floor(abs / 60);
+  const rest = abs % 60;
+  return `UTC${sign}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
+};
 
 const TimeZone = () => {
   const dispatch = useDispatch();
+  const accent = useSettingsAccent();
   const { userData } = useSelector((state) => state.users);
-  const [selectedTimeZone, setSelectedTimeZone] = useState("UTC");
+  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const timeZones = [
-    {
-      id: "1",
-      name: "UTC",
-      subtitle: "Coordinated Universal Time (UTC+00:00)",
-    },
-    { id: "2", name: "GMT", subtitle: "Greenwich Mean Time (UTC+00:00)" },
-    { id: "3", name: "EST", subtitle: "Eastern Standard Time (UTC-05:00)" },
-    { id: "4", name: "CST", subtitle: "Central Standard Time (UTC-06:00)" },
-    { id: "5", name: "MST", subtitle: "Mountain Standard Time (UTC-07:00)" },
-    { id: "6", name: "PST", subtitle: "Pacific Standard Time (UTC-08:00)" },
-    { id: "7", name: "AKST", subtitle: "Alaska Standard Time (UTC-09:00)" },
-    { id: "8", name: "HST", subtitle: "Hawaii Standard Time (UTC-10:00)" },
-    { id: "9", name: "CET", subtitle: "Central European Time (UTC+01:00)" },
-    { id: "10", name: "EET", subtitle: "Eastern European Time (UTC+02:00)" },
-    { id: "11", name: "MSK", subtitle: "Moscow Standard Time (UTC+03:00)" },
-    { id: "12", name: "GST", subtitle: "Gulf Standard Time (UTC+04:00)" },
-    { id: "13", name: "PKT", subtitle: "Pakistan Standard Time (UTC+05:00)" },
-    { id: "14", name: "IST", subtitle: "India Standard Time (UTC+05:30)" },
-    { id: "15", name: "BST", subtitle: "Bangladesh Standard Time (UTC+06:00)" },
-    { id: "16", name: "ICT", subtitle: "Indochina Time (UTC+07:00)" },
-    {
-      id: "17",
-      name: "CST (China)",
-      subtitle: "China Standard Time (UTC+08:00)",
-    },
-    { id: "18", name: "JST", subtitle: "Japan Standard Time (UTC+09:00)" },
-    {
-      id: "19",
-      name: "AEST",
-      subtitle: "Australian Eastern Standard Time (UTC+10:00)",
-    },
-    {
-      id: "20",
-      name: "NZST",
-      subtitle: "New Zealand Standard Time (UTC+12:00)",
-    },
-  ];
+  const current = useMemo(() => {
+    const minutes = -new Date().getTimezoneOffset();
+    const match = ZONES.find((z) => z.offset === minutes);
+    return {
+      value: match?.value || deviceOffsetLabel(),
+      cities: match?.cities || deviceCity(),
+    };
+  }, []);
+
+  // the device's zone leads the list and is never repeated below it
+  const rest = useMemo(
+    () => ZONES.filter((z) => z.value !== current.value),
+    [current.value],
+  );
 
   useEffect(() => {
-    if (userData?.profile?.timezone) {
-      setSelectedTimeZone(userData.profile.timezone);
-    }
-  }, [userData]);
+    // profiles saved before this list existed hold "UTC" or an abbreviation
+    // like "PKT": anything that isn't one of the rows falls back to the
+    // device's own zone so a row is always selected.
+    const stored = userData?.profile?.timezone;
+    const known =
+      stored === current.value || ZONES.some((z) => z.value === stored);
+    setSelected(known ? stored : current.value);
+  }, [userData?.profile?.timezone, current.value]);
 
-  const handleTimeZoneChange = async (timeZone) => {
-    if (loading || selectedTimeZone === timeZone) return;
-    setSelectedTimeZone(timeZone);
+  const choose = async (value) => {
+    if (loading || selected === value) return;
+    setSelected(value);
     setLoading(true);
     await updateProfilePreference(
       dispatch,
       userData,
-      { timezone: timeZone },
-      "Timezone updated successfully"
+      { timezone: value },
+      "Timezone updated successfully",
     );
     setLoading(false);
   };
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title={"Time Zone"} />}
-      scrollEnabled={true}
-      paddingHorizontal={0.1}
+      headerUnScrollable={() => <Header title={"Time-zone"} textTransform="none" />}
+      scrollEnabled
+      paddingHorizontal={0}
     >
-      <Divider thickness={4} marginVertical={0.1} />
-      {timeZones.map((zone, index) => (
-        <ToggleCard
-          key={zone.id}
-          title={zone.name}
-          subtitle={zone.subtitle}
-          value={selectedTimeZone === zone.name}
-          onPress={() => handleTimeZoneChange(zone.name)}
-          isBorder={true}
-          isOption={true}
-          marginBottom={index === timeZones.length - 1 ? 40 : 0}
+      <PreferenceList marginBottom={40}>
+        <PreferenceRow
+          key={current.value}
+          title={`Current Timezone (${current.value})`}
+          subtitle={current.cities}
+          leading={
+            <Icons
+              family="MaterialSymbolsRoundedFilled"
+              name="location_on"
+              size={16}
+              color={accent}
+            />
+          }
+          selected={selected === current.value}
+          onPress={() => choose(current.value)}
         />
-      ))}
+        {rest.map((zone) => (
+          <PreferenceRow
+            key={zone.value}
+            title={zone.value}
+            subtitle={zone.cities}
+            selected={selected === zone.value}
+            onPress={() => choose(zone.value)}
+          />
+        ))}
+      </PreferenceList>
     </ScreenWrapper>
   );
 };
 
 export default TimeZone;
-
-const styles = StyleSheet.create({});

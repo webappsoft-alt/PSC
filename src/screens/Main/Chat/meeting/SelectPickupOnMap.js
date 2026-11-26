@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
-import GlassBackButton from "../../../../components/GlassBackButton";
+import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { reverseGeocode } from "../../../../utils/LocationUtils";
@@ -83,13 +83,12 @@ const SelectPickupOnMap = () => {
 
       {/* header */}
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.background }]}>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.goBack()} style={[styles.search, { backgroundColor: tint(0.04) }]}>
+        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.goBack()} style={styles.search}>
+          <GlassSurface />
           <Icons family="MaterialSymbolsRounded" name="search" size={24} color={tint(0.64)} />
           <CustomText label="Search your city" fontSize={16} fontFamily={fonts.medium} color={tint(0.48)} containerStyle={{ flex: 1 }} />
         </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()} style={[styles.cancel, { backgroundColor: tint(0.04) }]}>
-          <Icons family="MaterialSymbolsRounded" name="close" size={20} color={tint(0.64)} />
-        </TouchableOpacity>
+        <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
       </View>
 
       {/* bottom panel */}

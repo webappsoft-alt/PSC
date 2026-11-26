@@ -154,6 +154,7 @@ const Email = forwardRef(
 
       {isEmail ? (
         <AuthTextField
+          label="EMAIL"
           value={email}
           onChangeText={(t) => {
             setEmail(t);

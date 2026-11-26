@@ -22,6 +22,7 @@ import {
 } from "../../../services/radioApi";
 import {
   requestRadioPlay,
+  setRadioQueue,
   setAudioUrl,
   setPlayerSuppressed,
   setPlaying,
@@ -138,6 +139,7 @@ const RadioDetail = () => {
     (item) => {
       if (!item?._id || !item?.audio) return;
       // always (re)starts the stream, also when this URL is already loaded
+      if (list.length) dispatch(setRadioQueue(list));
       dispatch(requestRadioPlay(item));
       playRadio(item._id)
         .then((res) => {
@@ -152,8 +154,19 @@ const RadioDetail = () => {
         })
         .catch(() => {});
     },
-    [dispatch],
+    [dispatch, list],
   );
+
+  // lock-screen previous / next (PlayerCard) moved playback to another radio
+  // of this list while the page was open: follow it
+  useEffect(() => {
+    if (!playingRadioId || playingRadioId === radio?._id) return;
+    const next = list.find((r) => r?._id === playingRadioId);
+    if (!next) return;
+    autoStarted.current = next._id;
+    setRadio(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingRadioId]);
 
   // opening the page plays it; the one already playing keeps going, the one
   // paused in the mini player resumes

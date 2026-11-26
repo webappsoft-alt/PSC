@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, LayoutAnimation, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import GlassBackButton from "../../../components/GlassBackButton";
@@ -12,7 +12,7 @@ import TagResults from "./molecules/TagResults";
 import TopicChips from "./molecules/TopicChips";
 import { useNavigation } from "@react-navigation/native";
 import { get } from "../../../services/ApiRequest";
-import { normalizeTag, TOPIC_SUBCATEGORIES } from "../../../utils/feedTags";
+import { normalizeTag } from "../../../utils/feedTags";
 
 const W48 = "rgba(255, 255, 255, 0.48)";
 const W64 = "rgba(255, 255, 255, 0.64)";
@@ -25,39 +25,62 @@ const SEARCH_OUTLINE = [
 ];
 
 /**
- * Rotating search suggestions for the picked topic (client): the topic's
- * latest trends (#tags), individuals, companies, events and sub-topics —
- * all from the backend, interleaved so each kind comes up in turn.
+ * Rotating search suggestions for the picked topic (client, Nov 23):
+ * "whatever is currently happening" — Elon Musk, French election… — i.e.
+ * the topic's trending #tags, the active elections and upcoming events,
+ * never the topic's sub-categories ("UI/UX"). When the backend has nothing
+ * (or is unreachable) a small set of current-affairs examples per topic is
+ * shown instead, so the pill never reads like a skills field.
  */
+const FALLBACK_SUGGESTIONS = {
+  Technology: ["Elon Musk", "Nvidia", "OpenAI", "iPhone"],
+  Politics: ["French election", "Emmanuel Macron", "Donald Trump", "European Union"],
+  Finance: ["Nasdaq", "Bitcoin", "Federal Reserve", "Wall Street"],
+  Travel: ["Paris", "Tokyo", "Dubai", "New York"],
+  Sports: ["Champions League", "NBA", "Formula 1", "Roland-Garros"],
+  Automotive: ["Tesla", "Ferrari", "Porsche", "Formula 1"],
+  Music: ["Taylor Swift", "Coachella", "Drake", "Grammy Awards"],
+  Entertainment: ["Netflix", "Cannes Festival", "Marvel", "Oscars"],
+  Fashion: ["Paris Fashion Week", "Louis Vuitton", "Zara", "Met Gala"],
+  Animals: ["Wildlife", "Dogs", "Cats", "Zoo"],
+  Food: ["Michelin", "Street food", "Vegan", "Sushi"],
+  Gaming: ["GTA VI", "PlayStation", "Nintendo", "Esports"],
+  Education: ["Harvard", "Scholarships", "Erasmus", "AI courses"],
+  Health: ["Mental health", "WHO", "Fitness", "Nutrition"],
+};
+const GENERIC_SUGGESTIONS = ["Elon Musk", "French election", "Champions League", "Nvidia"];
+
 const useSearchSuggestions = (topic) => {
   const [items, setItems] = useState([]);
   useEffect(() => {
     let alive = true;
     const t = encodeURIComponent(topic || "");
+    const fallback = FALLBACK_SUGGESTIONS[topic] || GENERIC_SUGGESTIONS;
+    setItems(fallback);
     Promise.all([
       get(`hashtag/top?limit=6${topic ? `&topic=${t}` : ""}`).catch(() => null),
-      get(`relationships/search-people?q=&page=1&limit=20${topic ? `&topic=${t}` : ""}`).catch(() => null),
+      get("elections/active").catch(() => null),
       get(`events?limit=6${topic ? `&category=${t}` : ""}`).catch(() => null),
-    ]).then(([tags, people, events]) => {
+    ]).then(([tags, elections, events]) => {
       if (!alive) return;
       const trends = (tags?.data?.data?.hashtags || [])
         .map((h) => (h?.tag ? `#${h.tag}` : null))
         .filter(Boolean);
-      const users = people?.data?.data?.items || [];
-      const nameOf = (u) => [u.firstName, u.lastName].filter(Boolean).join(" ") || u.username;
-      const individuals = users.filter((u) => u.role !== "company").map(nameOf).filter(Boolean);
-      const companies = users.filter((u) => u.role === "company").map(nameOf).filter(Boolean);
+      const electionList = Array.isArray(elections?.data?.data) ? elections.data.data : [];
+      const electionNames = electionList
+        .map((e) => e?.shortTitle || e?.title)
+        .filter(Boolean);
       const eventList = Array.isArray(events?.data?.data) ? events.data.data : [];
       const eventNames = eventList.map((e) => e?.eventName || e?.title).filter(Boolean);
-      const subTopics = TOPIC_SUBCATEGORIES[topic] || (topic ? [topic] : []);
-      const lists = [trends, individuals, companies, eventNames, subTopics];
+      const lists = [trends, electionNames, eventNames];
       const mixed = [];
       for (let i = 0; i < 6; i += 1) {
         lists.forEach((l) => {
           if (l[i]) mixed.push(l[i]);
         });
       }
-      setItems([...new Set(mixed)]);
+      const live = [...new Set(mixed)];
+      setItems(live.length ? live : fallback);
     });
     return () => {
       alive = false;
@@ -103,6 +126,41 @@ const SearchScreen = ({ route }) => {
   const explore = globalPeople && !typed;
   const tagQuery = useMemo(() => normalizeTag(searchQuery), [searchQuery]);
 
+  // Raycast "home → search" transition (client reference): on open the pill
+  // grows from the 40 search circle of the header it came from to the full
+  // row while the close button and the chips settle in; explore ↔ typing
+  // reshapes the pill smoothly instead of snapping
+  const open = useRef(new Animated.Value(0)).current;
+  const [rowW, setRowW] = useState(0);
+  useEffect(() => {
+    Animated.timing(open, {
+      toValue: 1,
+      duration: 420,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: false,
+    }).start();
+  }, [open]);
+  const firstShape = useRef(true);
+  useEffect(() => {
+    if (firstShape.current) {
+      firstShape.current = false;
+      return;
+    }
+    LayoutAnimation.configureNext({
+      duration: 260,
+      create: { type: "easeInEaseOut", property: "opacity" },
+      update: { type: "easeInEaseOut" },
+      delete: { type: "easeInEaseOut", property: "opacity" },
+    });
+  }, [explore]);
+  const pillWidth = rowW
+    ? open.interpolate({ inputRange: [0, 1], outputRange: [44, Math.max(44, rowW - 48)] })
+    : undefined;
+  const settle = {
+    opacity: open,
+    transform: [{ translateY: open.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+  };
+
   return (
     <ScreenWrapper
       paddingHorizontal={0.1}
@@ -116,8 +174,8 @@ const SearchScreen = ({ route }) => {
         // pill 40 (padding L16 R10, gap 4, no icon, Medium 14 −4%, `cancel`
         // 20 white 64%) · close (white 64%) · Posts / People
         <View style={[styles.header, { gap: explore ? 12 : 8 }]}>
-          <View style={styles.fieldRow}>
-            <View style={styles.grow}>
+          <View style={styles.fieldRow} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
+            <Animated.View style={[styles.grow, pillWidth ? { width: pillWidth, flex: 0 } : null]}>
               {/* one element for both states: swapping it would remount
                   the TextInput and drop the keyboard on the first letter */}
               <SearchPill
@@ -139,7 +197,8 @@ const SearchScreen = ({ route }) => {
                 clearSize={explore ? 22 : 20}
                 clearColor={explore ? W48 : W64}
               />
-            </View>
+            </Animated.View>
+            <Animated.View style={{ opacity: open, transform: [{ scale: open }] }}>
             <GlassBackButton
               icon="close"
               iconSize={20}
@@ -148,8 +207,10 @@ const SearchScreen = ({ route }) => {
               onPress={() => navigation.goBack()}
               accessibilityLabel="Close"
             />
+            </Animated.View>
           </View>
           {explore ? (
+            <Animated.View style={settle}>
             <TopicChips
               topics={TAB_NAMES}
               value={postTopic}
@@ -159,6 +220,7 @@ const SearchScreen = ({ route }) => {
               paddingHorizontal={12}
               style={styles.chipsBleed}
             />
+            </Animated.View>
           ) : (
             !targetUserId && (
               <TopTab

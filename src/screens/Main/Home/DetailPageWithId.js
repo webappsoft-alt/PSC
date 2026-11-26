@@ -22,7 +22,7 @@ import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
+import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -1012,7 +1012,8 @@ const DetailPageWithId = ({ route }) => {
                   style={{ height: 44, width: 44, marginRight: 6 }}
                 />
                 <View style={[styles.inputWrapper, { overflow: "hidden" }]}>
-                  {isDark && <Blur blurAmount={3} blurType="dark" />}
+                  {/* Figma GLASS input (white 4%) — app-wide glass rule */}
+                  <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
                   <TextInput
                     ref={inputRef}
                     value={commentText}
@@ -1097,8 +1098,10 @@ const DetailPageWithId = ({ route }) => {
               <BlurView
                 style={{
                   position: "absolute",
-                  height: 125,
-                  bottom: -30,
+                  // Figma Frame 44: the bar's background starts 13 above
+                  // the input (container pad 8 → −5), down past the bottom
+                  top: -5,
+                  bottom: -60, // the container floats 20 above the screen bottom
                   zIndex: -1,
                   width: "120%",
                   left: -10,
@@ -1342,7 +1345,6 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     minHeight: 48,
     maxHeight: 48,
     borderRadius: 99,
-    backgroundColor: colors.surfaceAlt,
     paddingLeft: 16,
     paddingRight: 12,
     paddingVertical: 8,

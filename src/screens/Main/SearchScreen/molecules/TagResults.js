@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import {
   ScreenFlatList,
   ScreenHeaderSpacer,
@@ -114,9 +115,7 @@ const TagResults = ({ query, isActive }) => {
         </View>
       )}
       ListEmptyComponent={
-        <View style={styles.empty}>
-          <CustomText label="No tags found" fontFamily={fonts.medium} color={W64} />
-        </View>
+        <EmptyState icon="tag" title="No Tags" subtitle="No tag matches this search." />
       }
       style={styles.list}
       contentContainerStyle={styles.content}

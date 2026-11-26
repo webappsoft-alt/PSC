@@ -3,6 +3,7 @@ import { Animated, ScrollView, StyleSheet, TouchableOpacity, View } from "react-
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import ImageFast from "../../../../components/ImageFast";
 import UserBadge from "../../../../components/UserBadge";
 import { useTheme } from "../../../../contexts/ThemeContext";
@@ -108,12 +109,11 @@ const MentionList = ({ query, onSelect, onClose, maxVisibleRows, extraPeople }) 
       {loading && shown.length === 0 ? (
         [0, 1, 2].map((i) => <RowSkeleton key={i} colors={colors} />)
       ) : shown.length === 0 ? (
-        <CustomText
-          label="No results found"
-          fontSize={14}
-          color={colors.textSecondary}
-          textAlign="center"
-          marginVertical={16}
+        <EmptyState
+          compact
+          icon="person_search"
+          title="No Results"
+          subtitle="Nobody matches this name yet."
         />
       ) : (
         // card (chat): everyone matching, scrolling past `maxVisibleRows`

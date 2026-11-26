@@ -83,6 +83,13 @@ export default function ProgressiveBlur({
           blurType={blurType}
           progressiveDirection={edgeKey}
           progressiveStart={0}
+          // blur only (patched BlurView): the material's own tint layer is
+          // NOT covered by the progressive ramp, so it drew a flat grey /
+          // coloured band that stopped dead at the view's edge — the hard
+          // line under the Event Detail header. Screens add their own tint
+          // gradient on top, as HeaderProgressiveBlur does.
+          tintFree
+          overlayColor="transparent"
           style={StyleSheet.absoluteFill}
         />
       ) : (

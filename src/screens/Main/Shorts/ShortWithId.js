@@ -32,6 +32,8 @@ import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
 import BottomSheetComponent from "../../../components/BottomSheetComponent";
 import CustomText from "../../../components/CustomText";
+import { ToastMessage } from "../../../utils/ToastMessage";
+import { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -1085,6 +1087,7 @@ const ShortWithId = () => {
                   style={{ height: 40, width: 40, marginRight: 8 }}
                 />
                 <View style={styles.commentInputContainer}>
+                  <GlassSurface />
                   <TextInput
                     ref={commentInputRef}
                     value={commentText}
@@ -1379,8 +1382,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderRadius: 25,
+    borderRadius: 100,
     paddingHorizontal: 15,
     height: 45,
     marginRight: 10,

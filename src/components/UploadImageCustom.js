@@ -197,14 +197,18 @@ const UploadImageCustom = ({
     try {
       setImageModal(false);
       setTimeout(async () => {
+        // Client (Nov 2026): pick several pictures at once
         const result = await openPicker({
           mediaType: "any",
           quality: 0.8,
+          multiple: true,
+          maxFiles: 10,
         });
 
-        if (result.path) {
-          handleChange(result);
-        }
+        const picked = Array.isArray(result) ? result : result ? [result] : [];
+        const files = picked.filter((f) => f?.path);
+        if (files.length === 1) handleChange(files[0]);
+        else if (files.length > 1) handleChange(files);
       }, 1000);
     } catch (error) {
       console.log("takePhotoFromLibrary error", error);

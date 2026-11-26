@@ -12,6 +12,7 @@ import LottieView from "lottie-react-native";
 import { patch, put } from "../../../../services/ApiRequest";
 
 import CustomText from "../../../../components/CustomText";
+import EmptyState from "../../../../components/EmptyState";
 import Icons from "../../../../components/Icons";
 
 import fonts from "../../../../assets/fonts";
@@ -82,7 +83,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
               <CustomText
                 label={item?.user?.firstName}
                 fontSize={14}
-                lineHeight={18}
                 letterSpacing={-0.07}
                 color={colors.text}
                 fontFamily={fonts.medium}
@@ -100,17 +100,22 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
                 <CustomText
                   label={item?.user?.username?.toLowerCase()}
                   fontSize={12}
-                  lineHeight={16}
                   letterSpacing={-0.06}
                   color={GRAY_COLOR}
                 />
               </View>
               {item?.isAuthor && (
-                <CustomText
-                  label="❤️ By author"
-                  fontSize={12}
-                  color={colors.text}
-                />
+                // Figma: favorite 10 #EE1045 + "By author" Medium 10 −1%
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Icons family="MaterialSymbolsRoundedFilled" name="favorite" size={10} color="#EE1045" />
+                  <CustomText
+                    label="By author"
+                    fontSize={10}
+                    letterSpacing={-0.1}
+                    fontFamily={fonts.medium}
+                    color={colors.text}
+                  />
+                </View>
               )}
             </View>
           </View>
@@ -122,7 +127,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
           <CustomText
             label={moment(item?.createdAt).fromNow()}
             fontSize={12}
-            lineHeight={16}
             letterSpacing={-0.06}
             color={GRAY_COLOR}
           />
@@ -179,7 +183,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
         <CustomText
           label={item.comment}
           fontSize={14}
-          lineHeight={20}
           letterSpacing={-0.14}
           color={colors.text}
           marginTop={8}
@@ -189,7 +192,7 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
       {/* Action Row or Posting Status */}
       {item?.isPosting ? (
         <CustomText
-          label="posting..."
+          label="Posting..."
           fontSize={12}
           color={colors.textSecondary}
           marginTop={4}
@@ -202,7 +205,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
             <CustomText
               label="Reply"
               fontSize={14}
-              lineHeight={20}
               letterSpacing={-0.14}
               color={GRAY_COLOR}
               marginBottom={8}
@@ -233,7 +235,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
                     item.stats?.likes == 1 ? "" : "s"
                   }`}
                   fontSize={12}
-                  lineHeight={16}
                   letterSpacing={-0.12}
                   color={isLiked ? COLORS.red : colors.text}
                   marginLeft={4}
@@ -255,7 +256,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
                 <CustomText
                   label={`${(item?.stats?.replies || 0).toLocaleString()} replies`}
                   fontSize={12}
-                  lineHeight={16}
                   letterSpacing={-0.12}
                   color={colors.text}
                   fontFamily={fonts.medium}
@@ -268,7 +268,6 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
             <CustomText
               label="Report"
               fontSize={12}
-              lineHeight={16}
               letterSpacing={-0.06}
               color={GRAY_COLOR}
               onPress={() => onLongPress(item)}
@@ -372,7 +371,7 @@ const ReplyItem = ({ item, onReply, onLike, userData }) => {
 
       {item?.isPosting ? (
         <CustomText
-          label="posting..."
+          label="Posting..."
           fontSize={11}
           color={colors.textSecondary}
           marginTop={4}
@@ -538,7 +537,6 @@ const CommentModal = ({
               <CustomText
                 label={name}
                 fontSize={12}
-                lineHeight={16}
                 fontFamily={fonts.medium}
                 color={active ? colors.text : GRAY_COLOR}
               />
@@ -578,13 +576,11 @@ const CommentModal = ({
                 ))}
               </View>
             ) : (
-              <View style={{ paddingVertical: 40, alignItems: "center" }}>
-                <CustomText
-                  label="No comments yet"
-                  fontSize={16}
-                  color={colors.textSecondary}
-                />
-              </View>
+              <EmptyState
+                icon="forum"
+                title="No Comments"
+                subtitle="Be the first to comment."
+              />
             )
           }
         />
@@ -618,13 +614,11 @@ const CommentModal = ({
                 ))}
               </View>
             ) : (
-              <View style={{ paddingVertical: 40, alignItems: "center" }}>
-                <CustomText
-                  label="No comments yet"
-                  fontSize={16}
-                  color={colors.textSecondary}
-                />
-              </View>
+              <EmptyState
+                icon="forum"
+                title="No Comments"
+                subtitle="Be the first to comment."
+              />
             )
           }
         />

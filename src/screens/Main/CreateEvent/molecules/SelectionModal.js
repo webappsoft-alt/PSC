@@ -1,3 +1,4 @@
+import GlassBackButton from "../../../../components/GlassBackButton";
 import {
   FlatList,
   Image,
@@ -124,16 +125,7 @@ const SelectionModal = ({
             fontFamily={fonts.semiBold}
             lineHeight={24 * 1.4}
           />
-          <TouchableOpacity
-            style={styles.iconContainer}
-            activeOpacity={0.8}
-            onPress={onModalClose}
-          >
-            <Image
-              source={Images.cross}
-              style={{ height: 18, width: 18, tintColor: colors.iconMuted }}
-            />
-          </TouchableOpacity>
+          <GlassBackButton onPress={onModalClose} icon="close" iconSize={20} accessibilityLabel="Close" />
         </View>
 
         <CustomText

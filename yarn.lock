@@ -4786,6 +4786,7 @@ __metadata:
     react-native-video: "npm:^6.16.1"
     react-native-video-player: "npm:^0.16.3"
     react-native-vision-camera: "npm:^4.7.2"
+    react-native-volume-manager: "npm:^2.2.0"
     react-native-webview: "npm:^13.16.0"
     react-phone-number-input: "npm:^3.4.12"
     react-redux: "npm:^9.2.0"
@@ -11290,6 +11291,16 @@ __metadata:
     react-native-worklets-core:
       optional: true
   checksum: 10c0/46001037f4f9a85e75c023e5082b137c179fd520741e088009d217f0a6eaf3a819b9784ae68aced95fa70c3345346c79dd2ee70bc04cfd811c7eefeda675cab2
+  languageName: node
+  linkType: hard
+
+"react-native-volume-manager@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "react-native-volume-manager@npm:2.2.0"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/8807b4c10a1cf091417d8c0fcc2bf86f58dba2ab42b1508337548ae4ff7e0682410cb230ac53430148d6f01aaa70af357a32ca41b64deee96ce1bde01abace47
   languageName: node
   linkType: hard
 

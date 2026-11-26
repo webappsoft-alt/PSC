@@ -41,6 +41,9 @@ import AnimatedSplash from "./src/components/AnimatedSplash";
 import UploadProgress from "./src/components/UploadProgress";
 import InAppNotification from "./src/components/InAppNotification";
 import { useNotificationNavigation } from "./src/hooks/useNotificationNavigation";
+import { useVolumeButtonUnmute } from "./src/hooks/useVolumeButtonUnmute";
+// sentence-case relative times ("A few seconds ago") app-wide
+import "./src/utils/momentLocale";
 import { ensureVideoSdkRegistered } from "./src/services/videosdk";
 
 import { navigationRef } from "./src/navigation/navigationRef";
@@ -128,6 +131,14 @@ const queryClient = new QueryClient();
 const UploadProgressWrapper = () => {
   const { uploadProgressRef } = useUpload();
   return <UploadProgress ref={uploadProgressRef} />;
+};
+
+// Viral: post videos start muted when the phone volume is 0, and the hardware
+// volume-up button unmutes them. Needs the Redux store, so it is rendered
+// inside <Provider>/<PersistGate> (AppContent itself sits above the Provider).
+const VolumeButtonBridge = () => {
+  useVolumeButtonUnmute();
+  return null;
 };
 
 const AppContent = () => {
@@ -349,6 +360,7 @@ const AppContent = () => {
           />
           <Provider store={store}>
             <PersistGate loading={null} persistor={persistor}>
+              <VolumeButtonBridge />
               <GestureHandlerRootView style={{ flex: 1 }}>
                 <SocketProvider>
                   <CreateCameraProvider>

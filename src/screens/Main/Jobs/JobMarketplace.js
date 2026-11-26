@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, memo } from "react";
 import { ActivityIndicator, Dimensions, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -13,7 +13,7 @@ import ScreenWrapper, {
   ScreenHeaderInsetConsumer,
   ScreenHeaderSpacer,
 } from "../../../components/ScreenWrapper";
-import { useTabBarVisibility } from "../../../navigation/TabStack";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import { get } from "../../../services/ApiRequest";
 import { setJobFilters } from "../../../store/reducer/MatchingSlice";
 import { JOB_STATUS_FILTERS, JOB_TOPICS, countJobFilters, jobFilterParams, resolveJobFilters } from "../../../utils/career";
@@ -81,7 +81,7 @@ const HeaderIcon = ({ name, size, onPress, dot, family = "MaterialSymbolsRounded
  * chips (gap 6). Filters: Figma "Filters-Job-Marketplace" sheet.
  */
 const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
-  const { reportPageEdges } = useTabBarVisibility();
+  const { reportPageEdges } = useTabBarActions();
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const location = useSelector((state) => state.users.location);
@@ -342,7 +342,9 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
   );
 };
 
-export default JobMarketplace;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(JobMarketplace);
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },

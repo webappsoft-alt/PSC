@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSelector } from "react-redux";
 import fonts from "../../../../assets/fonts";
+import { COUNTRIES } from "../../../../utils/COUNTRIES";
 import GradientBorder from "../../../../components/GradientBorder";
 import CustomText from "../../../../components/CustomText";
 import FlagImage from "../../../../components/FlagImage";
@@ -114,15 +115,20 @@ const Dot = ({ top = 2, right = 2 }) => (
   />
 );
 
-// Figma: "Los Angeles, CA" — city + short region (shared with the Jobs tab)
+// Client (Nov 2026): "City, CC (country code)" — e.g. "Carouge, CH", never
+// the region ("Annemasse, Auvergne…"). Shared with the Jobs tab.
+const countryCodeOf = (location) => {
+  const code = (location?.countryCode || "").toString().trim();
+  if (/^[A-Za-z]{2}$/.test(code)) return code.toUpperCase();
+  const name = (location?.country || "").toString().trim().toLowerCase();
+  if (!name) return "";
+  const hit = COUNTRIES.find((c) => c.name.toLowerCase() === name);
+  return hit?.code || "";
+};
 export const feedLocationLabel = (location) => {
-  const region =
-    US_STATE_ABBR[location?.state] ||
-    (location?.countryCode === "US"
-      ? location?.state
-      : location?.countryCode || location?.state || location?.country);
+  const cc = countryCodeOf(location);
   return location?.city
-    ? `${location.city}${region ? `, ${region}` : ""}`
+    ? `${location.city}${cc ? `, ${cc}` : ""}`
     : "Set location";
 };
 
@@ -518,9 +524,10 @@ const FeedHeader = ({
                 fontStyle="italic"
                 letterSpacing={-0.56}
                 color={active ? "#121212" : COLORS.gray64}
-                // italic overhang: the last glyph leans past its box, so the
-                // text gets 2pt of its own room (chip padding drops to 6)
-                containerStyle={styles.italicRoom}
+                // italic overhang: the last glyph leans past its measured box
+                // and the Text layer clips at its own bounds, so the room
+                // must be inside the Text itself (chip padding drops to 6)
+                textStyle={styles.italicRoom}
               />
             </TouchableOpacity>
           );
@@ -669,5 +676,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   electionChip: { flexDirection: "row", gap: 4, paddingRight: 6, overflow: "hidden" },
-  italicRoom: { paddingRight: 2 },
+  italicRoom: { paddingRight: 3 },
 });

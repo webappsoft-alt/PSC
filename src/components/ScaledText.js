@@ -3,8 +3,8 @@ import { Text as RNText, StyleSheet } from 'react-native';
 import { useFontScale } from '../contexts/FontScaleContext';
 
 const ScaledText = React.forwardRef((props, ref) => {
-  const { isLargeTextEnabled } = useFontScale();
-  const scale = isLargeTextEnabled ? 1.25 : 1;
+  const { isLargeTextEnabled, fontScale } = useFontScale();
+  const scale = fontScale ?? (isLargeTextEnabled ? 1.25 : 1);
 
   // If scaling is disabled, avoid unnecessary style merging
   if (scale === 1) {

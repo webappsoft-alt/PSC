@@ -8,7 +8,7 @@
  * Figma gap next to a text is converted with capTop()/belowBase() below instead
  * of being copied 1:1 — that is what keeps the spacing identical on device.
  */
-import { forwardRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -20,6 +20,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 
 import CustomText from "../CustomText";
@@ -307,6 +314,8 @@ export const AuthHint = ({
   );
 };
 
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+
 /* ------------------------------------------------------------------------- */
 /* Fields                                                                     */
 /* ------------------------------------------------------------------------- */
@@ -345,29 +354,79 @@ export const AuthTextField = forwardRef(
       minHeight = 132,
       // fixed text before the value (e.g. "@" on the username field)
       prefix,
+      // overrides the resting (empty, unfocused) floating-label text,
+      // which defaults to the label in sentence case
+      restingLabel,
     },
     ref,
   ) => {
     const p = useAuthPalette();
     const [hidden, setHidden] = useState(true);
+    const [focused, setFocused] = useState(false);
+    const innerRef = useRef(null);
     const labeled = !!label;
     const hasError = !!error;
+    const hasValue = !!(value && String(value).length);
     const valueColor = hasError ? p.error : p.text;
-    const family = valueFamily || (labeled ? fonts.medium : fonts.regular);
-    const letterSpacing = labeled ? 0 : ls(-3, 16);
+    // Figma: typed value Medium 16 / 0%, placeholder Regular 16 / -3% 48%.
+    const family = valueFamily || (hasValue ? fonts.medium : fonts.regular);
+    const letterSpacing = hasValue ? 0 : ls(-3, 16);
+
+    /* Slash-style floating label (makeitanimated "Login input on focus"):
+       resting shows the label sentence-cased, centered at placeholder style;
+       on focus/value it lifts + shrinks into the 12px label while the field
+       grows 48 -> 56, in sync with the keyboard. Pickers float on value. */
+    const floating = labeled && !multiline;
+    const floated = floating && (hasValue || (focused && !onPress));
+    const progress = useSharedValue(floated || autoFocus ? 1 : 0);
+    useEffect(() => {
+      progress.value = withTiming(floated ? 1 : 0, {
+        duration: 260,
+        easing: Easing.bezier(0.3, 0.7, 0.2, 1),
+      });
+    }, [floated]);
+
+    const fieldAnim = useAnimatedStyle(() => ({
+      height: interpolate(progress.value, [0, 1], [48, 56]),
+    }));
+    const restingAnim = useAnimatedStyle(() => ({
+      opacity: interpolate(progress.value, [0.1, 0.65], [1, 0], "clamp"),
+      transform: [
+        // centre of the 48 field -> the floated label's position (padding 7
+        // + cap top), shrinking to the label's 12/16 size on the way up
+        { translateY: interpolate(progress.value, [0, 1], [0, -15]) },
+        { scale: interpolate(progress.value, [0, 1], [1, 0.75]) },
+      ],
+    }));
+    const floatedAnim = useAnimatedStyle(() => ({
+      opacity: interpolate(progress.value, [0.35, 1], [0, 1], "clamp"),
+      transform: [
+        { translateY: interpolate(progress.value, [0, 1], [10, 0]) },
+      ],
+    }));
+
+    const setRefs = (node) => {
+      innerRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    };
+
+    const restingText =
+      restingLabel ||
+      (labeled ? label.charAt(0) + label.slice(1).toLowerCase() : "");
 
     const body = onPress ? (
       <CustomText
-        label={value || placeholder}
+        label={floating ? value || "" : value || placeholder}
         fontSize={16}
-        fontFamily={value ? family : fonts.regular}
+        fontFamily={hasValue ? valueFamily || fonts.medium : fonts.regular}
         letterSpacing={letterSpacing}
-        color={value ? valueColor : hasError ? p.error : p.t48}
+        color={hasValue ? valueColor : hasError ? p.error : p.t48}
         numberOfLines={1}
       />
     ) : (
       <TextInput
-        ref={ref}
+        ref={setRefs}
         value={value ?? ""}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -385,6 +444,8 @@ export const AuthTextField = forwardRef(
         onSubmitEditing={onSubmitEditing}
         textContentType={textContentType}
         autoComplete={autoComplete}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : undefined}
         scrollEnabled={multiline ? false : undefined}
@@ -401,19 +462,33 @@ export const AuthTextField = forwardRef(
       />
     );
 
-    const Container = onPress ? TouchableOpacity : View;
+    // tapping anywhere on a resting field must focus the input (the input row
+    // is faded out until the label floats)
+    const focusInput = () => innerRef.current?.focus?.();
+    const pressable = onPress || (floating && !!onChangeText && editable);
+    const Container = pressable ? AnimatedTouchable : Animated.View;
+
+    const labelRow = labeled ? (
+      <CustomText
+        label={label}
+        fontSize={12}
+        fontFamily={fonts.medium}
+        color={hasError ? p.error : p.t64}
+      />
+    ) : null;
+
     return (
       <Container
-        activeOpacity={0.7}
-        onPress={onPress}
+        activeOpacity={onPress ? 0.7 : 1}
+        onPress={onPress || (pressable ? focusInput : undefined)}
         style={[
           styles.field,
           {
             marginTop,
-            height: labeled ? 56 : 48,
             backgroundColor: hasError ? p.errorBg : p.t04,
             borderColor: hasError ? p.error : "transparent",
           },
+          floating ? fieldAnim : { height: labeled ? 56 : 48 },
           multiline && {
             height: undefined,
             minHeight,
@@ -422,30 +497,39 @@ export const AuthTextField = forwardRef(
           },
         ]}
       >
-        <View
+        {floating ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.fieldResting, restingAnim]}
+          >
+            <CustomText
+              label={restingText}
+              fontSize={16}
+              fontFamily={fonts.regular}
+              letterSpacing={ls(-3, 16)}
+              color={hasError ? p.error : p.t48}
+              numberOfLines={1}
+            />
+          </Animated.View>
+        ) : null}
+        <Animated.View
           style={[
             styles.fieldBody,
             labeled ? styles.fieldBodyLabeled : styles.fieldBodyPlain,
+            floating && floatedAnim,
             multiline && { height: undefined },
           ]}
         >
-          {labeled ? (
-            <CustomText
-              label={label}
-              fontSize={12}
-              fontFamily={fonts.medium}
-              color={hasError ? p.error : p.t64}
-            />
-          ) : null}
+          {labelRow}
           {prefix ? (
-            <View style={styles.prefixRow}>
+            <View style={labeled ? styles.prefixRowLabeled : styles.prefixRow}>
               <CustomText label={prefix} fontSize={16} fontFamily={fonts.regular} letterSpacing={letterSpacing} color={hasError ? p.error : p.t48} />
-              <View style={styles.prefixInput}>{body}</View>
+              <View style={labeled ? styles.prefixInputLabeled : styles.prefixInput}>{body}</View>
             </View>
           ) : (
             body
           )}
-        </View>
+        </Animated.View>
         {secure ? (
           <TouchableOpacity
             hitSlop={8}
@@ -990,11 +1074,23 @@ const styles = StyleSheet.create({
     flex: 1,
     height: "100%",
   },
+  fieldResting: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "flex-start",
+    transformOrigin: "left center",
+  },
   fieldBodyPlain: {
     justifyContent: "center",
   },
   prefixRow: { flexDirection: "row", alignItems: "center", height: "100%" },
   prefixInput: { flex: 1, height: "100%", justifyContent: "center" },
+  prefixRowLabeled: { flexDirection: "row", alignItems: "center" },
+  prefixInputLabeled: { flex: 1 },
   fieldBodyLabeled: {
     paddingTop: 12 - capTop(12) - 1,
   },

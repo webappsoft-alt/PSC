@@ -13,6 +13,7 @@ import CustomText from "../CustomText";
 import Icons from "../Icons";
 import fonts from "../../assets/fonts";
 import { useAuthPalette } from "./AuthKit";
+import { GlassSurface } from "../GlassBackButton";
 
 /**
  * Masked PIN cells + on-screen keypad (ported from Viral's PinPad), with the
@@ -49,38 +50,15 @@ const haptic = (type = "impactLight") => {
 };
 
 /**
- * Figma gives the keys a Glass effect; on a flat background what reads is the
- * lit rim — a hairline gradient bright at the top-left — over the 8% fill.
+ * Figma PIN keys (75 × 72, r100, white 8%) carry the shared GLASS effect
+ * (frost 4, rim light −45°, depth 20) — the same surface as every glass
+ * button (components/GlassEffect). `tint` = the pressed overlay.
  */
 const KeySurface = ({ bg, tint }) => (
-  <LinearGradient
-    colors={[
-      "rgba(255, 255, 255, 0.5)",
-      "rgba(255, 255, 255, 0.07)",
-      "rgba(255, 255, 255, 0.22)",
-    ]}
-    locations={[0, 0.55, 1]}
-    start={{ x: 0.1, y: 0 }}
-    end={{ x: 0.9, y: 1 }}
-    pointerEvents="none"
-    style={styles.keySurface}
-  >
-    <View style={[styles.keyFill, { backgroundColor: bg }]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      <LinearGradient
-        colors={[
-          "rgba(255, 255, 255, 0.14)",
-          "rgba(255, 255, 255, 0.035)",
-          "rgba(255, 255, 255, 0)",
-        ]}
-        locations={[0, 0.4, 0.75]}
-        start={{ x: 0.35, y: 0 }}
-        end={{ x: 0.65, y: 1 }}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
-  </LinearGradient>
+  <View pointerEvents="none" style={styles.keySurface}>
+    <GlassSurface fill={bg} />
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+  </View>
 );
 
 const PinPad = ({ value, onChange, length = 6, error = false, disabled }) => {
@@ -258,7 +236,7 @@ const styles = StyleSheet.create({
   keySurface: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 100,
-    padding: 1,
+    overflow: "hidden",
   },
   keyFill: {
     flex: 1,

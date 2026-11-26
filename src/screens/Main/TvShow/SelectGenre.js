@@ -294,7 +294,7 @@ export const TopicPicker = ({
         ) : (
         <View style={styles.searchRow}>
           <View style={styles.search}>
-            <GlassFill fill={SHOWS.white04} />
+            <GlassFill fill={SHOWS.white04} glass />
             <Icons
               family="MaterialSymbolsRounded"
               name="search"

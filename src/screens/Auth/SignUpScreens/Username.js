@@ -193,13 +193,13 @@ const Username = forwardRef(({ state, setBtnDisabled, setLoading }, ref) => {
     <View>
       <AuthStepTitle label="Pick a username?" />
       <AuthTextField
+        label="USERNAME"
         value={username}
         onChangeText={(t) => setUsername(t.toLowerCase().replace(/\s/g, ""))}
         placeholder="viktorsola"
         prefix="@"
         maxLength={MAX_LENGTH}
         autoCapitalize="none"
-        valueFamily={fonts.medium}
         error={status === "taken" || status === "invalid" || !!error}
       />
       {error ? <AuthHint text={error} color={p.error} icon="error" iconFamily="MaterialSymbolsRoundedFilled" /> : null}

@@ -17,6 +17,7 @@ import {
 import CustomInput from "./CustomInput";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
+import EmptyState from "./EmptyState";
 import Icons from "./Icons";
 import CountryPicker from "./CountryPicker";
 
@@ -930,15 +931,12 @@ const GooglePlaces = ({
 
   const renderEmptyComponent = () =>
     noData && !loading ? (
-      <View style={styles.emptyContainer}>
-        <CustomText
-          label="No locations found. Try searching with different terms."
-          fontFamily={fonts.medium}
-          fontSize={14}
-          color={COLORS.gray}
-          textAlign="center"
-        />
-      </View>
+      <EmptyState
+        compact
+        icon="location_off"
+        title="No Locations"
+        subtitle="Try searching with different terms."
+      />
     ) : null;
 
   // New function to fetch nearby places

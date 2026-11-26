@@ -86,7 +86,7 @@ const Circle40 = ({ icon, iconSize = 20, onPress, filled }) => (
     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
     style={styles.circle40}
   >
-    <GlassFill fill={SHOWS.white04} />
+    <GlassFill fill={SHOWS.white04} glass />
     <Glyph family={filled ? MSF : MS} name={icon} size={iconSize} color={SHOWS.white} />
   </TouchableOpacity>
 );

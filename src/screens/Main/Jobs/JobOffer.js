@@ -4,6 +4,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
+import EmptyState from "../../../components/EmptyState";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
@@ -227,11 +228,11 @@ const JobOffer = ({ route }) => {
                     ))}
                   </View>
                 ) : (
-                  <CustomText
-                    label={filter === "All" ? "No candidates yet." : `No ${filter.toLowerCase()} candidates.`}
-                    fontSize={14}
-                    letterSpacing={-0.28}
-                    color={WHITE_48}
+                  <EmptyState
+                    compact
+                    icon="group"
+                    title="No Candidates"
+                    subtitle={filter === "All" ? "Nobody has applied yet." : `No ${filter.toLowerCase()} candidates.`}
                   />
                 )}
               </View>

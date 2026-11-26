@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   Animated,
   FlatList,
@@ -16,7 +16,7 @@ import CustomText from "../../../components/CustomText";
 import {
   getNavBarClearance,
   openPagerTab,
-  useTabBarVisibility,
+  useTabBarActions,
 } from "../../../navigation/TabStack";
 import { fetchShowsFeed, setShowsSeeMore } from "../../../services/showApi";
 import { PSC_TOPICS } from "../../../utils/feedTopics";
@@ -228,7 +228,7 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const userData = useSelector((state) => state.users.userData);
-  const { setIsTabBarVisible, reportPageEdges } = useTabBarVisibility();
+  const { setIsTabBarVisible, reportPageEdges } = useTabBarActions();
   // bottom-nav blur only while the shows sit under it
   const edge = useScrollEdgeBlur({
     onChange: (edges) => reportPageEdges?.("Shows", edges),
@@ -305,7 +305,15 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
     (e) => {
       if (!isFocusedPage) return;
       const y = e.nativeEvent.contentOffset.y;
-      if (y < 0) return;
+      // near the top the bar is always shown (see Profile.js)
+      if (y <= 24) {
+        lastY.current = Math.max(0, y);
+        if (!barVisible.current) {
+          barVisible.current = true;
+          setIsTabBarVisible(true);
+        }
+        return;
+      }
       const diff = y - lastY.current;
       if (Math.abs(diff) < 20) return;
       const show = diff < 0;
@@ -374,12 +382,15 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
 
   return (
     <View style={styles.page}>
-      <ScrollView
+      <Animated.ScrollView
         {...edge.scrollProps()}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           {
-            useNativeDriver: false,
+            // native: the header blur follows the scroll on the UI thread —
+            // JS-driven, it faded in only when the JS thread got to it
+            // (seconds late while the rails render, client screenshot)
+            useNativeDriver: true,
             listener: (e) => {
               edge.onScroll(e);
               onScroll(e);
@@ -461,7 +472,7 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
             ),
           )
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <ShowsHeader
         scrollY={scrollY}
@@ -483,7 +494,9 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
   );
 };
 
-export default Shows;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(Shows);
 
 const styles = StyleSheet.create({
   page: {

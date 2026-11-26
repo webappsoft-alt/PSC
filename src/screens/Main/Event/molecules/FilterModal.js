@@ -1,3 +1,4 @@
+import GlassBackButton from "../../../../components/GlassBackButton";
 import { BlurView } from "@react-native-community/blur";
 import { useEffect, useState } from "react";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -118,14 +119,7 @@ const FilterModal = ({
             fontFamily={fonts.semiBold}
             fontSize={24}
           />
-          <TouchableOpacity
-            style={styles.iconContainer}
-            activeOpacity={0.8}
-            onPress={onModalClose}
-          >
-            <Blur blurType={isDark ? "dark" : "light"} />
-            <Image source={Images.cross} style={{ height: 20, width: 20, tintColor: colors.text }} />
-          </TouchableOpacity>
+          <GlassBackButton onPress={onModalClose} icon="close" iconSize={20} accessibilityLabel="Close" />
         </View>
 
         <CustomText

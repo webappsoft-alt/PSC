@@ -44,7 +44,14 @@ const ResetPasswordScreens = () => {
       setLoading(false);
       if (res?.data?.success) {
         ToastMessage(res?.data?.message || "Password updated", "success");
-        navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+        // client: prefill the login identifier with the email the password
+        // was just reset for, so it isn't typed again
+        navigation.reset({
+          index: 0,
+          routes: [
+            { name: "Login", params: { identifier: route?.params?.email || "" } },
+          ],
+        });
       } else {
         ToastMessage(res?.data?.message || "Failed to reset password", "error");
       }

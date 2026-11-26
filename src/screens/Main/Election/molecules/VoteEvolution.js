@@ -3,6 +3,8 @@ import { Animated, StyleSheet, TouchableOpacity, View } from "react-native";
 import FastImage from "react-native-fast-image";
 import fonts from "../../../../assets/fonts";
 import TrendChart from "./TrendChart";
+import TimeRangeSelector from "../../../../components/charts/TimeRangeSelector";
+import { RANGE_LABELS, RANGE_LABELS_FR, RANGE_PRESETS } from "../../../../components/charts/timeRanges";
 import {
   EL,
   Fit,
@@ -20,6 +22,7 @@ import {
   withAlpha,
 } from "./electionLayout";
 import InitialsFill from "../../../../components/InitialsFill";
+import EmptyState from "../../../../components/EmptyState";
 
 /**
  * Figma "Évolutions des intentions de votes" (8169:1110): pad 12 · gap 24 —
@@ -27,52 +30,10 @@ import InitialsFill from "../../../../components/InitialsFill";
  * based of our users"), Show more, trend chart (client: "graph with
  * candidates colors").
  */
-export const RANGES = ["1D", "1W", "1M", "3M", "6M", "1Y", "YTD"];
-const RANGE_FR = {
-  "1D": "1 jour",
-  "1W": "1 semaine",
-  "1M": "1 mois",
-  "3M": "3 mois",
-  "6M": "6 mois",
-  "1Y": "1 an",
-  YTD: "depuis le début de l'année",
-};
+export const RANGES = RANGE_PRESETS;
+const RANGE_FR = RANGE_LABELS_FR;
 const VISIBLE = 5;
 const CHANGE_CELL = 48;
-
-/** range selector (Frame 75): 36 · pad 2 · white 4% · r100; active white 8% SemiBold */
-const RangeChips = ({ range, onChange }) => (
-  <View style={styles.rangeRow}>
-    <View style={styles.range}>
-      <GlassFill fill={EL.white04} />
-      {RANGES.map((r) => {
-        const on = r === range;
-        return (
-          <TouchableOpacity
-            key={r}
-            activeOpacity={0.7}
-            onPress={() => onChange?.(r)}
-            style={styles.rangeItem}
-          >
-            {on ? <GlassFill fill={EL.white08} /> : null}
-            <Fit
-              size={12}
-              box={14}
-              label={r}
-              fontFamily={on ? fonts.semiBold : fonts.regular}
-              color={on ? EL.white : EL.offWhite}
-            />
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-    {/* calendar (Frame 70): 36 circle white 4% · date_range 16 @64 — design only */}
-    <View style={styles.calendar}>
-      <GlassFill fill={EL.white04} />
-      <Glyph family={MS} name="date_range" size={16} color={EL.white64} />
-    </View>
-  </View>
-);
 
 /** candidate row (Frame 2085664242): 40 · r12 · gap 2 */
 // Client (Nov 2026): "It's not for voting on the detail page, these are
@@ -178,7 +139,6 @@ const VoteEvolution = ({
         </View>
       </View>
 
-      <RangeChips range={range} onChange={onRange} />
 
       {loadingRange ? (
         <CandidateSkeletonRows opacity={skeletonOpacity} />
@@ -219,8 +179,19 @@ const VoteEvolution = ({
           ) : null}
         </View>
       ) : (
-        <Txt size={14} label="No candidates yet." color={EL.white64} textAlign="center" />
+        <EmptyState compact icon="how_to_vote" title="No Candidates Yet" subtitle="Candidates appear here once they are added." />
       )}
+
+      {/* Figma Poll-Detail-Page: the "SELECTED TIME RANGE" block — chips +
+          the finer knob (client: 15 presets, same on every graph) */}
+      <TimeRangeSelector
+        value={range}
+        labels={RANGE_LABELS}
+        onChange={(k, meta) => {
+          if (meta?.preview) return;
+          onRange?.(k);
+        }}
+      />
 
       <TrendChart
         trend={trend}
@@ -237,32 +208,6 @@ export default VoteEvolution;
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
-  rangeRow: { height: 36, flexDirection: "row", alignItems: "center", gap: 12 },
-  range: {
-    flex: 1,
-    height: 36,
-    padding: 2,
-    borderRadius: 100,
-    overflow: "hidden",
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  rangeItem: {
-    flex: 1,
-    height: 32,
-    borderRadius: 100,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  calendar: {
-    width: 36,
-    height: 36,
-    borderRadius: 100,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   list: { gap: 8, alignItems: "center" },
   candidate: {
     height: 40,

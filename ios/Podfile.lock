@@ -160,6 +160,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
+  - Mute (0.6.1)
   - nanopb (3.30910.0):
     - nanopb/decode (= 3.30910.0)
     - nanopb/encode (= 3.30910.0)
@@ -2418,6 +2419,9 @@ PODS:
     - Yoga
   - react-native-voice (3.2.4):
     - React-Core
+  - react-native-volume-manager (2.2.0):
+    - Mute
+    - React-Core
   - react-native-webrtc (0.0.24):
     - React-Core
     - WebRTC-SDK (= 125.6422.07)
@@ -3606,6 +3610,7 @@ DEPENDENCIES:
   - react-native-track-player (from `../node_modules/react-native-track-player`)
   - react-native-video (from `../node_modules/react-native-video`)
   - "react-native-voice (from `../node_modules/@react-native-voice/voice`)"
+  - react-native-volume-manager (from `../node_modules/react-native-volume-manager`)
   - "react-native-webrtc (from `../node_modules/@videosdk.live/react-native-webrtc`)"
   - react-native-webview (from `../node_modules/react-native-webview`)
   - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
@@ -3678,6 +3683,7 @@ SPEC REPOS:
     - GoogleUtilities
     - libwebp
     - lottie-ios
+    - Mute
     - nanopb
     - openiap
     - PromisesObjC
@@ -3829,6 +3835,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-video"
   react-native-voice:
     :path: "../node_modules/@react-native-voice/voice"
+  react-native-volume-manager:
+    :path: "../node_modules/react-native-volume-manager"
   react-native-webrtc:
     :path: "../node_modules/@videosdk.live/react-native-webrtc"
   react-native-webview:
@@ -3965,6 +3973,7 @@ SPEC CHECKSUMS:
   LiquidGlass: 4dc107ecf6295865d3f13481aafa60fac09dd5ab
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: d6ac6860b94c63d353ae986744f54ab367916558
+  Mute: 20135a96076f140cc82bfc8b810e2d6150d8ec7e
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
   NitroIap: d162ccc48772f599460b7ad7c778a271730e243e
   NitroModules: 8c1c05bcf0ec3c0f7decdea57b505f095a424954
@@ -4023,6 +4032,7 @@ SPEC CHECKSUMS:
   react-native-track-player: 24ecd55d64da8a6471ba96484b67bc9cee6fc629
   react-native-video: 29b9b5245e45ffb6810e57299d7c791dd2e37278
   react-native-voice: f5e8eec2278451d0017eb6a30a6ccc726aca34e0
+  react-native-volume-manager: f0b612a319234b50e3aa77a0589292ad3c265737
   react-native-webrtc: 2a4c62a5f1707a0f5ee29b11c4edd5267c73083b
   react-native-webview: caf358dd8f90aa15f010bfe474cd93d389a40e41
   React-NativeModulesApple: d061f458c3febdf0ac99b1b0faf23b7305974b25

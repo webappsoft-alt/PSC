@@ -18,6 +18,7 @@ import fonts from "../../../assets/fonts";
 import Blur from "../../../components/Blur";
 import CustomSwitch from "../../../components/CustomSwitch";
 import CustomText from "../../../components/CustomText";
+import { titleCase } from "../../../utils/career";
 import HeaderProgressiveBlur from "../../../components/HeaderProgressiveBlur";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
@@ -391,7 +392,7 @@ const ConversationSettings = ({ route }) => {
   const picture = isGroup
     ? route?.params?.groupPicture || data?.picture
     : otherUser?.profile?.avatar;
-  const industry = Array.isArray(otherUser?.niche) ? otherUser.niche : [];
+  const industry = (Array.isArray(otherUser?.niche) ? otherUser.niche : []).map(titleCase);
   const comingSoon = (what) => () => ToastMessage(`${what} is coming soon`);
 
   const personCard = otherUser

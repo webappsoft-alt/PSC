@@ -3,23 +3,27 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import useSettingsAccent from "../../../../hooks/useSettingsAccent";
 import { SettingsIcon } from "./SettingsIcons";
 
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
 
 /**
- * Figma Settings row (8336:8579): padding 12, gap 10 — 24 icon #A19375 @64% ·
+ * Figma Settings row (8336:8579): padding 12, gap 10 — 24 icon in the plan
+ * accent (#A19375 gold / #9AAAC0 silver) @64% ·
  * column (title Medium 16 white · 12 · description Light 12 white 64%) ·
  * 24 `chevron` white 64%.
  */
 const SettingsRow = ({ title, des, screen, icon, onPress }) => {
   const navigation = useNavigation();
+  // client (Nov 2026): the settings accent is the account's plan colour
+  const accent = useSettingsAccent();
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       onPress={() => (onPress ? onPress() : screen ? navigation.navigate(screen) : null)}
     >
-      <SettingsIcon name={icon} size={24} color="#A19375" opacity={0.64} />
+      <SettingsIcon name={icon} size={24} color={accent} opacity={0.64} />
       <View style={styles.column}>
         <CustomText
           label={title}

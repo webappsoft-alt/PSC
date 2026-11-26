@@ -172,7 +172,7 @@ export const UploadDropZone = ({ onPress, busy }) => (
       <AnimatedDashedBorder color={WHITE_8} borderRadius={12} dashLength={8} gapLength={8} lineCap="round" />
       {busy ? <ActivityIndicator color={WHITE_48} /> : <Icons family={MS} name="add" size={40} color={WHITE_48} />}
     </TouchableOpacity>
-    <HelperRow label="pdf format only." color={WHITE_64} letterSpacing={-0.36} />
+    <HelperRow label="PDF format only." color={WHITE_64} letterSpacing={-0.36} />
   </View>
 );
 

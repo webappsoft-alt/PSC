@@ -749,26 +749,26 @@ const PublishStory: React.FC = () => {
         {postType != "live" ? (
           <View style={{ gap: 8 }}>
             <SwitchOption
-              label="does it contain AI"
+              label="Does it contain AI"
               value={containsAI}
               setValue={setContainsAI}
             />
 
             <SwitchOption
-              label={postType === "reel" ? "can like" : "can react"}
+              label={postType === "reel" ? "Can like" : "Can react"}
               value={canReact}
               setValue={setCanReact}
             />
             {postType === "reel" && (
               <SwitchOption
-                label={"can comment"}
+                label={"Can comment"}
                 value={canComment}
                 setValue={setCanComment}
               />
             )}
 
             <SwitchOption
-              label="can share"
+              label="Can share"
               value={canShare}
               setValue={setCanShare}
               marginBottom={3}

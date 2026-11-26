@@ -15,6 +15,7 @@ import { COLORS } from "../utils/COLORS";
 import { COUNTRIES } from "../utils/constants";
 import CustomInput from "./CustomInput";
 import CustomText from "./CustomText";
+import EmptyState from "./EmptyState";
 import Icons from "./Icons";
 
 import FlagImage from "./FlagImage";
@@ -180,11 +181,11 @@ const CountryBottomSheet = ({
                     </TouchableOpacity>
                   ))
                 ) : (
-                  <CustomText
-                    label="No countries found"
-                    textAlign="center"
-                    color="#6b7280"
-                    marginTop={20}
+                  <EmptyState
+                    compact
+                    icon="public"
+                    title="No Countries"
+                    subtitle="No country matches this search."
                   />
                 )}
               </ScrollView>

@@ -10,6 +10,7 @@ import {ActivityIndicator,
 import CustomInput from "./CustomInput";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
+import EmptyState from "./EmptyState";
 import FlagImage from "./FlagImage";
 import Icons from "./Icons";
 import ImageFast from "./ImageFast";
@@ -480,14 +481,12 @@ const CustomPhoneInput = ({
                 ListFooterComponent={renderFooter}
               />
             ) : (
-              <View style={styles.noDataContainer}>
-                <CustomText
-                  label="No countries found"
-                  color={COLORS.inputLabel}
-                  fontSize={14}
-                  style={{ textAlign: "center" }}
-                />
-              </View>
+              <EmptyState
+                compact
+                icon="public"
+                title="No Countries"
+                subtitle="No country matches this search."
+              />
             )}
           </View>
         </View>

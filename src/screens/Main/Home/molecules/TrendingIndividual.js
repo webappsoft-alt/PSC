@@ -12,6 +12,7 @@ import { useSelector } from "react-redux";
 import fonts from "../../../../assets/fonts";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
+import { titleCase } from "../../../../utils/career";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { del, get, post } from "../../../../services/ApiRequest";
@@ -137,7 +138,8 @@ const TrendingIndividual = () => {
               item?.followersCount ?? (Array.isArray(item?.stats?.followers) ? item.stats.followers.length : 0);
             const topics = (Array.isArray(item?.industry) ? item.industry : [])
               .filter(Boolean)
-              .slice(0, 3);
+              .slice(0, 3)
+              .map(titleCase);
             const name =
               `${item?.firstName || ""} ${item?.lastName || ""}`.trim() || item?.username || "";
 

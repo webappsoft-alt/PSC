@@ -92,6 +92,7 @@ const VerificationCode = forwardRef(
       <View>
         <AuthStepTitle label="Please enter the code" marginTop={32} />
         <AuthTextField
+          label="CODE"
           value={code}
           onChangeText={(t) => {
             setCode(t.replace(/\s/g, ""));

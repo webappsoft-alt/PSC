@@ -7,19 +7,49 @@ import fonts from "../assets/fonts";
 /**
  * Caption text effects (client, Nov 2026 — WhatsApp-style syntax):
  *   *bold*  _italic_  ~strikethrough~  __underline__
- *   ==highlight==   rounded yellow box that sweeps in (shadcn highlight-text)
- *   ^circle^        hand-drawn circle drawn around the words
+ *   ==highlight==   rounded box that sweeps in (shadcn highlight-text) —
+ *                   client (Nov 2026): white text on a white-opacity box,
+ *                   no colour for "encapsulated" text
+ *   ^circle^        hand-drawn white circle drawn around the words
+ *   %%colourful%%   every letter its own colour (client reference)
  *   #tag            hashtag (gold, opens the tag's posts)
  *   @username       mention (SemiBold, opens the profile)
  * Returns children for a <Text>; nesting works (*bold _italic_*).
  */
 
-export const HIGHLIGHT_YELLOW = "#FDE047";
-export const CIRCLE_RED = "#EE1045";
+// client (Nov 2026): the highlight box and the circle stay white — the box
+// is white at 16% behind white text, the loop a white stroke
+export const HIGHLIGHT_YELLOW = "rgba(255, 255, 255, 0.16)";
+export const CIRCLE_RED = "#FFFFFF";
 export const HASHTAG_GOLD = "#A19375";
+// "colourful" (client reference): letters cycle through this palette
+export const RAINBOW = [
+  "#3B9DFF",
+  "#FF6AC2",
+  "#FFD43B",
+  "#28D1E9",
+  "#B57BFF",
+  "#FF4DA3",
+  "#43E27D",
+  "#4F7CFF",
+  "#FF7BB0",
+];
 
 const TOKEN =
-  /__([^_\n]+?)__|==([^=\n]+?)==|\^([^^\n]+?)\^|\*([^*\n]+?)\*|~([^~\n]+?)~|_([^_\n]+?)_|#([A-Za-z0-9_À-ɏ]+)|@([A-Za-z0-9_.]+)/g;
+  /__([^_\n]+?)__|==([^=\n]+?)==|\^([^^\n]+?)\^|\*([^*\n]+?)\*|~([^~\n]+?)~|_([^_\n]+?)_|#([A-Za-z0-9_À-ɏ]+)|@([A-Za-z0-9_.]+)|%%([^%\n]+?)%%/g;
+
+/** each visible character in its own colour (spaces keep none) */
+const rainbowChars = (str, keyPrefix, extraStyle) => {
+  let k = 0;
+  return Array.from(str).map((ch, i) => (
+    <Text
+      key={`${keyPrefix}-${i}`}
+      style={[extraStyle, /\S/.test(ch) ? { color: RAINBOW[k++ % RAINBOW.length] } : null]}
+    >
+      {ch}
+    </Text>
+  ));
+};
 const WORD = /[A-Za-z0-9À-ɏ]/;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -51,7 +81,7 @@ export function renderRichText(text, opts = {}, keyPrefix = "r") {
   while ((m = re.exec(text)) !== null) {
     const start = m.index;
     const key = `${keyPrefix}-${start}`;
-    const [whole, under, mark, circle, bold, strike, italic, tag, user] = m;
+    const [whole, under, mark, circle, bold, strike, italic, tag, user, rainbow] = m;
     // _italic_ only at word edges (snake_case stays as typed)
     if (italic !== undefined) {
       const before = text[start - 1];
@@ -118,6 +148,8 @@ export function renderRichText(text, opts = {}, keyPrefix = "r") {
           {user}
         </Text>,
       );
+    } else if (rainbow !== undefined) {
+      out.push(<Text key={key}>{rainbowChars(rainbow, key, null)}</Text>);
     }
     last = start + whole.length;
   }
@@ -132,11 +164,12 @@ export const stripRichMarkers = (text) =>
     .replace(/==([^=\n]+?)==/g, "$1")
     .replace(/\^([^^\n]+?)\^/g, "$1")
     .replace(/\*([^*\n]+?)\*/g, "$1")
+    .replace(/%%([^%\n]+?)%%/g, "$1")
     .replace(/~([^~\n]+?)~/g, "$1")
     .replace(/(^|[^A-Za-z0-9])_([^_\n]+?)_(?![A-Za-z0-9])/g, "$1$2");
 
 const styles = StyleSheet.create({
-  markText: { color: "#121212" },
+  markText: { color: "#FFFFFF" },
   pad: { color: "transparent" },
   layer: { position: "absolute", left: 0, right: 0, top: 0 },
   hidden: { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 },
@@ -147,11 +180,11 @@ const styles = StyleSheet.create({
 });
 
 const MARKER_DIM = "rgba(255, 255, 255, 0.4)";
-const EDIT_LEN = { under: 2, mark: 2, circle: 1, bold: 1, strike: 1, italic: 1 };
+const EDIT_LEN = { under: 2, mark: 2, circle: 1, bold: 1, strike: 1, italic: 1, rainbow: 2 };
 const EDIT_STYLE = {
   under: { textDecorationLine: "underline" },
-  mark: { backgroundColor: HIGHLIGHT_YELLOW, color: "#121212" },
-  circle: { color: CIRCLE_RED },
+  mark: { backgroundColor: HIGHLIGHT_YELLOW, color: "#FFFFFF" },
+  circle: { textDecorationLine: "underline", textDecorationStyle: "dotted" },
   bold: { fontFamily: fonts.bold },
   strike: { textDecorationLine: "line-through" },
   italic: { fontFamily: fonts.italic, fontStyle: "italic" },
@@ -172,7 +205,7 @@ export function richEditSpans(text) {
   let m;
   while ((m = re.exec(text)) !== null) {
     const start = m.index;
-    const [whole, under, mark, circle, bold, strike, italic, tag, user] = m;
+    const [whole, under, mark, circle, bold, strike, italic, tag, user, rainbow] = m;
     if (user !== undefined) continue;
     if (italic !== undefined) {
       const before = text[start - 1];
@@ -189,6 +222,17 @@ export function richEditSpans(text) {
     if (start > last) spans.push({ text: text.slice(last, start), style: null });
     if (tag !== undefined) {
       spans.push({ text: whole, style: { color: HASHTAG_GOLD } });
+    } else if (rainbow !== undefined) {
+      // markers dimmed, then one span per character in its colour
+      spans.push({ text: "%%", style: { color: MARKER_DIM } });
+      let k = 0;
+      for (const ch of Array.from(rainbow)) {
+        spans.push({
+          text: ch,
+          style: /\S/.test(ch) ? { color: RAINBOW[k++ % RAINBOW.length] } : null,
+        });
+      }
+      spans.push({ text: "%%", style: { color: MARKER_DIM } });
     } else {
       const kind =
         under !== undefined ? "under"

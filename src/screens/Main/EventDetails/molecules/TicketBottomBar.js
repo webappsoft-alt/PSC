@@ -158,7 +158,8 @@ export default TicketBottomBar;
 const createStyles = (colors, isDark) => StyleSheet.create({
   container: {
     paddingBottom: 30,
-    backgroundColor: colors.background,
+    // the frosted FooterProgressiveBlur behind it is the background
+    backgroundColor: "transparent",
     padding: 12,
     paddingTop: 4,
   },

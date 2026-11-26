@@ -80,7 +80,7 @@ const durationLabel = (seconds) => {
 
 const HeaderButton = ({ icon, size = 20, onPress }) => (
   <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={styles.headerButton}>
-    <GlassFill fill={SHOWS.white16} />
+    <GlassFill fill={SHOWS.white16} glass />
     <Glyph family={MS} name={icon} size={size} color={SHOWS.white} />
   </TouchableOpacity>
 );

@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
+import EmptyState from "../../../components/EmptyState";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, { ScreenFlatList, ScreenHeaderSpacer } from "../../../components/ScreenWrapper";
 import { get, post } from "../../../services/ApiRequest";
@@ -277,14 +278,12 @@ const SelectCompany = ({ route }) => {
           loading || stale ? (
             <CompanyRowsSkeleton />
           ) : (
-            <View style={styles.empty}>
-              <CustomText
-                label={term ? "No results" : kind === "school" ? "No schools yet" : "No companies yet"}
-                fontSize={14}
-                fontFamily={fonts.medium}
-                color={WHITE_48}
-              />
-            </View>
+            <EmptyState
+              compact
+              icon={kind === "school" ? "school" : "apartment"}
+              title={term ? "No Results" : kind === "school" ? "No Schools Yet" : "No Companies Yet"}
+              subtitle={term ? "Nothing matches this name." : "Add it with the button below."}
+            />
           )
         }
         onEndReachedThreshold={0.4}

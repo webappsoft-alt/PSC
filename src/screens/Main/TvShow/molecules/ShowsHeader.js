@@ -1,4 +1,3 @@
-import { BlurView } from "@react-native-community/blur";
 import { useEffect, useRef } from "react";
 import {
   Animated,
@@ -12,7 +11,9 @@ import LinearGradient from "react-native-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
-import HeaderProgressiveBlur from "../../../../components/HeaderProgressiveBlur";
+import HeaderProgressiveBlur, {
+  EdgeProgressiveBlur,
+} from "../../../../components/HeaderProgressiveBlur";
 import Icons from "../../../../components/Icons";
 import { GlassFill, SHOWS } from "./showsLayout";
 
@@ -68,17 +69,22 @@ const ShowsHeader = ({
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + SHOWS_HEADER_TOP }]}>
-      <BlurView
-        style={StyleSheet.absoluteFill}
-        blurType="dark"
-        blurAmount={16}
-        overlayColor="transparent"
-        reducedTransparencyFallbackColor={SHOWS.section}
-      />
+      {/* frosted, never solid (client): the Figma purple -> dark fill rides
+          a real progressive blur (full behind the header content, easing out
+          past the bottom edge) and ends clear, so the feed shows through with
+          no hard line */}
+      {/* ONE blur per header (Viral / iOS): the always-on band blur that sat
+          here stacked under the scroll blur below — full strength down to the
+          header edge, so content passing it went from smeared to sharp and
+          read as a hard cut (client screenshot, Nov 26) */}
       <LinearGradient
         pointerEvents="none"
-        colors={[SHOWS.purple, "rgba(18, 18, 18, 0.64)"]}
-        locations={[0, 0.48]}
+        colors={[
+          "rgba(117, 12, 115, 0.8)",
+          "rgba(18, 18, 18, 0.4)",
+          "rgba(18, 18, 18, 0)",
+        ]}
+        locations={[0, 0.48, 1]}
         style={StyleSheet.absoluteFill}
       />
       {/* once the feed scrolls under it the header turns into the solid PSC
@@ -104,7 +110,7 @@ const ShowsHeader = ({
       {/* Row 1 — title + search, or the search field */}
       {searching ? (
         <View style={styles.searchBar}>
-          <GlassFill fill={SHOWS.white04} />
+          <GlassFill fill={SHOWS.white04} glass />
           <Icons
             family="MaterialSymbolsRounded"
             name="search"
@@ -149,7 +155,7 @@ const ShowsHeader = ({
             onPress={onSearchOpen}
             style={styles.searchButton}
           >
-            <GlassFill fill={SHOWS.white04} />
+            <GlassFill fill={SHOWS.white04} glass />
             <Icons
               family="MaterialSymbolsRounded"
               name="search"
@@ -245,7 +251,8 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
     paddingBottom: SHOWS_HEADER_BOTTOM,
-    overflow: "hidden",
+    // visible: the progressive blur's fade band hangs past the bottom edge
+    overflow: "visible",
   },
   titleRow: {
     height: SHOWS_HEADER_ROW1,

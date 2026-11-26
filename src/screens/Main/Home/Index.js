@@ -27,7 +27,7 @@ import Divider from "../../../components/Divider";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { useSocket } from "../../../components/SocketProvider";
 import UpdateUserLocation from "../../../components/UpdateUserLocation";
-import { useTabBarVisibility } from "../../../navigation/TabStack";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
 import { del, get, post } from "../../../services/ApiRequest";
 import { selectStoryUploadStatus } from "../../../store/reducer/appSlice";
@@ -39,6 +39,12 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import useLocation from "../../../utils/useLocation";
 import FeedComposerRow from "./molecules/FeedComposerRow";
 import { evaluateNavTone } from "../../../utils/navTone";
+import {
+  resetHomeNavHide,
+  snapHomeNavHide,
+  trackHomeNavScroll,
+} from "../../../utils/navBarMotion";
+import EmptyState from "../../../components/EmptyState";
 import {
   FEED_HEADER_COLLAPSE,
   feedHeaderHeight,
@@ -125,7 +131,7 @@ const Home = ({
     feedRowAnim,
     reportPageEdges,
     feedScrollY,
-  } = useTabBarVisibility();
+  } = useTabBarActions();
   // shared with the pager's Feed header: its blur follows this offset
   // directly (JS-driven, same frame as the list)
   const localScrollY = useRef(new Animated.Value(0)).current;
@@ -146,31 +152,58 @@ const Home = ({
     getLocation();
   }, [getLocation]);
 
+  // The feed offset is a module singleton (utils/navBarMotion) shared with
+  // the bar, the "+" and the Feed/Shorts row. A remounted feed (account
+  // switch, re-login, reload) starts at the top but keeps the old offset
+  // until its first scroll event: the bar stayed hidden and the Feed row
+  // collapsed over an empty gap. Start every mount from the top.
+  useEffect(() => {
+    scrollY.setValue(0);
+    lastContentOffset.current = 0;
+    trackHomeNavScroll(0);
+    resetHomeNavHide(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // runs on the JS thread for every scroll event (the offset itself is
   // tracked natively — see onScroll)
-  const handleScrollValue = useCallback(
-    (value) => {
-      // adaptive tab bar: re-check the media under the bar (once per frame)
-      evaluateNavTone();
-      if (value < 0) return;
+  // The bottom nav / "+" no longer wait for this JS listener: they follow
+  // the feed's native scroll offset (utils/navBarMotion) and react at once.
+  const handleScrollValue = useCallback((value) => {
+    // adaptive tab bar: re-check the media under the bar (once per frame)
+    evaluateNavTone();
+    trackHomeNavScroll(value);
+    if (value < 0) return;
+    lastContentOffset.current = value;
+  }, []);
 
-      const currentOffset = value;
-      const diff = currentOffset - lastContentOffset.current;
+  // a scroll that ends half-way finishes the bar/"+" motion (hidden or shown)
+  const navSnapTimer = useRef(null);
+  const onScrollEndDragSnap = useCallback(() => {
+    // momentum may follow the drag — only snap if it does not
+    if (navSnapTimer.current) clearTimeout(navSnapTimer.current);
+    navSnapTimer.current = setTimeout(() => {
+      navSnapTimer.current = null;
+      snapHomeNavHide();
+    }, 90);
+  }, []);
+  const onMomentumBeginCancelSnap = useCallback(() => {
+    if (navSnapTimer.current) {
+      clearTimeout(navSnapTimer.current);
+      navSnapTimer.current = null;
+    }
+  }, []);
+  const onMomentumEndSnap = useCallback(() => {
+    onMomentumBeginCancelSnap();
+    snapHomeNavHide();
+  }, [onMomentumBeginCancelSnap]);
+  useEffect(() => onMomentumBeginCancelSnap, [onMomentumBeginCancelSnap]);
 
-      if (Math.abs(diff) < 20) return;
-
-      const shouldShow = diff < 0 || currentOffset <= 0;
-
-      // ✅ Only update if visibility ACTUALLY changed
-      if (tabBarVisibleRef.current !== shouldShow) {
-        tabBarVisibleRef.current = shouldShow;
-        setIsTabBarVisible(shouldShow);
-      }
-
-      lastContentOffset.current = currentOffset;
-    },
-    [setIsTabBarVisible],
-  );
+  // coming back to the Feed page of the pager (from Shorts, Profile…): the
+  // bar starts shown, whatever the feed offset was when we left
+  useEffect(() => {
+    if (activeFocus) resetHomeNavHide(lastContentOffset.current);
+  }, [activeFocus]);
 
   useFocusEffect(
     useCallback(() => {
@@ -178,9 +211,7 @@ const Home = ({
       tabBarVisibleRef.current = true;
       setIsTabBarVisible(true);
       setFeedRowVisible?.(true);
-
-      // Reset last offset so scroll logic doesn’t instantly hide it
-      lastContentOffset.current = 0;
+      resetHomeNavHide(lastContentOffset.current);
     }, [setIsTabBarVisible, setFeedRowVisible]),
   );
 
@@ -365,7 +396,10 @@ const Home = ({
           }
 
           // Area picked from the header location → posts published around it
-          if (feedLocation?.feedArea) {
+          // — except while an election chip filters the feed: the election is
+          // country-wide (its poll sits in Paris), so the area must not
+          // empty it for viewers who picked their own city
+          if (!sharedElectionId && feedLocation?.feedArea) {
             if (feedLocation.city) {
               endpoint += `&city=${encodeURIComponent(feedLocation.city)}`;
             } else if (feedLocation.latitude && feedLocation.longitude) {
@@ -717,6 +751,17 @@ const Home = ({
     viewedPostIdsRef.current.clear();
   }, [posts, unfollowedPosts]);
 
+  // Client: a video kept its sound after picking a topic with no posts —
+  // nothing may play once the post it belongs to is no longer in the list
+  // (empty topic, skeleton, new feed type).
+  useEffect(() => {
+    if (!viewablePostId) return;
+    const stillListed = processedPosts.some(
+      (it) => it?.type === "post" && it?.data?._id === viewablePostId,
+    );
+    if (!stillListed) setViewablePostId(null);
+  }, [processedPosts, viewablePostId]);
+
   const handleOpenComments = useCallback(
     (post, postData) => {
       navigation.navigate("CommentScreen", {
@@ -837,28 +882,32 @@ const Home = ({
 
     if (error) {
       return (
-        <View style={styles.centerContainer}>
-          <CustomText
-            label={error}
-            color={COLORS.subtitle}
-            fontSize={16}
-            textAlign={"center"}
-          />
-        </View>
+        <EmptyState
+          minHeight={0}
+          style={styles.feedEmptyState}
+          icon="error"
+          title="Something Went Wrong"
+          subtitle={error}
+          action={{ label: "Try Again", onPress: () => fetchPosts(true) }}
+        />
       );
     }
 
+    // app empty-state pattern (icon + text + call-to-action), never bare text
     return (
-      <View style={styles.centerContainer}>
-        <CustomText
-          label={"No post found"}
-          color={COLORS.subtitle}
-          fontSize={16}
-          textAlign={"center"}
-        />
-      </View>
+      <EmptyState
+        minHeight={0}
+        style={styles.feedEmptyState}
+        icon="article"
+        title="No Posts"
+        subtitle="There are no posts here right now."
+        action={{
+          label: "Create A Post",
+          onPress: () => navigation.navigate("CreatePost"),
+        }}
+      />
     );
-  }, [refreshing, error, skeletonLoading]);
+  }, [refreshing, error, skeletonLoading, fetchPosts, navigation]);
 
   const keyExtractor = useCallback((item, index) => {
     if (item.type === "post") return `post-${item.data?._id || index}`;
@@ -991,7 +1040,13 @@ const Home = ({
             ListHeaderComponent={renderListHeader}
             ListEmptyComponent={renderListEmpty}
             scrollEnabled={true}
-            {...edge.scrollProps({ onScroll, scrollEventThrottle: 16 })}
+            {...edge.scrollProps({
+              onScroll,
+              scrollEventThrottle: 16,
+              onScrollEndDrag: onScrollEndDragSnap,
+              onMomentumScrollBegin: onMomentumBeginCancelSnap,
+              onMomentumScrollEnd: onMomentumEndSnap,
+            })}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
             refreshControl={
@@ -1069,9 +1124,14 @@ const Home = ({
   );
 };
 
-export default Home;
+// memo: every page of the tab pager stays mounted, so a TabStack state
+// change (page swipe, chips…) used to re-render all of them — the swipe lag
+export default memo(Home);
 
 const styles = StyleSheet.create({
+  // the empty state must end above the floating bottom nav bar (client
+  // screenshot: "Create A Post" touched it)
+  feedEmptyState: { paddingVertical: 20 },
   unfollowedBanner: {
     width: "100%",
     padding: 16,

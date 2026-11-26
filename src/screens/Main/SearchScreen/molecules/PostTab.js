@@ -1,5 +1,6 @@
 import { PSC_TOPIC_NAMES } from "../../../../utils/feedTopics";
 import { useNavigation } from "@react-navigation/native";
+import moment from "moment";
 import { useCallback, useEffect, useState } from "react";
 import {
   RefreshControl,
@@ -30,7 +31,7 @@ import { get } from "../../../../services/ApiRequest";
 import AnimatedListItem from "../../../../utils/AnimatedListItem";
 import SearchCardSkeleton from "./SearchCardSkeleton";
 import { Bone, SkeletonGroup } from "../../../../components/Skeleton";
-import { marketFor, SPARK_DOWN, SPARK_UP } from "./marketTicker";
+import { liveMarketItem, marketFor, SPARK_DOWN, SPARK_UP } from "./marketTicker";
 import { compactCount } from "./TagRow";
 
 export const TAB_NAMES = PSC_TOPIC_NAMES;
@@ -61,8 +62,9 @@ const T = ({ fs, ls = 0, ff = fonts.regular, color = "#FFFFFF", ...rest }) => (
 );
 
 /** Figma chart-graphic 56 × 22: gradient area (colour 32% → 0) + 2pt line */
-const Sparkline = ({ up }) => {
-  const s = up ? SPARK_UP : SPARK_DOWN;
+const Sparkline = ({ up, paths }) => {
+  // live data: the line follows the real evolution; Figma vectors otherwise
+  const s = paths || (up ? SPARK_UP : SPARK_DOWN);
   const color = up ? GREEN : RED;
   const id = up ? "sparkUp" : "sparkDown";
   return (
@@ -112,7 +114,7 @@ const TickerItem = ({ item }) => {
   return (
     <View style={styles.tickerItem}>
       <View style={styles.sparkCol}>
-        <Sparkline up={up} />
+        <Sparkline up={up} paths={item.spark} />
         <T
           fs={10}
           ls={-0.4}
@@ -127,7 +129,13 @@ const TickerItem = ({ item }) => {
         <View style={styles.symbolRow}>
           {item.logo ? (
             <ImageFast source={{ uri: item.logo }} style={styles.logo} />
-          ) : null}
+          ) : (
+            // every symbol gets a picture: its initial on a 10 r2 tile
+            // until the provider has a logo for it
+            <View style={[styles.logo, styles.logoFallback]}>
+              <T fs={7} ff={fonts.semiBold} label={(item.symbol || "?").charAt(0)} />
+            </View>
+          )}
           <T fs={12} ls={-0.48} ff={fonts.semiBold} label={item.symbol} />
         </View>
         <T fs={12} ls={-0.48} ff={fonts.semiBold} label={item.price} />
@@ -156,7 +164,43 @@ const PostTab = ({ isActive, topic }) => {
   const [latestTrends, setLatestTrends] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const market = marketFor(topicName);
+  // Ticker strip: live Twelve Data feed from the backend (first 12 of the
+  // topic, client test feed gated by MARKET_TICKER_ENABLED); the Figma
+  // sample figures only while the feed is off / unreachable
+  const [liveMarket, setLiveMarket] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    let timer = null;
+    let tries = 0;
+    setLiveMarket(null);
+    const load = () => {
+      get(`career/market?topic=${encodeURIComponent(topicName)}`)
+        .then((res) => {
+          const d = res?.data?.data || res?.data;
+          if (!alive || !d?.enabled) return;
+          if (Array.isArray(d.items) && d.items.length) {
+            setLiveMarket({
+              asOf: d.asOf ? moment(d.asOf).format("D MMM YYYY, HH:mm") : moment().format("D MMM YYYY"),
+              source: d.source?.name || "Twelve Data",
+              items: d.items.map(liveMarketItem),
+            });
+          }
+          // the provider's per-minute limit can leave the strip partly filled:
+          // ask again shortly so the remaining companies appear
+          if (d.partial && tries < 5) {
+            tries += 1;
+            timer = setTimeout(load, 20000);
+          }
+        })
+        .catch(() => {});
+    };
+    load();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [topicName]);
+  const market = liveMarket || marketFor(topicName);
 
   const fetchTrendingPosts = useCallback(async () => {
     try {
@@ -238,7 +282,7 @@ const PostTab = ({ isActive, topic }) => {
       {/* Figma: header ends at 144, ticker starts at 145 — 1pt #262626 line */}
       <View style={styles.gap} />
 
-      {/* ticker — design only (client) */}
+      {/* ticker — live feed when enabled on the backend, Figma sample otherwise */}
       <View style={styles.tickerBlock}>
         <ScrollView
           horizontal
@@ -499,6 +543,12 @@ const styles = StyleSheet.create({
   tickerText: { gap: 4 },
   symbolRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   logo: { width: 10, height: 10, borderRadius: 2 },
+  logoFallback: {
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
   infoBlock: {
     backgroundColor: INK,
     paddingVertical: 6,
