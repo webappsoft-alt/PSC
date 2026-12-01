@@ -28,6 +28,7 @@ import { COLORS } from "../../utils/COLORS";
 import Blur from "../Blur";
 import CustomText from "../CustomText";
 import Icons from "../Icons";
+import GlassBackButton from "../GlassBackButton";
 import ImageFast from "../ImageFast";
 import PollOptionList from "./PollOptionList";
 import {
@@ -49,15 +50,9 @@ const HIDE_AFTER_VOTE_MS = 4000;
  *    then shows the results (3342:2645).
  * Shown when someone you follow publishes a poll (socket "new_poll").
  */
+// Figma Close-Small-Button: 32, white 4% + GLASS, glyph 16 @64%
 const AlertButton = ({ icon, onPress }) => (
-  <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={styles.circleBtn}>
-    <Icons
-      family="MaterialSymbolsRounded"
-      name={icon}
-      size={16}
-      color={COLORS.gray64}
-    />
-  </TouchableOpacity>
+  <GlassBackButton icon={icon} size={32} iconSize={16} onPress={onPress} accessibilityLabel={icon} />
 );
 
 const Avatar = ({ uri, size, user }) =>

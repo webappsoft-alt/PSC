@@ -30,6 +30,7 @@ import CustomText from "../../../components/CustomText";
 import Divider from "../../../components/Divider";
 import ErrorComponent from "../../../components/ErrorComponent";
 import Header from "../../../components/Header";
+import GlassBackButton from "../../../components/GlassBackButton";
 import ImageFast from "../../../components/ImageFast";
 import Icons from "../../../components/Icons";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
@@ -846,7 +847,8 @@ const PublishShort = ({ route }) => {
         <Header
           title={editMode ? "Edit Reel" : "Publish Reel"}
           rightIcon={
-            <Image source={Images.thread} style={{ height: 40, width: 40 }} />
+            // Figma Publish-A-Post: 40 glass, `receipt_long` 20 @64%
+            <GlassBackButton icon="receipt_long" iconSize={20} accessibilityLabel="Drafts" />
           }
         />
       )}
@@ -866,7 +868,6 @@ const PublishShort = ({ route }) => {
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting || imgLoading}
-            indicatorColor={COLORS.white}
             disabled={isSubmitting || imgLoading}
           />
 

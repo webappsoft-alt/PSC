@@ -1,5 +1,6 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useCallback, useRef, useState } from "react";
+import { useSharedValue } from "react-native-reanimated";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../assets/fonts";
@@ -9,6 +10,7 @@ import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
+import SwipeTabPages from "../../../components/SwipeTabPages";
 import { del, get, patch, put } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { CareerHeader, FieldBox, INK, MSF, SHEET_BG, WHITE_16, WHITE_4, WHITE_48, WHITE_64, X } from "../Career/molecules/CareerUI";
@@ -26,6 +28,7 @@ import {
 import { OfferSkeleton } from "./molecules/JobSkeletons";
 
 const BLUE = "#007BFF";
+const TABS = ["Overview", "Details"];
 
 const initials = (u) =>
   `${(u?.firstName || "")[0] || ""}${(u?.lastName || "")[0] || ""}`.toUpperCase() || (u?.username || "?")[0].toUpperCase();
@@ -88,6 +91,8 @@ const JobOffer = ({ route }) => {
   const jobId = route?.params?.jobId;
   const [job, setJob] = useState(null);
   const [tab, setTab] = useState("Overview");
+  // the toggle pill's position, shared with the swipeable content
+  const tabProgress = useSharedValue(0);
   const [filter, setFilter] = useState("All");
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -183,9 +188,14 @@ const JobOffer = ({ route }) => {
         ) : (
           <View style={styles.page}>
             <View style={styles.top}>
-              <Segmented options={["Overview", "Details"]} value={tab} onChange={setTab} />
-              {tab === "Overview" && (
-                <>
+              <Segmented options={TABS} value={tab} onChange={setTab} progress={tabProgress} />
+            </View>
+
+            {/* client (Dec 1): the content swipes between Overview and
+                Details too, with the toggle's pill following it */}
+            <SwipeTabPages progress={tabProgress} index={TABS.indexOf(tab)} onChange={(i) => setTab(TABS[i])}>
+              <View style={styles.tabPage}>
+                <View style={styles.overviewTop}>
                   <FieldBox
                     label="Pause this offer"
                     value={pauseLabel}
@@ -208,37 +218,37 @@ const JobOffer = ({ route }) => {
                       <FilterChip key={f.label} label={f.label} active={filter === f.label} onPress={() => setFilter(f.label)} />
                     ))}
                   </View>
-                </>
-              )}
-            </View>
-
-            {tab === "Overview" ? (
-              <View style={styles.section}>
-                <CustomText label="Candidates" fontSize={18} letterSpacing={-0.5} fontFamily={fonts.medium} color="#FFFFFF" marginTop={-X(18)} marginBottom={-X(18)} />
-                {candidates.length ? (
-                  <View style={styles.list}>
-                    {candidates.map((c, i) => (
-                      <View key={String(c.user?._id || i)} style={styles.list}>
-                        {i > 0 && <View style={styles.separator} />}
-                        <CandidateRow
-                          candidate={c}
-                          onPress={() => navigation.navigate("JobCandidate", { jobId: job._id, userId: c.user._id })}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <EmptyState
-                    compact
-                    icon="group"
-                    title="No Candidates"
-                    subtitle={filter === "All" ? "Nobody has applied yet." : `No ${filter.toLowerCase()} candidates.`}
-                  />
-                )}
+                </View>
+                <View style={styles.section}>
+                  <CustomText label="Candidates" fontSize={18} letterSpacing={-0.5} fontFamily={fonts.medium} color="#FFFFFF" marginTop={-X(18)} marginBottom={-X(18)} />
+                  {candidates.length ? (
+                    <View style={styles.list}>
+                      {candidates.map((c, i) => (
+                        <View key={String(c.user?._id || i)} style={styles.list}>
+                          {i > 0 && <View style={styles.separator} />}
+                          <CandidateRow
+                            candidate={c}
+                            onPress={() => navigation.navigate("JobCandidate", { jobId: job._id, userId: c.user._id })}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <EmptyState
+                      compact
+                      icon="group"
+                      title="No Candidates"
+                      subtitle={filter === "All" ? "Nobody has applied yet." : `No ${filter.toLowerCase()} candidates.`}
+                    />
+                  )}
+                </View>
               </View>
-            ) : (
-              <JobInfoSections job={job} showQuestions={false} />
-            )}
+              <View style={styles.tabPage}>
+                {/* the toggle block's bottom padding (8) */}
+                <View style={styles.detailsTop} />
+                <JobInfoSections job={job} showQuestions={false} />
+              </View>
+            </SwipeTabPages>
             {/* Figma bottom bar area (112) */}
             <View style={styles.bottomSpace} />
           </View>
@@ -260,8 +270,13 @@ export default JobOffer;
 const styles = StyleSheet.create({
   header: {},
   loading: { height: 300, alignItems: "center", justifyContent: "center" },
-  page: { gap: 1, backgroundColor: SHEET_BG },
-  top: { backgroundColor: INK, padding: 8, gap: 12 },
+  page: { backgroundColor: SHEET_BG },
+  // toggle block (padding 8, gap 12 to the Overview fields) — split so the
+  // fields can swipe with the page
+  top: { backgroundColor: INK, paddingTop: 8, paddingHorizontal: 8 },
+  tabPage: { gap: 1, backgroundColor: SHEET_BG },
+  overviewTop: { backgroundColor: INK, paddingTop: 12, paddingHorizontal: 8, paddingBottom: 8, gap: 12 },
+  detailsTop: { height: 8, backgroundColor: INK },
   filters: { flexDirection: "row", gap: 6 },
   section: { backgroundColor: INK, padding: 12, gap: 16 },
   list: { gap: 12 },
@@ -271,5 +286,5 @@ const styles = StyleSheet.create({
   placeRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   chips: { flexDirection: "row", alignItems: "center", gap: 2 },
   avatar: { borderRadius: 100, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  bottomSpace: { height: 100, backgroundColor: INK, marginTop: -1 },
+  bottomSpace: { height: 100, backgroundColor: INK },
 });

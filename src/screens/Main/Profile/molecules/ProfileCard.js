@@ -6,6 +6,7 @@ import { useSelector } from "react-redux";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
+import { GlassSurface } from "../../../../components/GlassBackButton";
 import FloatingSheet from "../../../../components/FloatingSheet";
 import ImageFastViewer from "../../../../components/ImageFastViewer";
 import { SheetAction } from "../../Home/molecules/RepostModal";
@@ -525,10 +526,12 @@ export default function ProfileCard({
             style={[
               styles.button,
               styles.grow,
-              { backgroundColor: accentA(accent, 1) },
+              // Figma 3751:3100: accent fill + GLASS, icon 24 · gap 4 · label
+              { gap: 4, overflow: "hidden" },
               !isFollowState && { justifyContent: "center" },
             ]}
           >
+            <GlassSurface fill={accentA(accent, 1)} />
             {isFollowState && (
               <Icons family={MS} name="add" size={24} color="#121212" />
             )}
@@ -546,8 +549,10 @@ export default function ProfileCard({
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={handleMention}
-            style={[styles.button, styles.grow, { backgroundColor: accentA(accent, 0.04) }]}
+            style={[styles.button, styles.grow, { overflow: "hidden" }]}
           >
+            {/* Figma 3751:3105: accent 8% + GLASS */}
+            <GlassSurface fill={accentA(accent, 0.08)} />
             <Icons family={MS} name="alternate_email" size={16} color={accentA(accent, 1)} />
             <CustomText
               label="Mention"
@@ -562,8 +567,9 @@ export default function ProfileCard({
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleMessage}
-              style={[styles.messageButton, { backgroundColor: accentA(accent, 0.04) }]}
+              style={[styles.messageButton, { overflow: "hidden" }]}
             >
+              <GlassSurface fill={accentA(accent, 0.08)} />
               <Icons family={MSF} name="forum" size={16} color={accentA(accent, 1)} />
             </TouchableOpacity>
           )}

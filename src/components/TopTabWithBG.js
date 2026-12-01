@@ -1,6 +1,7 @@
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 
 import CustomText from "./CustomText";
+import { GlassSurface } from "./GlassBackButton";
 
 import fonts from "../assets/fonts";
 import { COLORS } from "../utils/COLORS";
@@ -32,7 +33,8 @@ const TopTabWithBG = ({
   selectedColor,
 }) => {
   const { colors, isDark } = useTheme();
-  const containerBg = backgroundColor !== "#1d1d1d" ? backgroundColor : (isDark ? "#1d1d1d" : "rgba(0,0,0,0.05)");
+  // Figma toggle track: white 4% (dark) / #121212 4% (light) under the glass
+  const containerBg = backgroundColor !== "#1d1d1d" ? backgroundColor : (isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(18, 18, 18, 0.04)");
   return (
     <View
       style={[
@@ -44,11 +46,12 @@ const TopTabWithBG = ({
            width,
           alignSelf,
           height,
-          backgroundColor: containerBg,
           gap: 4,
         },
       ]}
     >
+      {/* client: toggle tabs are liquid glass — the track gets the GLASS */}
+      <GlassSurface fill={containerBg} />
       {tabNames?.map((tabName, index) => (
         <TouchableOpacity
           key={index}
@@ -61,7 +64,7 @@ const TopTabWithBG = ({
               backgroundColor:
                 tab === tabName
                   ? selectedColor || (isDark ? "#FFFFFF0A" : "#FFFFFF")
-                  : (isDark ? "#1d1d1d" : "transparent"),
+                  : "transparent",
               borderRadius: 100,
               height: activeHeight,
             },

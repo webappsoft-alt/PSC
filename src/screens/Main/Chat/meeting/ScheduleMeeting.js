@@ -12,7 +12,6 @@ import {
   View,
 } from "react-native";
 import DatePicker from "react-native-date-picker";
-import LinearGradient from "react-native-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import Blur from "../../../../components/Blur";
@@ -20,7 +19,7 @@ import CustomButton from "../../../../components/CustomButton";
 import CustomSwitch from "../../../../components/CustomSwitch";
 import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
-import { FloatingBlurHeader } from "../../../../components/HeaderProgressiveBlur";
+import { FloatingBlurHeader, FooterProgressiveBlur } from "../../../../components/HeaderProgressiveBlur";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import { useSocket } from "../../../../components/SocketProvider";
@@ -333,7 +332,8 @@ const ScheduleMeeting = ({ route }) => {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* ───────── header (floats; content scrolls under the progressive blur) ───────── */}
       <FloatingBlurHeader visible={edge.headerVisible} onHeightChange={setHeaderH} includeStatusBar={false}>
-      <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
+      {/* same top as every screen header (ScreenWrapper inset + Header 10) */}
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.headerRow}>
           <GlassBackButton
             onPress={() => (step === 3 ? setStep(2) : navigation.goBack())}
@@ -364,7 +364,10 @@ const ScheduleMeeting = ({ route }) => {
 
       {/* ───────── footer ───────── */}
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 34) }]}>
-        <LinearGradient pointerEvents="none" colors={[`${colors.background}00`, colors.background]} style={StyleSheet.absoluteFill} />
+        {/* Figma 2212:5941: background blur 32 under the #121212 0 → 100%
+            (16%) fill = the app's progressive footer blur, shown while the
+            calendar scrolls under it (client rule, as Matching Filters) */}
+        <FooterProgressiveBlur color={colors.background} visible={edge.footerVisible} />
         <View style={styles.buttons}>
           {/* Figma: white 8% on a 27 background blur */}
           <GlassBackButton

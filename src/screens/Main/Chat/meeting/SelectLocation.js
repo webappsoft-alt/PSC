@@ -115,7 +115,7 @@ const SelectLocation = () => {
   return (
     <View style={[styles.screen, { backgroundColor: isDark ? "#262626" : colors.surfaceAlt }]}>
       {/* header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.background }]}>
         <View style={styles.search}>
           <GlassSurface />
           <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />

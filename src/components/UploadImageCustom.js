@@ -43,6 +43,9 @@ const UploadImageCustom = ({
   handleChange,
   handleCapture,
   setImageModal,
+  // several pictures at once (Publish A Post); every other screen takes one
+  // file and gets one, as before
+  multiple = false,
 }) => {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
@@ -52,6 +55,12 @@ const UploadImageCustom = ({
 
   const [active, setActive] = useState(true);
   const [selected, setSelected] = useState(null);
+  // client: add several pictures at once — taps in the recent strip pick /
+  // unpick (numbered in tap order), "Add N" uploads them together
+  const [picked, setPicked] = useState([]);
+  useEffect(() => {
+    if (!imageModal) setPicked([]);
+  }, [imageModal]);
   const [hasPermission, setHasPermission] = useState(null);
   const [isPermissionChecked, setIsPermissionChecked] = useState(false);
   const [galleryMedia, setGalleryMedia] = useState([]);
@@ -162,21 +171,35 @@ const UploadImageCustom = ({
     }
   };
 
-  const handleGalleryItemPress = async (item) => {
-    try {
-      const mediaUri = item.node.image.uri;
-      const mediaType = item.node.type;
+  const toFile = (item) => ({
+    path: item.node.image.uri,
+    mime: item.node.type.includes("video") ? "video/mp4" : "image/jpeg",
+  });
 
-      const result = {
-        path: mediaUri,
-        mime: mediaType.includes("video") ? "video/mp4" : "image/jpeg",
-      };
-
+  const handleGalleryItemPress = (index) => {
+    if (!multiple) {
+      const item = galleryMedia[index];
+      if (!item) return;
       setImageModal(false);
-      handleChange(result);
+      handleChange(toFile(item));
       setSelected(null);
+      return;
+    }
+    setPicked((p) =>
+      p.includes(index) ? p.filter((i) => i !== index) : p.length >= 10 ? p : [...p, index],
+    );
+  };
+
+  const addPicked = () => {
+    try {
+      const files = picked.map((i) => galleryMedia[i]).filter(Boolean).map(toFile);
+      if (!files.length) return;
+      setImageModal(false);
+      setPicked([]);
+      setSelected(null);
+      handleChange(files.length === 1 ? files[0] : files);
     } catch (error) {
-      console.log("Error selecting gallery item:", error);
+      console.log("Error selecting gallery items:", error);
     }
   };
 
@@ -201,13 +224,13 @@ const UploadImageCustom = ({
         const result = await openPicker({
           mediaType: "any",
           quality: 0.8,
-          multiple: true,
-          maxFiles: 10,
+          multiple,
+          ...(multiple ? { maxFiles: 10 } : {}),
         });
 
         const picked = Array.isArray(result) ? result : result ? [result] : [];
         const files = picked.filter((f) => f?.path);
-        if (files.length === 1) handleChange(files[0]);
+        if (files.length === 1 || (!multiple && files.length)) handleChange(files[0]);
         else if (files.length > 1) handleChange(files);
       }, 1000);
     } catch (error) {
@@ -313,13 +336,11 @@ const UploadImageCustom = ({
                   />
                 </View>
               }
+              extraData={picked}
               renderItem={({ item, index }) => (
                 <TouchableOpacity
-                  onPress={() => handleGalleryItemPress(item)}
-                  style={[
-                    { marginRight: 10 },
-                    selected === index && styles.selected,
-                  ]}
+                  onPress={() => handleGalleryItemPress(index)}
+                  style={{ marginRight: 10 }}
                 >
                   <Image
                     source={{ uri: item.node.image.uri }}
@@ -330,16 +351,36 @@ const UploadImageCustom = ({
                       <CustomText label="▶" color="#fff" fontSize={20} />
                     </View>
                   )}
+                  {picked.includes(index) ? (
+                    <View pointerEvents="none" style={styles.pickedRing}>
+                      <View style={styles.pickedBadge}>
+                        <CustomText
+                          label={String(picked.indexOf(index) + 1)}
+                          fontSize={12}
+                          color="#121212"
+                          fontFamily={undefined}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
                 </TouchableOpacity>
               )}
             />
           </View>
-          <CustomButton
-            marginBottom={8}
-            icon={Images.gallery}
-            title={"Choose from Gallery"}
-            onPress={takePhotoFromLibrary}
-          />
+          {picked.length ? (
+            <CustomButton
+              marginBottom={8}
+              title={picked.length === 1 ? "Add 1 item" : `Add ${picked.length} items`}
+              onPress={addPicked}
+            />
+          ) : (
+            <CustomButton
+              marginBottom={8}
+              icon={Images.gallery}
+              title={"Choose from Gallery"}
+              onPress={takePhotoFromLibrary}
+            />
+          )}
           <CustomButton
             icon={Images.binWhite}
             color={COLORS.white}
@@ -396,6 +437,22 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     width: 1,
     marginLeft: 13,
     backgroundColor: colors.surfaceAlt,
+  },
+  pickedRing: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: COLORS.buttonColor,
+    alignItems: "flex-end",
+    padding: 4,
+  },
+  pickedBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.buttonColor,
+    alignItems: "center",
+    justifyContent: "center",
   },
   selected: {
     borderWidth: 1,

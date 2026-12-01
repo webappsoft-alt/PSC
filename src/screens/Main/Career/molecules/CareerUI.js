@@ -63,9 +63,9 @@ export const CareerHeader = ({ title, onBack, right, gap = 12, titleLetterSpacin
   );
 };
 
-/** Figma close button: 40 circle white 4% + blur, `close` 24 white 64% */
+/** Figma Close-Big-Button: 40 circle white 4% + GLASS, `close` 20 white 64% */
 export const CloseCircle = ({ onPress }) => (
-  <GlassBackButton onPress={onPress} icon="close" color={WHITE_64} accessibilityLabel="Close" />
+  <GlassBackButton onPress={onPress} icon="close" iconSize={20} color={WHITE_64} accessibilityLabel="Close" />
 );
 
 /**

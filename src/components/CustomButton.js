@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import CustomText from "./CustomText";
+import { indicatorColorFor } from "../utils/indicatorColor";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../assets/fonts";
@@ -78,6 +79,16 @@ const CustomButton = ({
     }).start();
   };
 
+  const fill = disabled
+    ? isDark
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(0, 0, 0, 0.12)"
+    : bgBlur
+    ? "transparent"
+    : backgroundColor
+    ? backgroundColor
+    : COLORS.buttonColor;
+
   return (
     <Animated.View
       style={[
@@ -107,15 +118,7 @@ const CustomButton = ({
         activeOpacity={0.8}
         style={[
           {
-            backgroundColor: disabled
-              ? isDark
-                ? "rgba(255, 255, 255, 0.12)"
-                : "rgba(0, 0, 0, 0.12)"
-              : bgBlur
-              ? "transparent"
-              : backgroundColor
-              ? backgroundColor
-              : COLORS.buttonColor,
+            backgroundColor: fill,
             marginTop,
             width: "100%",
             height: isBoarder ? 44 : height,
@@ -150,7 +153,9 @@ const CustomButton = ({
         {loading && (
           <ActivityIndicator
             size={loadingSize || 25}
-            color={indicatorColor || color || COLORS.primaryColor}
+            // client (Nov 30): the spinner follows the button fill — white
+            // on the disabled grey / dark fills, #121212 on gold / white
+            color={indicatorColor || indicatorColorFor(fill, isDark)}
           />
         )}
 

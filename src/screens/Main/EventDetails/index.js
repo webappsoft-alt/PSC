@@ -50,6 +50,11 @@ const EventDetail = ({ navigation }) => {
   const [submitting, setSubmitting] = useState(false);
   const [detail, setDetail] = useState({});
   const insets = useSafeAreaInsets();
+  // passed = ends (or, with no end date, starts) before today
+  const lastDay = detail?.endDate || detail?.startDate;
+  const isPastEvent = lastDay
+    ? new Date(lastDay).getTime() < new Date(new Date().setHours(0, 0, 0, 0)).getTime()
+    : false;
   const scrollY = useRef(new Animated.Value(0)).current;
   const { colors, isDark } = useTheme();
   // client: the header's progressive blur adapts to the cover image's
@@ -197,7 +202,7 @@ const EventDetail = ({ navigation }) => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Animated.ScrollView
         style={styles.scrollViewContent}
-        contentContainerStyle={{ paddingBottom: 160 }}
+        contentContainerStyle={{ paddingBottom: isPastEvent ? insets.bottom + 24 : 160 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event(
@@ -420,6 +425,11 @@ const EventDetail = ({ navigation }) => {
         />
       </Animated.View>
 
+      {/* a passed event (client, Nov 27: "this is a passed event") has
+          nothing to book: no Book Now bar and none of its dark frosted
+          footer over the page — same "passed" rule as the events list
+          (end date, else start date, before today) */}
+      {isPastEvent ? null : (
       <View style={styles.footerBar} pointerEvents="box-none">
         {/* content scrolls under the bar and eases out through the blur -
             no hard clip above "Book Now" (client) */}
@@ -434,6 +444,7 @@ const EventDetail = ({ navigation }) => {
           endTime={detail?.endTime}
         />
       </View>
+      )}
 
       <Animated.View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         {/* Figma Event-Detail-Page header (2234:2705) at the top of the page:

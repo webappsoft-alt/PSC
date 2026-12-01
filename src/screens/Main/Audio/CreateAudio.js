@@ -315,7 +315,6 @@ const CreateAudio = () => {
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting}
-            indicatorColor={COLORS.white}
             disabled={
               !title.trim() ||
               !audioUrl ||

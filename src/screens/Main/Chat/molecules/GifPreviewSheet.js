@@ -4,6 +4,7 @@ import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
 import Icons from "../../../../components/Icons";
+import GlassBackButton from "../../../../components/GlassBackButton";
 import { useTheme } from "../../../../contexts/ThemeContext";
 
 /**
@@ -24,9 +25,7 @@ const GifPreviewSheet = ({ visible, gif, onDismiss, onShare, sharing }) => {
         <View style={styles.head}>
           <View style={styles.titleRow}>
             <CustomText label="GIF Preview" fontSize={24} fontFamily={fonts.semiBold} letterSpacing={-0.48} color={colors.text} />
-            <TouchableOpacity activeOpacity={0.7} onPress={onDismiss} style={[styles.close, { backgroundColor: tint(0.04) }]}>
-              <Icons family="MaterialSymbolsRounded" name="close" size={16} color={tint(0.64)} />
-            </TouchableOpacity>
+            <GlassBackButton icon="close" size={32} iconSize={16} onPress={onDismiss} accessibilityLabel="Close" />
           </View>
           <CustomText label="Make sure you have selected the correct GIF." fontSize={12} fontFamily={fonts.medium} letterSpacing={-0.12} color={tint(0.64)} />
         </View>

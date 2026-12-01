@@ -4,7 +4,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import moment from "moment";
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   BackHandler,
@@ -39,7 +39,10 @@ import TabEmptyState from "./molecules/TabEmptyState";
 import ProfileCard, { getFollowText, getProfileCardLayout } from "./molecules/ProfileCard";
 import ProfileCardSkeleton from "./molecules/ProfileCardSkeleton";
 import ProfileHeader from "./molecules/ProfileHeader";
-import ProfileCompactHeader, { ProfileSortRow, TabFade } from "./molecules/ProfileCompactHeader";
+import ProfileCompactHeader, { ProfileSortRow } from "./molecules/ProfileCompactHeader";
+import useProfileTabPager, { ProfileTabPage } from "./molecules/useProfileTabPager";
+import { GestureDetector } from "react-native-gesture-handler";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import PostsGrid from "./molecules/PostsGrid";
 import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
 import StoreTab from "./molecules/StoreTab";
@@ -74,7 +77,13 @@ const UserProfile = ({ route }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState(0);
+  const [tab, setTabNow] = useState(0);
+  // a tab switch renders a whole new list: let the tab bar animate first and
+  // build the content as a transition, so the switch never freezes the
+  // screen (client recording, Dec 1: "it is going to stuck there")
+  const setTab = useCallback((t) => {
+    startTransition(() => setTabNow(t));
+  }, []);
   // Store tab: the viewed storefront's products (promo modal tiles) and
   // whether the viewer already has a store of their own (Modal- Store)
   const [storeProducts, setStoreProducts] = useState([]);
@@ -139,6 +148,21 @@ const UserProfile = ({ route }) => {
           ...(!viewingSelf && isProAccount(localUser) ? ["Store"] : []),
         ];
   const tabKey = tabNames[tab] || tabNames[0];
+  // last fetched list per "<userId>|<tab>": the neighbour page shows it while
+  // the content is swiped, and a switch back shows it at once
+  const postsCache = useRef({});
+  const keyRef = useRef(null);
+  keyRef.current = `${userId}|${tabKey}`;
+  const { setPagerScrollEnabled } = useTabBarActions();
+  // client (Dec 1): the tab content swipes between tabs, and the tab bars
+  // follow it (Viral's profile)
+  const pager = useProfileTabPager({
+    count: tabNames.length,
+    tab,
+    pageWidth: Dimensions.get("window").width,
+    onChangeTab: setTab,
+    setPagerScrollEnabled,
+  });
 
   // console.log("localUser---", localUser?.stats);
   // console.log("current User---", userData?._id);
@@ -273,9 +297,14 @@ const UserProfile = ({ route }) => {
   };
 
   const fetchPosts = async (isRefreshing = false) => {
+    const key = `${userId}|${tabKey}`;
     try {
       if (isRefreshing) {
         setRefreshing(true);
+      } else if (postsCache.current[key]) {
+        setPosts(postsCache.current[key]);
+        setLoadedKey(key);
+        setLoading(false);
       } else {
         setPosts([]);
         setLoading(true);
@@ -323,7 +352,9 @@ const UserProfile = ({ route }) => {
             isMediaTab: true,
           }));
         }
-        setPosts(resultData);
+        postsCache.current[key] = resultData;
+        // a slow answer for a tab I already left must not replace this one
+        if (keyRef.current === key) setPosts(resultData);
       } else {
         setError("Failed to fetch posts");
       }
@@ -331,9 +362,11 @@ const UserProfile = ({ route }) => {
       console.error("Error fetching posts:", err);
       setError(err?.message || "Something went wrong");
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadedKey(`${userId}|${tabKey}`);
+      if (keyRef.current === key) {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadedKey(key);
+      }
     }
   };
 
@@ -414,12 +447,12 @@ const UserProfile = ({ route }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, tab, tabKey, sortKey]);
 
-  const renderListEmpty = () => {
-    if (loading) return null;
+  const renderListEmpty = (tk = tabKey) => {
+    if (tk === tabKey && loading) return null;
 
-    if (error) return <TabEmptyState tabKey={tabKey} text={error} />;
+    if (tk === tabKey && error) return <TabEmptyState tabKey={tk} text={error} />;
 
-    return <TabEmptyState tabKey={tabKey} />;
+    return <TabEmptyState tabKey={tk} />;
   };
 
   const openComments = useCallback(
@@ -434,6 +467,10 @@ const UserProfile = ({ route }) => {
       if (response?.data?.success) {
         ToastMessage("Post hidden successfully", "success");
         setPosts((prev) => prev.filter((p) => p._id !== postId));
+        const c = postsCache.current;
+        Object.keys(c).forEach((k) => {
+          c[k] = c[k].filter((p) => p._id !== postId);
+        });
       }
     } catch (e) {
       console.log("hidePost error", e);
@@ -446,6 +483,10 @@ const UserProfile = ({ route }) => {
       if (response?.data?.success) {
         ToastMessage("User posts hidden successfully", "success");
         setPosts((prev) => prev.filter((p) => p.author?._id !== authorId));
+        const c = postsCache.current;
+        Object.keys(c).forEach((k) => {
+          c[k] = c[k].filter((p) => p.author?._id !== authorId);
+        });
       }
     } catch (e) {
       console.log("hideUserPosts error", e);
@@ -470,6 +511,113 @@ const UserProfile = ({ route }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [formatCount, openComments, hidePost, hideUserPosts],
   );
+
+  // one tab's content: the active tab from the live state, the neighbour
+  // (mounted only while swiping / sliding) from its last fetched list
+  const renderTabBody = (t, active) => {
+          const tk = tabNames[t] || tabNames[0];
+          const key = `${userId}|${tk}`;
+          const data = active ? posts : postsCache.current[key];
+          const pending = active ? loading || loadedKey !== key : !data;
+          const skeleton = (top) => (
+            <View style={{ flex: 1 }}>
+              {top}
+              {[1, 2, 3, 4, 5].map((_, index) => (
+                <PostCardSkeleton key={index} />
+              ))}
+            </View>
+          );
+
+          const isMe = userData?._id === localUser?._id;
+          const isFollowing = localUser?.stats?.followers?.includes(
+            userData?._id,
+          );
+          const isFriend = localUser?.stats?.friends?.includes(userData?._id);
+          const isPrivate = localUser?.profilePrivacy === "private";
+          const isRequestApproved = localUser?.isRequestApproved === true;
+
+          const canViewContent =
+            !isPrivate || isFollowing || isFriend || isRequestApproved || isMe;
+
+          if (!canViewContent) {
+            return <LockInfo coverImage={localUser?.profile?.cover} />;
+          }
+
+          if (tk === "About") {
+            return <CompanyAboutTab user={localUser} />;
+          }
+
+          if (tk === "Store") {
+            return <StoreTab userId={localUser?._id} viewingSelf={isMe} onProducts={setStoreProducts} />;
+          }
+
+          if (tk === "Jobs" || tk === "Events") {
+            return <CompanyListsTab kind={tk === "Jobs" ? "jobs" : "events"} userId={localUser?._id} viewingSelf={isMe} />;
+          }
+
+          if (tk === "Career") {
+            return (
+              <CareerTab
+                userId={localUser?._id}
+                isOwner={isMe}
+                viewerId={userData?._id}
+              />
+            );
+          }
+
+          if (tk === "Media") {
+            if (!active && !data) return skeleton(null);
+            return (
+              <MediaGrid
+                mediaData={data || []}
+                editable={isMe}
+                onDeletePress={handleDeleteSelectedPosts}
+                marginBottom={80}
+                onEditModeChange={(editMode) => active && setIsMediaEditMode(editMode)}
+                onSelectionChange={(selectedItems, deleteHandler) => {
+                  if (!active) return;
+                  setMediaSelectedCount(selectedItems.length);
+                  setMediaDeleteHandler(() => deleteHandler);
+                }}
+              />
+            );
+          }
+
+          // Figma sort row above the list (also in the compact header)
+          // hidden until the profile is known (a company opens on About)
+          const sortRow = !isProfileLoading && SORTABLE.includes(tk) ? (
+            <ProfileSortRow
+              sortKey={sortKey}
+              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
+              layout={postLayout}
+              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
+            />
+          ) : null;
+
+          if (pending) return skeleton(sortRow);
+
+          if (postLayout === "grid" && LISTS.includes(tk)) {
+            return (
+              <>
+                {sortRow}
+                <PostsGrid posts={data} ListEmptyComponent={renderListEmpty(tk)} />
+              </>
+            );
+          }
+
+          return (
+            <>
+              {sortRow}
+              <FlatList
+                data={data}
+                renderItem={renderItem}
+                keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
+                scrollEnabled={false}
+                ListEmptyComponent={renderListEmpty(tk)}
+              />
+            </>
+          );
+  };
 
   const insets = useSafeAreaInsets();
   const isMeProfile = userData?._id === localUser?._id;
@@ -516,19 +664,30 @@ const UserProfile = ({ route }) => {
                   : localUser?.profile?.cover
               }
             />
+            {/* client (Dec 1): the 2pt divider under the header stays put
+                (it used to scroll and show through the header behind the
+                text); it fades out over the first 16pt of scroll, as the
+                header's blur comes in */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                sectionGapStyle,
+                stickyScroll && {
+                  opacity: stickyScroll.interpolate({ inputRange: [0, 16], outputRange: [1, 0], extrapolate: "clamp" }),
+                },
+              ]}
+            />
           </>
         )}
       >
         <View onLayout={compact.onCardLayout}>
-        {/* scrolls with the content (see Profile.js) */}
-        <View style={sectionGapStyle} />
         {isProfileLoading ? (
           <ProfileCardSkeleton />
         ) : (
           <ProfileCard
             isUser={userData?._id !== localUser?._id}
             tab={tab}
-            setTab={setTab}
+            setTab={pager.slideToTab}
             name={`${localUser?.firstName || ""} ${localUser?.lastName || ""}`}
             jobTitle={localUser?.occupation?.jobTitle}
             company={localUser?.occupation?.company}
@@ -567,17 +726,18 @@ const UserProfile = ({ route }) => {
               rounded
               tab={tab}
               oval
-              setTab={setTab}
+              setTab={pager.slideToTab}
               tabNames={tabNames}
-              paddingHorizontal={isMeProfile ? 14 : 12}
+              // Figma Profile-Premium+ tabs: 32 r100 pad 0/12, gap 6, GLASS;
+              // idle #121212 64%, active accent 8%; Medium 14 / −0.5px accent
+              glass
+              paddingHorizontal={12}
               height={32}
-              borderWidth={1}
-              borderColor={accentA(accent, 0.04)}
-              activeBorderColor={"transparent"}
+              borderWidth={0}
               activeColor={accentA(accent, 0.08)}
-              ovalBg={accentA(accent, 0)}
+              ovalBg={"rgba(18, 18, 18, 0.64)"}
               textColor={accentA(accent, 1)}
-              textFontSize={isMeProfile ? 16 : 14}
+              textFontSize={14}
               textLetterSpacing={-0.5}
             />
           )}
@@ -585,110 +745,26 @@ const UserProfile = ({ route }) => {
 
         {/* at least a screen tall: switching to a short tab while the compact
             header is showing keeps the page pinned instead of jumping up */}
+        <GestureDetector gesture={pager.panGesture}>
         <View style={{ minHeight: Dimensions.get("window").height }}>
         <View style={sectionGapStyle} />
 
-        <TabFade key={`tab-${tabKey}-${postLayout}`}>
-        {(() => {
-          const isMe = userData?._id === localUser?._id;
-          const isFollowing = localUser?.stats?.followers?.includes(
-            userData?._id,
-          );
-          const isFriend = localUser?.stats?.friends?.includes(userData?._id);
-          const isPrivate = localUser?.profilePrivacy === "private";
-          const isRequestApproved = localUser?.isRequestApproved === true;
-
-          const canViewContent =
-            !isPrivate || isFollowing || isFriend || isRequestApproved || isMe;
-
-          if (!canViewContent) {
-            return <LockInfo coverImage={localUser?.profile?.cover} />;
-          }
-
-          if (tabKey === "About") {
-            return <CompanyAboutTab user={localUser} />;
-          }
-
-          if (tabKey === "Store") {
-            return <StoreTab userId={localUser?._id} viewingSelf={isMe} onProducts={setStoreProducts} />;
-          }
-
-          if (tabKey === "Jobs" || tabKey === "Events") {
-            return <CompanyListsTab kind={tabKey === "Jobs" ? "jobs" : "events"} userId={localUser?._id} viewingSelf={isMe} />;
-          }
-
-          if (tabKey === "Career") {
-            return (
-              <CareerTab
-                userId={localUser?._id}
-                isOwner={isMe}
-                viewerId={userData?._id}
-              />
-            );
-          }
-
-          if (tabKey === "Media") {
-            return (
-              <MediaGrid
-                mediaData={posts}
-                editable={isMe}
-                onDeletePress={handleDeleteSelectedPosts}
-                marginBottom={80}
-                onEditModeChange={(editMode) => setIsMediaEditMode(editMode)}
-                onSelectionChange={(selectedItems, deleteHandler) => {
-                  setMediaSelectedCount(selectedItems.length);
-                  setMediaDeleteHandler(() => deleteHandler);
-                }}
-              />
-            );
-          }
-
-          // Figma sort row above the list (also in the compact header)
-          // hidden until the profile is known (a company opens on About)
-          const sortRow = !isProfileLoading && SORTABLE.includes(tabKey) ? (
-            <ProfileSortRow
-              sortKey={sortKey}
-              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
-              layout={postLayout}
-              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
-            />
-          ) : null;
-
-          if (loading || loadedKey !== `${userId}|${tabKey}`) {
-            return (
-              <View style={{ flex: 1 }}>
-                {sortRow}
-                {[1, 2, 3, 4, 5].map((_, index) => (
-                  <PostCardSkeleton key={index} />
-                ))}
-              </View>
-            );
-          }
-
-          if (postLayout === "grid" && LISTS.includes(tabKey)) {
-            return (
-              <>
-                {sortRow}
-                <PostsGrid posts={posts} ListEmptyComponent={renderListEmpty()} />
-              </>
-            );
-          }
-
-          return (
-            <>
-              {sortRow}
-              <FlatList
-                data={posts}
-                renderItem={renderItem}
-                keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
-                scrollEnabled={false}
-                ListEmptyComponent={renderListEmpty}
-              />
-            </>
-          );
-        })()}
-        </TabFade>
+        <View style={styles.pagerFrame}>
+          {pager.mounted.map((t) => (
+            <ProfileTabPage
+              key={t}
+              index={t}
+              isActive={t === tab}
+              restIndex={pager.restIndex}
+              dragX={pager.dragX}
+              width={pager.width}
+            >
+              {renderTabBody(t, t === tab)}
+            </ProfileTabPage>
+          ))}
         </View>
+        </View>
+        </GestureDetector>
 
         <DelImagesModal
           isVisible={showDelModal}
@@ -720,7 +796,9 @@ const UserProfile = ({ route }) => {
           interactive={compact.interactive}
           tabNames={tabNames}
           tab={tab}
-          onTab={setTab}
+          onTab={pager.slideToTab}
+          position={pager.position}
+          setPagerScrollEnabled={setPagerScrollEnabled}
           followText={getFollowText({
             user: localUser,
             isFriend: localUser?.stats?.friends?.includes(userData?._id),
@@ -757,6 +835,8 @@ const UserProfile = ({ route }) => {
 export default UserProfile;
 
 const styles = StyleSheet.create({
+  // the swiped pages slide side by side; the neighbour is clipped here
+  pagerFrame: { overflow: "hidden" },
   centerContainer: {
     flex: 1,
     justifyContent: "center",

@@ -15,6 +15,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import CustomInput from "./CustomInput";
 import Icons from "./Icons";
+import GlassBackButton from "./GlassBackButton";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
 import EmptyState from "./EmptyState";
@@ -952,28 +953,14 @@ const CustomModalGooglePlaces = ({
             backgroundColor={isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(18, 18, 18, 0.04)"}
           />
           </View>
-          <TouchableOpacity
-            style={[
-              styles.crossContainer,
-              {
-                height: 40,
-                width: 40,
-                borderRadius: 100,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.surfaceAlt,
-              },
-            ]}
+          {/* Figma Close-Big-Button: 40 glass, close 20 @64% */}
+          <GlassBackButton
+            icon="close"
+            iconSize={20}
             onPress={closeModal}
-            activeOpacity={0.7}
-          >
-            <Icons
-              family="MaterialSymbolsRounded"
-              name="close"
-              size={20}
-              color={colors.text}
-            />
-          </TouchableOpacity>
+            style={styles.crossContainer}
+            accessibilityLabel="Close"
+          />
         </View>
         <TouchableOpacity
           activeOpacity={0.6}

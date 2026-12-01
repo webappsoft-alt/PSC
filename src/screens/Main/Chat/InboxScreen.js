@@ -6,11 +6,13 @@ import {
   AppState,
   FlatList,
   Keyboard,
+  LayoutAnimation,
   PermissionsAndroid,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   View,
 } from "react-native";
 import fonts from "../../../assets/fonts";
@@ -24,7 +26,9 @@ import ScreenWrapper, {
 } from "../../../components/ScreenWrapper";
 import { useSocket } from "../../../components/SocketProvider";
 import UploadImageCustom from "../../../components/UploadImageCustom";
-import { getMessages } from "../../../services/ChatService";
+import { deleteChatMessage, editChatMessage, getMessageSpeech, getMessages } from "../../../services/ChatService";
+import Video from "react-native-video";
+import MessageActionsOverlay from "./molecules/MessageActionsOverlay";
 import { COLORS } from "../../../utils/COLORS";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { uploadAndGetUrl, uploadFileGetUrl } from "../../../utils/constants";
@@ -42,10 +46,20 @@ import { openCamera, openPicker } from "react-native-image-crop-picker";
 import moment from "moment";
 import AnimatedListItem from "../../../utils/AnimatedListItem";
 import { useTheme } from "../../../contexts/ThemeContext";
-import { insertMention, mentionName, mentionRanges } from "../../../utils/mentions";
+import { insertMentionWithPic, mentionName, mentionRanges, stripMentionPics } from "../../../utils/mentions";
 import ImageFast from "../../../components/ImageFast";
 import UserBadge from "../../../components/UserBadge";
+import TrimText from "../../../components/TrimText";
 import InitialsFill from "../../../components/InitialsFill";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+// the list closes / reflows smoothly when a message goes away or changes
+const smoothLayout = () =>
+  LayoutAnimation.configureNext(
+    LayoutAnimation.create(240, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity),
+  );
 
 /**
  * Figma Inbox_General-Default 2212:6975 dividers (full screen width):
@@ -166,6 +180,7 @@ const InboxScreen = ({ route }) => {
   const [imageModal, setImageModal] = useState(false);
   const [imgLoading, setImgLoading] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
   // Group / Circle welcome text, shown (centred) only to a new member
   const [welcome, setWelcome] = useState(null);
   // "Secure with PIN code": the chat stays hidden until the PIN is entered
@@ -177,6 +192,12 @@ const InboxScreen = ({ route }) => {
   const [recordSignal, setRecordSignal] = useState(0);
   const [scrolledUp, setScrolledUp] = useState(false);
   const [mediaPreview, setMediaPreview] = useState(null); // Photo-sharing-preview
+  // long-press menu on my own message: { item, rect, isSender, render }
+  const [hold, setHold] = useState(null);
+  const [editingMessage, setEditingMessage] = useState(null);
+  // audio reading: { id, loading } of the message being read aloud
+  const [reading, setReading] = useState(null);
+  const readingRef = useRef(null);
   const [gifPreview, setGifPreview] = useState(null); // GIF-Preview
   const comingSoon = (what) => () => ToastMessage(`${what} is coming soon`);
   const pinShown = useRef(false);
@@ -431,6 +452,22 @@ const InboxScreen = ({ route }) => {
       );
     });
 
+    // C3. A message was deleted / edited by its sender (any device)
+    socket.on("message:deleted", (data) => {
+      if (data?.conversationId && conversationId && String(data.conversationId) !== String(conversationId)) return;
+      smoothLayout();
+      setMessages((prev) => prev.filter((m) => String(m._id) !== String(data.messageId)));
+    });
+    socket.on("message:edited", (data) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          String(m._id) === String(data.messageId)
+            ? { ...m, content: data.content, editedAt: data.editedAt, mentions: [] }
+            : m,
+        ),
+      );
+    });
+
     // D. User Typing Status
     socket.on("user:typing", (data) => {
       if (data.userId === recipientId) {
@@ -443,6 +480,8 @@ const InboxScreen = ({ route }) => {
       socket.off("message:reaction");
       socket.off("message:status");
       socket.off("meeting:status");
+      socket.off("message:deleted");
+      socket.off("message:edited");
       socket.off("user:typing");
     };
   }, [socket, recipientId, conversationId, userId]);
@@ -493,10 +532,12 @@ const InboxScreen = ({ route }) => {
     if (!socket) return;
     if (type === "text" && !inputText.trim()) return;
 
-    const ranges = type === "text" ? mentionRanges(inputText, inputMentions) : [];
+    // the picture placeholders (em spaces) never leave the field
+    const outText = type === "text" ? stripMentionPics(inputText) : inputText;
+    const ranges = type === "text" ? mentionRanges(outText, inputMentions) : [];
     const payload = {
       ...target,
-      content: inputText,
+      content: outText,
       type: type,
       ...(ranges.length && {
         mentions: ranges.map((r) => ({ user: r.user?._id, offset: r.offset, length: r.length })),
@@ -510,7 +551,7 @@ const InboxScreen = ({ route }) => {
       _id: tempId,
       senderId: { _id: userId },
       receiverId: recipientId,
-      content: inputText,
+      content: outText,
       type: type,
       ...(ranges.length && { mentions: ranges }),
       status: "sending",
@@ -751,7 +792,93 @@ const InboxScreen = ({ route }) => {
   };
 
   const handleSend = () => {
+    if (editingMessage) {
+      saveEdit();
+      return;
+    }
     sendMessage("text");
+  };
+
+  // Audio-reading button (client): the message read out by the AI voice.
+  // Tap again (or on another message) to stop. Played through a hidden
+  // react-native-video (the app's audio player, as the radio does) with
+  // ignoreSilentSwitch="ignore": react-native-sound-player's AVPlayer kept
+  // the Ambient session the muted chat videos set, so the ring/silent switch
+  // swallowed the voice (spinner → white icon, but no sound).
+  const stopReading = () => {
+    readingRef.current = null;
+    setReading(null);
+  };
+
+  const readAloud = async (msg) => {
+    if (readingRef.current === msg._id) {
+      stopReading();
+      return;
+    }
+    readingRef.current = msg._id;
+    setReading({ id: msg._id, loading: true, url: null });
+    try {
+      const res = await getMessageSpeech(msg._id);
+      const url = res?.data?.data?.audioUrl;
+      if (!url) throw new Error("no audio");
+      if (readingRef.current !== msg._id) return; // stopped meanwhile
+      // still loading until the player has the audio (onLoad)
+      setReading({ id: msg._id, loading: true, url });
+    } catch (e) {
+      if (readingRef.current === msg._id) stopReading();
+      ToastMessage("Listening is not available right now", "error");
+    }
+  };
+
+  // long-press › Edit: the text goes back into the field; Send saves it
+  const startEdit = (msg) => {
+    setReplyMessage(null);
+    setEditingMessage(msg);
+    setInputText(msg.content || "");
+  };
+  const cancelEdit = () => {
+    setEditingMessage(null);
+    setInputText("");
+  };
+  const saveEdit = async () => {
+    const msg = editingMessage;
+    const text = stripMentionPics(inputText).trim();
+    // nothing changed (or emptied): nothing to save — stay in edit mode
+    if (!msg || !text || text === (msg.content || "").trim()) return;
+    setEditingMessage(null);
+    setInputText("");
+    const before = messages.find((m) => m._id === msg._id);
+    setMessages((prev) =>
+      prev.map((m) => (m._id === msg._id ? { ...m, content: text, editedAt: new Date().toISOString(), mentions: [] } : m)),
+    );
+    try {
+      const res = await editChatMessage(msg._id, text);
+      if (!res?.data?.success) throw new Error("failed");
+    } catch (e) {
+      if (before) setMessages((prev) => prev.map((m) => (m._id === msg._id ? before : m)));
+      ToastMessage("Could not edit the message", "error");
+    }
+  };
+
+  // long-press › Delete message: gone for everyone (smoothly), back on error
+  const deleteMessage = async (msg) => {
+    const index = messages.findIndex((m) => m._id === msg._id);
+    smoothLayout();
+    setMessages((prev) => prev.filter((m) => m._id !== msg._id));
+    if (editingMessage?._id === msg._id) cancelEdit();
+    try {
+      const res = await deleteChatMessage(msg._id);
+      if (!res?.data?.success) throw new Error("failed");
+    } catch (e) {
+      smoothLayout();
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === msg._id)) return prev;
+        const next = [...prev];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, msg);
+        return next;
+      });
+      ToastMessage("Could not delete the message", "error");
+    }
   };
 
   const handleReaction = (messageId, emoji) => {
@@ -771,7 +898,9 @@ const InboxScreen = ({ route }) => {
       // the header paints the status bar area itself (Figma: one 104 block)
       translucent
       statusBarColor="transparent"
-      paddingHorizontal={10}
+      // client: no screen padding — the list carries the Figma 16, so the
+      // divider lines run to the screen edges
+      paddingHorizontal={0}
       // Figma 2212:6975: page #080808, header / footer #121212 @64% + blur
       backgroundColor={isDark ? "#080808" : undefined}
       headerBlurColor={isDark ? "#121212" : undefined}
@@ -808,6 +937,15 @@ const InboxScreen = ({ route }) => {
         />
       )}
       footerUnScrollable={() => (
+        // Figma: the footer (#121212 64% + blur 32) floats OVER the messages,
+        // which scroll underneath it — measured so the list can end above it
+        <View
+          style={styles.floatingFooter}
+          onLayout={(e) => {
+            const h = Math.round(e.nativeEvent.layout.height);
+            setFooterHeight((prev) => (prev === h ? prev : h));
+          }}
+        >
         <ChatFooter
           // item={item}
           setInputText={handleTyping}
@@ -821,7 +959,7 @@ const InboxScreen = ({ route }) => {
           }
           onPickMention={(user) => {
             if (!user?._id) return;
-            setInputText((t) => insertMention(t, user));
+            setInputText((t) => insertMentionWithPic(t, user));
             setInputMentions((prev) => [
               // the text order is the insertion order (always at the end)
               ...prev.filter((p) => mentionRanges(inputText, [p]).length),
@@ -832,6 +970,8 @@ const InboxScreen = ({ route }) => {
           inputText={inputText}
           replyMessage={replyMessage}
           onClearReply={() => setReplyMessage(null)}
+          editingMessage={editingMessage}
+          onCancelEdit={cancelEdit}
           recipientName={recipientName}
           otherUserTyping={otherUserTyping}
           onCameraPress={takePhoto}
@@ -852,11 +992,12 @@ const InboxScreen = ({ route }) => {
             // This needs implementation in ChatFooter to pick file
           }}
         />
+        </View>
       )}
     >
       {/* <ListHeader  title={recipientName}/> */}
       {loading || locked ? (
-        <View style={{ flex: 1, paddingVertical: 14 }}>
+        <View style={{ flex: 1, paddingVertical: 14, paddingHorizontal: 16 }}>
           <ScreenHeaderSpacer />
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((_, index) => (
             <ChatBubbleSkeleton key={index} isSender={index % 2 === 0} />
@@ -871,10 +1012,13 @@ const InboxScreen = ({ route }) => {
           keyExtractor={(item, i) => item._id || i.toString()}
           contentContainerStyle={[
             styles.contentContainer,
-            // no keyboard padding: the footer already rises with the
-            // keyboard and the list shrinks above it — and in an inverted
-            // list paddingBottom sits at the TOP (blank area over the
-            // oldest messages while the keyboard is open)
+            // the floating footer (keyboard included — it rises with it)
+            // covers the bottom; inverted list → its paddingTop is the
+            // BOTTOM edge (paddingBottom would be blank space over the
+            // oldest messages)
+            // Figma Messages end 64 above the footer (frame pad 146 − 82
+            // footer): room for the "is typing" chip
+            { paddingTop: 64 + footerHeight },
             messages.length === 0 && { flexGrow: 1 },
           ]}
           // the latest message is out of view once the list has moved ~1
@@ -1046,7 +1190,7 @@ const InboxScreen = ({ route }) => {
               }
             }
 
-            const bubble = (
+            const renderBubble = (extra) => (
               <ChatBubble
                 item={item}
                 userId={userId}
@@ -1058,7 +1202,9 @@ const InboxScreen = ({ route }) => {
                   setRecordSignal((n) => n + 1);
                 }}
                 onReact={handleReaction}
-                onSave={comingSoon("Saving messages")}
+                onListen={readAloud}
+                listening={reading?.id === item._id}
+                listenLoading={reading?.id === item._id && reading?.loading}
                 allowCopy={!security.blockCopying}
                 themeColor={themeColor}
                 senderSelfName={userData?.firstName}
@@ -1079,8 +1225,20 @@ const InboxScreen = ({ route }) => {
                     prev.map((m) => (m._id === id ? { ...m, meeting } : m)),
                   )
                 }
+                {...extra}
               />
             );
+            const bubble = renderBubble({
+              // one thing at a time: no long-press menu while a message is
+              // being edited (finish or cancel the edit first)
+              onLongPress: editingMessage ? undefined : (msg, rect) =>
+                setHold({
+                  item: msg,
+                  rect,
+                  isSender: true,
+                  render: () => renderBubble({ frozen: true, showActions: false }),
+                }),
+            });
             return showDate ? (
               <View>
                 <DateDivider label={dayLabel(item)} />
@@ -1112,22 +1270,53 @@ const InboxScreen = ({ route }) => {
         handleCapture={handleCapture}
         camera={cameraRef}
       />
-    </ScreenWrapper>
+      <MessageActionsOverlay
+        target={hold}
+        onClose={() => setHold(null)}
+        onEdit={startEdit}
+        onDelete={deleteMessage}
+        renderMessage={() => hold?.render?.()}
+      />
+    {reading?.url ? (
+        <Video
+          key={reading.id}
+          source={{ uri: reading.url }}
+          audioOnly
+          paused={false}
+          ignoreSilentSwitch="ignore"
+          playInBackground={false}
+          playWhenInactive={false}
+          onLoad={() => setReading((r) => (r && r.url ? { ...r, loading: false } : r))}
+          onEnd={stopReading}
+          onError={() => {
+            stopReading();
+            ToastMessage("Listening is not available right now", "error");
+          }}
+          style={styles.readAloudPlayer}
+        />
+      ) : null}
+      </ScreenWrapper>
   );
 };
 
 export default InboxScreen;
 
 const createStyles = (colors, isDark) => StyleSheet.create({
+  readAloudPlayer: { position: "absolute", width: 0, height: 0 },
   container: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
   // Figma: 40 under the header, 20 between items, bubbles 12 from the edges
+  floatingFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   contentContainer: {
-    paddingHorizontal: 6, // + ScreenWrapper 10 = 16 (Figma Messages pad 16)
-    paddingTop: 20,
+    paddingHorizontal: 16, // Figma Messages pad 16 (no screen padding)
     paddingBottom: 10,
   },
   // Figma: the photo starts 20 under the header
@@ -1147,22 +1336,25 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     width: 92,
     height: 92,
   },
-  // photo → name caps 12 (Medium 18 box 25.2, caps 13 → 6.1 above them)
+  // Figma: photo · 12 · name row 14 (caps 13 + badge 14, centred). The
+  // Medium 18 text box is 25.2 — 5.6 more than the 14 row on each side —
+  // kept whole (glyphs must not hang outside the list item) and taken off
+  // the gaps instead
   introName: {
-    marginTop: 6,
+    marginTop: 12 - 5.6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
     maxWidth: "100%",
   },
-  // name caps → first message 16 (box 6.1 under the caps)
+  // name row → first message 16
   introNameLast: {
-    marginBottom: 10,
+    marginBottom: 16 - 5.6,
   },
-  // name caps → matched caps 18.5 (row 12, caps 1.7 into it); then 16
+  // name row · 16 · matched row 12 · 16
   matched: {
-    marginTop: 10.7,
+    marginTop: 16 - 5.6,
     marginBottom: 16,
   },
   unavailable: {

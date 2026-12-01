@@ -310,7 +310,6 @@ const TwoFactorVerify = ({ navigation, route }) => {
             rightIcon={Images.refresh}
             rightIconTintColor={isDark ? COLORS.white : colors.text}
             onPress={isTimerActive ? () => {} : onSendAgain}
-            indicatorColor={isDark ? COLORS.white : COLORS.black}
             disabled={timer > 0}
           />
 

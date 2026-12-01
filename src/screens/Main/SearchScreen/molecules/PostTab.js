@@ -20,6 +20,7 @@ import Svg, {
 import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import CustomText from "../../../../components/CustomText";
+import { renderRichText } from "../../../../components/RichCaption";
 import {
   ScreenHeaderSpacer,
   useScreenHeaderInset,
@@ -373,8 +374,9 @@ const PostTab = ({ isActive, topic }) => {
               <View style={styles.veil} />
               {/* caption: padding 16 / 12, Medium 18 / 120% / −4%, 3 lines */}
               <View style={styles.heroText}>
+                {/* caption effects as text styles (bold, italic, …), never the
+                    raw markers; the 120% line box is the Figma one */}
                 <CustomText
-                  label={description}
                   fontSize={18}
                   lineHeight={18 * 1.2}
                   letterSpacing={-0.72}
@@ -382,7 +384,11 @@ const PostTab = ({ isActive, topic }) => {
                   color="#FFFFFF"
                   numberOfLines={3}
                   marginTop={-(18 * 1.2 - 18 * 0.7) / 2}
-                />
+                >
+                  {renderRichText(description, {
+                    textStyle: { fontSize: 18, letterSpacing: -0.72, fontFamily: fonts.medium, color: "#FFFFFF" },
+                  })}
+                </CustomText>
               </View>
             </ImageFast>
             {/* footer 60: gold gradient 0 → 100%, padding 12 — avatar 36 r12

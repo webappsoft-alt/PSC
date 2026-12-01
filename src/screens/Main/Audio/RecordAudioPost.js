@@ -934,7 +934,6 @@ const RecordAudioPost = () => {
                   fontSize={18}
                   fontFamily={fonts.medium}
                   loading={continuing}
-                  indicatorColor={AUDIO.dark}
                   disabled={!!busyTool}
                   onPress={onContinue}
                 />

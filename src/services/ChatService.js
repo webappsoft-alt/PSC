@@ -61,6 +61,21 @@ export const getMyMeetings = async () => {
 };
 
 /** Accept / decline a meeting proposed to me. */
+/** Long-press › "Delete message": my own message, for everyone. */
+export const deleteChatMessage = async (messageId) => {
+  return await del(`conversations/messages/${messageId}`);
+};
+
+/** Long-press › "Edit": new text for my own text message. */
+export const editChatMessage = async (messageId, content) => {
+  return await patch(`conversations/messages/${messageId}`, { content });
+};
+
+/** Audio-reading button: { audioUrl } of the message read by the AI voice. */
+export const getMessageSpeech = async (messageId) => {
+  return await post(`conversations/messages/${messageId}/speech`);
+};
+
 export const respondToMeeting = async (messageId, accept) => {
   return await post(`conversations/meetings/${messageId}/respond`, { accept });
 };

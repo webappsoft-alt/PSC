@@ -11,6 +11,7 @@ import fonts from "../../../../assets/fonts";
 import CustomModal from "../../../../components/CustomModal";
 import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
+import GlassBackButton from "../../../../components/GlassBackButton";
 import ImageFast from "../../../../components/ImageFast";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
@@ -90,17 +91,14 @@ const DelImagesModal = ({
               fontSize={24}
               color={colors.text}
             />
-            <TouchableOpacity
+            {/* Figma Close-Small-Button: 32 glass, close 16 @64% */}
+            <GlassBackButton
+              icon="close"
+              size={32}
+              iconSize={16}
               onPress={onClose}
-              style={[styles.closeButton, { backgroundColor: colors.surfaceAlt }]}
-            >
-              <Icons
-                name="close"
-                family="AntDesign"
-                color={colors.text}
-                size={16}
-              />
-            </TouchableOpacity>
+              accessibilityLabel="Close"
+            />
           </View>
 
           {/* Note */}

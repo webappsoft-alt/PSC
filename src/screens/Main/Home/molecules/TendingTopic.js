@@ -5,6 +5,13 @@ import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
+import { ToastMessage } from "../../../../utils/ToastMessage";
+import {
+  addFeedTag,
+  normalizeTag,
+  removeFeedTag,
+  useFeedTags,
+} from "../../../../utils/feedTags";
 
 
 const TendingTopic = ({
@@ -16,6 +23,10 @@ const TendingTopic = ({
   onSelectTrendingTopic,
 }) => {
   const { colors, isDark } = useTheme();
+  // client: a main topic can be added to the feed header chips from here
+  // (Figma Home-Feed 7382:1072: trailing `add` 16 @48%) — same feed tags
+  // as Search's "+" (utils/feedTags); added → `check`, tap again removes
+  const feedTags = useFeedTags();
   // Figma chips are Title Case ("Crypto"); the API stores tags lowercase.
   const toTitle = (v = "") =>
     String(v)
@@ -61,13 +72,15 @@ const TendingTopic = ({
                   flexDirection: "row",
                   alignItems: "center",
                   backgroundColor: bgColor,
+                  paddingRight: 6, // Figma pad 0/6 with the trailing add
                 },
               ]}
             >
+              {/* Figma: leading icon 14 · 2 · label · 2 · add 16 */}
               <Icons
                 family="MaterialSymbolsRounded"
                 name="tag"
-                size={16}
+                size={14}
                 color={textColor}
               />
               <CustomText
@@ -77,6 +90,33 @@ const TendingTopic = ({
                 fontFamily={fonts.medium}
                 marginLeft={2}
               />
+              {(() => {
+                const tag = normalizeTag(item.tag);
+                if (!tag) return null;
+                const added = feedTags.includes(tag);
+                return (
+                  <TouchableOpacity
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                    accessibilityLabel={added ? `Remove #${tag} from your feed` : `Add #${tag} to your feed`}
+                    onPress={() => {
+                      if (added) {
+                        removeFeedTag(tag);
+                      } else {
+                        addFeedTag(tag);
+                        ToastMessage("Added to your feed", "success");
+                      }
+                    }}
+                    style={styles.addBtn}
+                  >
+                    <Icons
+                      family="MaterialSymbolsRounded"
+                      name={added ? "check" : "add"}
+                      size={16}
+                      color={textColor}
+                    />
+                  </TouchableOpacity>
+                );
+              })()}
             </TouchableOpacity>
           );
         })}
@@ -149,6 +189,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
+  },
+  addBtn: {
+    marginLeft: 2,
   },
   cardBg: {
     backgroundColor: COLORS.inputBg,

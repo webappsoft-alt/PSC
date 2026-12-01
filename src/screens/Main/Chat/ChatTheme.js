@@ -63,7 +63,7 @@ const ChatTheme = () => {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* header floats; content scrolls under the progressive blur */}
       <FloatingBlurHeader visible={edge.headerVisible} onHeightChange={setHeaderH} includeStatusBar={false}>
-      <View style={[styles.header, { paddingTop: insets.top + 28 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.headerRow}>
           {/* the one shared back button (client: same component everywhere) */}
           <GlassBackButton onPress={() => navigation.goBack()} />

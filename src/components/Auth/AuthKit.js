@@ -9,6 +9,7 @@
  * of being copied 1:1 — that is what keeps the spacing identical on device.
  */
 import { forwardRef, useEffect, useRef, useState } from "react";
+import { indicatorColorFor } from "../../utils/indicatorColor";
 import {
   ActivityIndicator,
   Image,
@@ -219,7 +220,7 @@ export const AuthStepFooter = ({
           ]}
         >
           {loading ? (
-            <ActivityIndicator size="small" color={p.onGold} />
+            <ActivityIndicator size="small" color={indicatorColorFor(off ? p.t04 : p.gold, p.isDark)} />
           ) : (
             <CustomText
               label={title}

@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef } from "react";
 
 import CustomText from "./CustomText";
+import { GlassSurface } from "./GlassBackButton";
 
 import fonts from "../assets/fonts";
 import { Images } from "../assets/images";
@@ -50,6 +51,9 @@ const TopTab = ({
   // Scroll the rounded row so the active chip is fully visible (e.g. a screen
   // opened straight on its 4th tab).
   scrollToActive,
+  // Figma GLASS on each chip (Profile tabs): the chip fill sits under the
+  // glass rim instead of being a flat background
+  glass,
 }) => {
   const scrollRef = useRef(null);
   const itemLayouts = useRef({});
@@ -133,17 +137,28 @@ const TopTab = ({
                       ? activeBorderColor
                       : borderColor,
                   borderRadius: borderRadius || 99,
-                  backgroundColor:
-                    tab == index
-                      ? finalActiveColor
-                      : ovalBg || (isDark ? "#FFFFFF0A" : colors.surfaceAlt),
+                  backgroundColor: glass
+                    ? "transparent"
+                    : tab == index
+                    ? finalActiveColor
+                    : ovalBg || (isDark ? "#FFFFFF0A" : colors.surfaceAlt),
                   height: height || 34,
                   paddingVertical: paddingVertical,
                   paddingHorizontal: paddingHorizontal,
-                  overflow: isBlur ? "hidden" : "visible",
+                  overflow: isBlur || glass ? "hidden" : "visible",
                 },
               ]}
             >
+              {glass && (
+                <GlassSurface
+                  borderRadius={borderRadius || 99}
+                  fill={
+                    tab == index
+                      ? finalActiveColor
+                      : ovalBg || (isDark ? "#FFFFFF0A" : colors.surfaceAlt)
+                  }
+                />
+              )}
               {isBlur && (
                 <BlurView
                   blurType={isDark ? "light" : "xlight"}

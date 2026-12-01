@@ -11,6 +11,7 @@ import {
   FlatList,
   Image,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -31,7 +32,9 @@ import CustomText from "../../../components/CustomText";
 import Divider from "../../../components/Divider";
 import ErrorComponent from "../../../components/ErrorComponent";
 import Header from "../../../components/Header";
+import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
+import Svg, { Path } from "react-native-svg";
 import ImageFast from "../../../components/ImageFast";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
 import ScreenWrapper, {
@@ -49,7 +52,7 @@ import { uploadAndGetUrl, uploadFileGetUrl } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { HELD_MESSAGE, blockedMessage, isHeld } from "../../../utils/moderation";
 import MentionCard from "../../../components/MentionCard";
-import { stripMentionQuery, mentionName, readMentionQuery } from "../../../utils/mentions";
+import { insertMentionTag, mentionName, readMentionQuery } from "../../../utils/mentions";
 import PeopleSelection from "./molecules/PeopleSelection";
 import useDictation from "../../../hooks/useDictation";
 import PollOptionsEditor, {
@@ -61,6 +64,18 @@ import PollOptionsEditor, {
 // Figma footer: "Today 2:00 PM" · "Wed, 14 June 2026"
 // Poll opening instant from the form's STARTING DATE + HOUR; null when no
 // start date is set (= publish now)
+// Figma Publish-A-Post: "0/550 characters."
+const POST_TEXT_MAX = 550;
+// Figma: the WHAT'S HAPPENING box is 351 tall; with more text it grows
+// (Publish-A-Post-Multi-line-input: the box fills the screen — 600 of 812,
+// i.e. the window minus 212 for the header, counter, thread button and
+// home bar). Around the text: label 8 + 16.8, footer 36, bottom 6, plus the
+// iOS field's own line of room below the caret ≈ 106 (measured).
+const POST_BOX_MIN = 351;
+const POST_BOX_CHROME = 106;
+// a box in a thread (Figma 3339:1921): 319 tall
+const POST_THREAD_BOX = 319;
+
 const pollStartsAt = (startDate, startTime) => {
   if (!startDate) return null;
   const d = new Date(startDate);
@@ -105,6 +120,21 @@ const pollEndsAt = (endDate, endTime) => {
   return d;
 };
 
+// Caption rule, shared by submit and the live re-check: an Audio Post's
+// recording / a poll's options are the content; a normal post needs a
+// caption or at least one picture; never more than POST_TEXT_MAX.
+const descriptionError = (values, { isAudioPost = false, isPoll = false } = {}) => {
+  const text = values.description || "";
+  if (text.length > POST_TEXT_MAX) {
+    return `Description cannot exceed ${POST_TEXT_MAX} characters`;
+  }
+  const hasMedia = Array.isArray(values.images) && values.images.length > 0;
+  if (!isAudioPost && !isPoll && !hasMedia && text.trim() === "") {
+    return "Add a caption or at least one picture";
+  }
+  return null;
+};
+
 // Validation function
 const validateForm = (
   values,
@@ -139,30 +169,17 @@ const validateForm = (
   // Description (an Audio Post's recording is the content — text optional;
   // client, Nov 2026: a caption isn't necessary either, someone can post
   // just an image — text is required only when there is no media)
-  const hasMedia = Array.isArray(values.images) && values.images.length > 0;
-  if (isAudioPost || hasMedia) {
-    if (values.description?.length > 250) {
-      errors.description = "Description cannot exceed 250 characters";
-    }
-  } else if (!values.description || values.description.trim() === "") {
-    errors.description = "Description is required";
-  } else if (values.description.length > 250) {
-    errors.description = "Description cannot exceed 250 characters";
-  }
+  const descError = descriptionError(values, { isAudioPost, isPoll });
+  if (descError) errors.description = descError;
 
   // Size
   if (!values.size) {
     errors.size = "Image size is required";
   }
 
-  // Images (optional cover for an Audio Post, optional on a poll)
-  if (
-    !isAudioPost &&
-    !isPoll &&
-    (!values.images || values.images.length === 0)
-  ) {
-    errors.images = "At least one image is required";
-  }
+  // Images: optional — a post is a caption, pictures, or both (client:
+  // "someone can post just an image"; text posts exist too). The "nothing
+  // at all" case is reported once, on the caption box.
 
   // Topic (not part of a poll)
   if (!isPoll && !values.topic) {
@@ -208,6 +225,7 @@ const validateForm = (
 const topics = PSC_TOPIC_OPTIONS;
 
 const LAST_AGE_RATING_KEY = "psc:lastAgeRating";
+const LAST_LOCATION_KEY = "psc:lastPostLocation";
 const ageLimt = [
   { name: "+14", subtitle: "14 years old or older" },
   { name: "+16", subtitle: "16 years old or older" },
@@ -442,13 +460,36 @@ const CreatePost = ({ route }) => {
   const camera = useRef(null);
 
   // Form state
-  // "@" mentions typed in WHAT'S HAPPENING: [{ user, name }]
-  const [textMentions, setTextMentions] = useState([]);
+  // "@" mentions typed in WHAT'S HAPPENING: [{ user, name }] — and the
+  // person from the profile "Mention" button
+  const profileMention = route?.params?.mentionUser?._id ? route.params.mentionUser : null;
+  const [textMentions, setTextMentions] = useState(() =>
+    profileMention ? [{ user: profileMention._id, name: mentionName(profileMention) }] : [],
+  );
+  // Figma 8804:3551: a mention shows inline — picture 14 r4 · 4 · blue name
+  // (was a chip above the text): name → picture for the field
+  const [mentionPics, setMentionPics] = useState(() =>
+    profileMention
+      ? {
+          [mentionName(profileMention)]: {
+            uri: profileMention?.profile?.avatar,
+            color: profileMention?.profile?.profileColor,
+          },
+        }
+      : {},
+  );
   const [mentionClosed, setMentionClosed] = useState(false);
   // poll option typing "@…": { query, onSelect, onClose } from the editor
   const [pollMention, setPollMention] = useState(null);
+  // WHAT'S HAPPENING box: text height (grows the box) and the Figma
+  // open_in_full → full height
+  const [descContentH, setDescContentH] = useState(0);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [threadsH, setThreadsH] = useState(0);
+  const [dividerYs, setDividerYs] = useState({});
   const [description, setDescription] = useState(
-    transformedPost?.description || "",
+    transformedPost?.description ||
+      (route?.params?.mentionUser?._id ? `@${mentionName(route.params.mentionUser)} ` : ""),
   );
   const [threads, setThreads] = useState(transformedPost?.threads || []);
   const [size, setSize] = useState(transformedPost?.size || "1:1 ratio");
@@ -496,6 +537,42 @@ const CreatePost = ({ route }) => {
     }
     return null;
   });
+  // The feed location often arrives after this screen opens (it was left
+  // empty then): fill it in when it comes; with no current location, the
+  // place used on the last post. Never overrides a place the user picked.
+  const locationTouched = useRef(!!transformedPost?.location);
+  useEffect(() => {
+    if (locationTouched.current || location?.latitude) return;
+    const cur = currentLocation;
+    if (cur?.latitude && cur?.longitude) {
+      setLocation({
+        address:
+          cur.address ||
+          [cur.city, cur.country].filter(Boolean).join(", ") ||
+          `${cur.latitude}, ${cur.longitude}`,
+        latitude: cur.latitude,
+        longitude: cur.longitude,
+        city: cur.city || "",
+        country: cur.country || "",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentLocation?.latitude, currentLocation?.longitude]);
+  useEffect(() => {
+    if (locationTouched.current) return undefined;
+    let alive = true;
+    AsyncStorage.getItem(LAST_LOCATION_KEY)
+      .then((v) => {
+        if (!alive || !v) return;
+        const last = JSON.parse(v);
+        if (!last?.latitude) return;
+        setLocation((cur) => (cur?.latitude || locationTouched.current ? cur : last));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [collaborators, setCollaborators] = useState(
     // Profile "Mention" button pre-tags that user
     transformedPost?.collaborators ||
@@ -505,9 +582,8 @@ const CreatePost = ({ route }) => {
   // a chip with their picture and name (client, Nov 2026)
   // …and every person picked from an "@" in the text (client, Nov 2026:
   // "@" is only the command to call the user, not the final render)
-  const [mentionChipUsers, setMentionChipUsers] = useState(
-    route?.params?.mentionUser?._id ? [route.params.mentionUser] : [],
-  );
+  // (chips replaced by the inline Figma mention — kept empty)
+  const [mentionChipUsers, setMentionChipUsers] = useState([]);
   const addMentionChip = useCallback((u) => {
     if (!u?._id) return;
     setMentionChipUsers((prev) =>
@@ -804,6 +880,7 @@ const CreatePost = ({ route }) => {
 
             if (response?.data?.success) {
               if (ageRating) AsyncStorage.setItem(LAST_AGE_RATING_KEY, ageRating).catch(() => {});
+              if (location?.latitude) AsyncStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location)).catch(() => {});
               ToastMessage("Post updated successfully", "success");
               navigation.goBack();
             } else {
@@ -821,6 +898,7 @@ const CreatePost = ({ route }) => {
 
             if (response?.data?.success) {
               if (ageRating) AsyncStorage.setItem(LAST_AGE_RATING_KEY, ageRating).catch(() => {});
+              if (location?.latitude) AsyncStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location)).catch(() => {});
               completeUpload(
                 isHeld(response)
                   ? HELD_MESSAGE
@@ -867,6 +945,7 @@ const CreatePost = ({ route }) => {
   };
 
   const handleLocationSelect = async (locationData) => {
+    locationTouched.current = true;
     // Save the selected location with all required fields
     setLocation({
       address: locationData?.address,
@@ -1098,13 +1177,21 @@ const CreatePost = ({ route }) => {
       const updated = { ...prevErrors };
       let changed = false;
 
-      if (
-        updated.description &&
-        description.trim() !== "" &&
-        description.length <= 250
-      ) {
-        delete updated.description;
-        changed = true;
+      // the caption error follows the text live: gone as soon as the text
+      // is back under the limit (also when it is emptied) or a picture /
+      // caption is added — it used to stay after deleting all the text
+      if (updated.description) {
+        const now = descriptionError(
+          { description, images: uploadedImages },
+          { isAudioPost, isPoll },
+        );
+        if (!now) {
+          delete updated.description;
+          changed = true;
+        } else if (now !== updated.description) {
+          updated.description = now;
+          changed = true;
+        }
       }
       if (updated.size && size) {
         delete updated.size;
@@ -1159,6 +1246,22 @@ const CreatePost = ({ route }) => {
   ]);
 
   const screenWidth = Dimensions.get("window").width;
+  // threads (Figma 3339:1910): rail dots measured from the content column
+  const hasThreads = threads.length > 0;
+  const railDots = hasThreads && threadsH
+    ? [
+        0,
+        ...threads.map((_, i) => (dividerYs[i] != null ? dividerYs[i] - 8 + 0.5 : null)).filter((y) => y != null),
+        threadsH - 16,
+      ]
+    : [];
+  const postBoxMax = Math.max(POST_BOX_MIN, Dimensions.get("window").height - 212);
+  const postBoxHeight = descExpanded
+    ? postBoxMax
+    : Math.min(
+        postBoxMax,
+        Math.max(threads.length ? POST_THREAD_BOX : POST_BOX_MIN, Math.ceil(descContentH + POST_BOX_CHROME)),
+      );
   const [scrollOffset, setScrollOffset] = useState(0);
   const [carouselIndex, setCarouselIndex] = useState(0);
 
@@ -1222,11 +1325,22 @@ const CreatePost = ({ route }) => {
           onClose: () => setMentionClosed(true),
           onSelect: (u) => {
             if (!u?._id) return;
-            // the "@query" leaves the text; the person becomes a chip with
-            // their picture + display name (and a tagged mention of the post)
-            setDescription((d) => stripMentionQuery(d));
+            // Figma 8804:3551: the "@query" becomes the person inline —
+            // picture + name in mention blue (the text keeps "@Name", which
+            // the feed renders as the tappable name); still a tagged person
+            const name = mentionName(u);
+            setDescription((d) => insertMentionTag(d, u));
             setMentionClosed(false);
-            addMentionChip(u);
+            setTextMentions((prev) =>
+              prev.some((m) => String(m.user) === String(u._id)) ? prev : [...prev, { user: u._id, name }],
+            );
+            setMentionPics((prev) => ({
+              ...prev,
+              [name]: { uri: u?.profile?.avatar, color: u?.profile?.profileColor },
+            }));
+            setCollaborators((prev) =>
+              prev.some((x) => String(x?._id || x) === String(u._id)) ? prev : [...prev, u],
+            );
           },
         }
       : null);
@@ -1242,7 +1356,25 @@ const CreatePost = ({ route }) => {
             editMode ? "Edit Post" : audioPost ? "Create Audio Post" : "Publish A Post"
           }
           rightIcon={
-            <Image source={Images.thread} style={{ height: 40, width: 40 }} />
+            // Figma Publish-A-Post: 40 glass (white 4%) with `receipt_long`
+            // 20 @64%; thread mode (3339:2334) = solid white, glyph #121212
+            threads.length > 0 ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleAddThread}
+                accessibilityLabel="Add a thread"
+                style={styles.threadBtnOn}
+              >
+                <Icons family="MaterialSymbolsRounded" name="receipt_long" size={20} color="#121212" />
+              </TouchableOpacity>
+            ) : (
+              <GlassBackButton
+                icon="receipt_long"
+                iconSize={20}
+                onPress={handleAddThread}
+                accessibilityLabel="Add a thread"
+              />
+            )
           }
         />
       )}
@@ -1260,7 +1392,6 @@ const CreatePost = ({ route }) => {
               fontFamily={fonts.medium}
               onPress={handleSubmit}
               loading={isSubmitting || imgLoading}
-              indicatorColor={COLORS.white}
               disabled={isSubmitting || imgLoading}
             />
           </View>
@@ -1280,7 +1411,6 @@ const CreatePost = ({ route }) => {
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting || imgLoading}
-            indicatorColor={COLORS.white}
             disabled={isSubmitting || imgLoading}
           />
 
@@ -1313,23 +1443,48 @@ const CreatePost = ({ route }) => {
           marginBottom={3  }
         /> */}
 
-        {/* Main Thread Section */}
-        <View style={styles.threadContainer}>
-          <View style={threads.length > 0 ? styles.threadRow : null}>
-            {threads.length > 0 && (
-              <View style={styles.dotContainer}>
-                <View style={styles.dot} />
-                <View style={styles.verticalLine} />
-              </View>
-            )}
-            <View style={threads.length > 0 ? styles.threadContent : null}>
+        {/* WHAT'S HAPPENING, and with threads the Figma Publish-A-Post
+            3339:1910 layout: a 16-wide rail (16 dots, white 16%, 1pt line,
+            4 apart) · 16 · the boxes ("#1", "#2"… Medium 12 @64%, 319 tall),
+            each with its counter 6 under it; 16 · 1px white 4% divider · 16
+            between threads. Dots: top of the first box, on every divider,
+            and level with the last counter. */}
+        <View style={hasThreads ? styles.threadRow : null}>
+          {hasThreads ? (
+            <View pointerEvents="none" style={[styles.rail, { height: threadsH || undefined }]}>
+              {railDots.map((y, i) => (
+                <View key={`d${i}`} style={[styles.dot, styles.railDot, { top: y }]} />
+              ))}
+              {railDots.slice(1).map((y, i) => (
+                <View
+                  key={`l${i}`}
+                  style={[
+                    styles.railLine,
+                    { top: railDots[i] + 16 + 4, height: Math.max(0, y - railDots[i] - 16 - 8) },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : null}
+          <View
+            // explicit width: as a flex child it took the whole row and ran
+            // off the right edge
+            style={hasThreads ? [styles.threadContent, { width: screenWidth - 24 - 32 }] : null}
+            onLayout={hasThreads ? (e) => setThreadsH(e.nativeEvent.layout.height) : undefined}
+          >
               <CustomInput
                 multiline
-                withLabel={"WHAT'S HAPPENING"}
-                // Figma Publish-A-Poll box: 308 tall, text Medium 14
-                height={isPoll ? 308 : 220}
-                inputTextStyle={
-                  isPoll ? { fontSize: 14, fontFamily: fonts.medium } : null
+                withLabel={hasThreads ? "#1" : "WHAT'S HAPPENING"}
+                // Figma Publish-A-Poll box: 308 tall. Post box: 351 (319 in
+                // a thread), growing with the text up to the full screen
+                // (multi-line input). Text Medium 14 in both (Figma).
+                height={isPoll ? 308 : postBoxHeight}
+                marginBottom={6}
+                inputTextStyle={{ fontSize: 14, fontFamily: fonts.medium }}
+                // no expand in a thread: the narrower box can't fit chips +
+                // two circles (Figma's thread frame overlaps them)
+                onExpandPress={
+                  isPoll || hasThreads || postBoxHeight >= postBoxMax ? undefined : () => setDescExpanded(true)
                 }
                 value={description}
                 onChangeText={(t) => {
@@ -1341,88 +1496,94 @@ const CreatePost = ({ route }) => {
                 publishPost
                 enableMentionHighlight
                 mentionNames={textMentions.map((m) => m.name)}
-                mentionChips={mentionChipUsers}
-                onRemoveMentionChip={removeMentionChip}
+                mentionAvatars={mentionPics}
                 onMicPress={dictation.toggle}
                 micActive={dictation.listening}
               />
 
+              {/* the text's height for the growing box: a hidden copy with the
+                  field's font and width (the TextInput's own
+                  onContentSizeChange doesn't fire for this multiline field) */}
+              {!isPoll ? (
+                <View
+                  pointerEvents="none"
+                  style={[styles.measureBox, { width: (screenWidth - 24 - (hasThreads ? 32 : 0) - 12) * 0.99 }]}
+                >
+                  <Text
+                    style={styles.measureText}
+                    onLayout={(e) => setDescContentH(e.nativeEvent.layout.height)}
+                  >
+                    {`${description || ""}\u200b`}
+                  </Text>
+                </View>
+              ) : null}
               <ErrorComponent
-                errorTitle={`${description?.length}/250 characters.`}
+                errorTitle={`${description?.length}/${POST_TEXT_MAX} characters.`}
                 color={
-                  description?.length > 250 ? "#EE1045" : colors.textSecondary
+                  description?.length > POST_TEXT_MAX ? "#EE1045" : colors.textSecondary
                 }
               />
-            </View>
+
+              {threads.map((thread, index) => (
+                <View
+                  key={thread.id}
+                  // the wrapper's y is in the column's space; its divider
+                  // sits 16 below the wrapper top
+                  onLayout={(e) => {
+                    const y = e.nativeEvent.layout.y + 16;
+                    setDividerYs((p) => (p[index] === y ? p : { ...p, [index]: y }));
+                  }}
+                >
+                  <View style={[styles.threadDivider, { backgroundColor: colors.white04 }]} />
+                  <CustomInput
+                    multiline
+                    withLabel={`#${index + 2}`}
+                    height={POST_THREAD_BOX}
+                    marginBottom={6}
+                    inputTextStyle={{ fontSize: 14, fontFamily: fonts.medium }}
+                    value={thread.description}
+                    onChangeText={(text) => handleThreadChange(thread.id, text)}
+                    placeholder="What's on your mind?"
+                    publishPost
+                  />
+                  <View style={styles.threadMeta}>
+                    <View style={styles.threadCounter}>
+                      <ErrorComponent
+                        errorTitle={`${thread.description.length}/${POST_TEXT_MAX} characters.`}
+                        color={
+                          thread.description.length > POST_TEXT_MAX
+                            ? "#EE1045"
+                            : colors.textSecondary
+                        }
+                      />
+                    </View>
+                    {/* not in Figma, kept so a thread can still be taken out */}
+                    <TouchableOpacity
+                      hitSlop={8}
+                      onPress={() => handleRemoveThread(thread.id)}
+                      style={styles.removeThreadButton}
+                    >
+                      <Icons family="MaterialSymbolsRounded" name="close" size={12} color={colors.textSecondary} />
+                      <CustomText label="Remove" fontSize={12} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
           </View>
         </View>
 
-        {/* Additional Threads */}
-        {threads.map((thread, index) => (
-          <View key={thread.id} style={styles.threadContainer}>
-            <View style={styles.threadRow}>
-              <View style={styles.dotContainer}>
-                <View style={styles.dot} />
-                <View style={styles.verticalLine} />
-              </View>
-              <View style={styles.threadContent}>
-                <CustomInput
-                  multiline
-                  withLabel={"WHAT'S HAPPENING"}
-                  height={220}
-                  value={thread.description}
-                  onChangeText={(text) => handleThreadChange(thread.id, text)}
-                  placeholder="What's on your mind?"
-                  publishPost
-                />
-                <ErrorComponent
-                  errorTitle={`${thread.description.length}/250 characters.`}
-                  color={
-                    thread.description.length > 250
-                      ? "#EE1045"
-                      : colors.textSecondary
-                  }
-                />
-                <TouchableOpacity
-                  onPress={() => handleRemoveThread(thread.id)}
-                  style={styles.removeThreadButton}
-                >
-                  <Image
-                    source={Images.crossGray}
-                    style={styles.removeThreadIcon}
-                  />
-                  <CustomText
-                    label="Remove thread"
-                    fontSize={12}
-                    color={colors.textSecondary}
-                    marginLeft={4}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-            {/* Ending dot for the last thread */}
-            {index === threads.length - 1 && (
-              <View style={styles.threadRow}>
-                <View style={styles.endDotContainer}>
-                  <View style={styles.dot} />
-                </View>
-              </View>
-            )}
-          </View>
-        ))}
-
-        <CustomButton
-          title={"Add a thread"}
-          width={124}
-          height={32}
-          backgroundColor={colors.white04}
-          color={colors.text}
-          fontSize={12}
-          icon={Images.threadPlus}
-          alignSelf="flex-start"
-          marginTop={16}
+        {/* Figma 3339:1503: 32 pill r100 white 4%, pad 0/10, gap 6 —
+            add_circle 14 white 64% (exact vector; was a PNG) · Medium 12 */}
+        <TouchableOpacity
+          activeOpacity={0.7}
           onPress={handleAddThread}
-        />
+          style={[styles.addThread, { backgroundColor: colors.white04 }, hasThreads && { marginLeft: 32 }]}
+        >
+          <Svg width={14} height={14} viewBox="11 10 12 12">
+            <Path d={ADD_CIRCLE_D} fill={colors.text} fillOpacity={0.64} />
+          </Svg>
+          <CustomText label="Add a thread" fontSize={12} fontFamily={fonts.medium} color={colors.text} />
+        </TouchableOpacity>
 
         <Divider marginVertical={16} thickness={1} color={colors.white04} />
 
@@ -2227,6 +2388,7 @@ const CreatePost = ({ route }) => {
 
         {/* Image Upload Modal */}
         <UploadImageCustom
+          multiple
           images={uploadedImages}
           camera={camera}
           onDelete={handleDeleteImage}
@@ -2256,6 +2418,26 @@ export default CreatePost;
 
 const createStyles = (colors, isDark) =>
   StyleSheet.create({
+  measureBox: { position: "absolute", left: 0, top: 0, opacity: 0 },
+  measureText: { fontSize: 14, fontFamily: fonts.medium, padding: 0, margin: 0 },
+  addThread: {
+    alignSelf: "flex-start",
+    height: 32,
+    paddingHorizontal: 10,
+    gap: 6,
+    borderRadius: 100,
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 16,
+  },
+  threadBtnOn: {
+    width: 40,
+    height: 40,
+    borderRadius: 100,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
     pollFooter: {
       paddingHorizontal: 12,
       paddingTop: 8,
@@ -2572,50 +2754,45 @@ const createStyles = (colors, isDark) =>
     },
     threadRow: {
       flexDirection: "row",
-      alignItems: "stretch",
+      gap: 16,
     },
-    dotContainer: {
-      alignItems: "center",
-      marginRight: 12,
-      paddingTop: 0,
+    rail: {
       width: 16,
     },
-    endDotContainer: {
-      alignItems: "center",
-      marginRight: 12,
-      paddingTop: 0,
-      marginTop: -2,
-      width: 16,
+    railDot: {
+      position: "absolute",
+      left: 0,
+    },
+    railLine: {
+      position: "absolute",
+      left: 7.5,
+      width: 1,
+      backgroundColor: isDark ? COLORS.white16 : "rgba(18, 18, 18, 0.16)",
     },
     dot: {
       width: 16,
       height: 16,
       borderRadius: 8,
       backgroundColor: isDark ? COLORS.white16 : "rgba(18, 18, 18, 0.16)",
-      zIndex: 1,
     },
-    verticalLine: {
-      width: 2,
-      backgroundColor: isDark ? COLORS.white16 : "rgba(18, 18, 18, 0.16)",
-      flex: 1,
-      marginTop: -8, // Pull up to connect with dot center/bottom
-      marginBottom: -8, // Push down to connect with next dot
-      zIndex: 0,
-      minHeight: 240,
+    threadContent: {},
+    threadDivider: {
+      height: 1,
+      marginVertical: 16,
     },
-    threadContent: {
-      flex: 1,
-      paddingBottom: 16,
+    threadCounter: { flex: 1, minWidth: 0 },
+    threadMeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
     },
     removeThreadButton: {
       flexDirection: "row",
       alignItems: "center",
-      marginTop: 8,
-      paddingVertical: 4,
-    },
-    removeThreadIcon: {
-      width: 16,
-      height: 16,
-      tintColor: colors.textSecondary,
+      gap: 2,
     },
   });
+
+// Figma 3339:1503 add_circle (outline), in the pill's own coordinates
+const ADD_CIRCLE_D =
+  "M16.417 16.5834V18.3334C16.417 18.4986 16.4729 18.6372 16.5847 18.749C16.6965 18.8608 16.835 18.9167 17.0003 18.9167C17.1656 18.9167 17.3041 18.8608 17.416 18.749C17.5278 18.6372 17.5837 18.4986 17.5837 18.3334V16.5834H19.3337C19.4989 16.5834 19.6375 16.5275 19.7493 16.4156C19.8611 16.3038 19.917 16.1653 19.917 16C19.917 15.8347 19.8611 15.6962 19.7493 15.5844C19.6375 15.4726 19.4989 15.4167 19.3337 15.4167H17.5837V13.6667C17.5837 13.5014 17.5278 13.3629 17.416 13.2511C17.3041 13.1393 17.1656 13.0834 17.0003 13.0834C16.835 13.0834 16.6965 13.1393 16.5847 13.2511C16.4729 13.3629 16.417 13.5014 16.417 13.6667V15.4167H14.667C14.5017 15.4167 14.3632 15.4726 14.2514 15.5844C14.1396 15.6962 14.0837 15.8347 14.0837 16C14.0837 16.1653 14.1396 16.3038 14.2514 16.4156C14.3632 16.5275 14.5017 16.5834 14.667 16.5834H16.417ZM17.0003 21.8334C16.1934 21.8334 15.435 21.6802 14.7253 21.374C14.0156 21.0677 13.3982 20.6521 12.8732 20.1271C12.3482 19.6021 11.9326 18.9847 11.6264 18.275C11.3201 17.5653 11.167 16.807 11.167 16C11.167 15.1931 11.3201 14.4347 11.6264 13.725C11.9326 13.0153 12.3482 12.3979 12.8732 11.8729C13.3982 11.3479 14.0156 10.9323 14.7253 10.6261C15.435 10.3198 16.1934 10.1667 17.0003 10.1667C17.8073 10.1667 18.5656 10.3198 19.2753 10.6261C19.985 10.9323 20.6024 11.3479 21.1274 11.8729C21.6524 12.3979 22.068 13.0153 22.3743 13.725C22.6805 14.4347 22.8337 15.1931 22.8337 16C22.8337 16.807 22.6805 17.5653 22.3743 18.275C22.068 18.9847 21.6524 19.6021 21.1274 20.1271C20.6024 20.6521 19.985 21.0677 19.2753 21.374C18.5656 21.6802 17.8073 21.8334 17.0003 21.8334ZM17.0003 20.6667C18.3031 20.6667 19.4066 20.2146 20.3107 19.3104C21.2149 18.4063 21.667 17.3028 21.667 16C21.667 14.6972 21.2149 13.5938 20.3107 12.6896C19.4066 11.7854 18.3031 11.3334 17.0003 11.3334C15.6975 11.3334 14.5941 11.7854 13.6899 12.6896C12.7857 13.5938 12.3337 14.6972 12.3337 16C12.3337 17.3028 12.7857 18.4063 13.6899 19.3104C14.5941 20.2146 15.6975 20.6667 17.0003 20.6667Z";

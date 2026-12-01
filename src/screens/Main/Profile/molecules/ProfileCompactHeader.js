@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
@@ -80,37 +82,100 @@ export const ProfileSortRow = ({ sortKey = "recent", onSort, layout = "list", on
   </View>
 );
 
-/** Icon tab bar: equal cells; the active white-4% tile springs between them. */
-const IconTabs = ({ tabNames, tab, onTab, style }) => {
+/**
+ * Icon tab bar: equal cells; the active white-4% tile follows `position`,
+ * the continuous tab index shared with the swipeable tab content
+ * (useProfileTabPager) — dragging the content drags the tile, as in Viral.
+ * Client (Dec 1): the tile itself can be dragged too — it follows the
+ * finger across the icons and snaps to the nearest tab on release.
+ */
+const TILE_SPRING = { damping: 22, stiffness: 380, mass: 0.5 };
+const IconTabs = ({ tabNames, tab, onTab, position, setPagerScrollEnabled, style }) => {
   const [w, setW] = useState(0);
-  const pos = useRef(new Animated.Value(tab)).current;
-  useEffect(() => {
-    Animated.spring(pos, { toValue: tab, useNativeDriver: true, damping: 20, stiffness: 260, mass: 0.8 }).start();
-  }, [tab, pos]);
   const n = Math.max(1, tabNames.length);
-  const cell = w / n;
+  const rowW = useSharedValue(0);
+  const count = useSharedValue(n);
+  useEffect(() => {
+    count.value = n;
+  }, [n, count]);
+  const dragging = useSharedValue(0);
+  const dragPos = useSharedValue(tab);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const onTabRef = useRef(onTab);
+  onTabRef.current = onTab;
+  const lockRef = useRef(setPagerScrollEnabled);
+  lockRef.current = setPagerScrollEnabled;
+  const choose = useCallback((i) => {
+    if (i !== tabRef.current) onTabRef.current?.(i);
+  }, []);
+  const lockPager = useCallback((locked) => lockRef.current?.(!locked), []);
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .maxPointers(1)
+        .activeOffsetX([-6, 6])
+        .failOffsetY([-14, 14])
+        // the row never hands a horizontal drag to the app's page pager
+        .onTouchesDown(() => {
+          "worklet";
+          runOnJS(lockPager)(true);
+        })
+        .onStart(() => {
+          "worklet";
+          dragPos.value = position ? position.value : dragPos.value;
+          dragging.value = 1;
+        })
+        .onUpdate((e) => {
+          "worklet";
+          const cell = rowW.value / count.value || 1;
+          dragPos.value = Math.max(0, Math.min(count.value - 1, e.x / cell - 0.5));
+        })
+        .onEnd((e) => {
+          "worklet";
+          const projected = dragPos.value - Math.sign(e.velocityX) * 0.15;
+          const target = Math.round(Math.max(0, Math.min(count.value - 1, projected)));
+          dragPos.value = withSpring(target, TILE_SPRING, (finished) => {
+            "worklet";
+            if (finished) dragging.value = 0;
+          });
+          runOnJS(choose)(target);
+        })
+        .onFinalize((_, success) => {
+          "worklet";
+          runOnJS(lockPager)(false);
+          if (!success && dragging.value) dragging.value = 0;
+        }),
+    [choose, count, dragPos, dragging, lockPager, position, rowW],
+  );
+
+  const tileStyle = useAnimatedStyle(() => {
+    const cell = rowW.value / count.value;
+    const p = dragging.value ? dragPos.value : position ? position.value : 0;
+    return { transform: [{ translateX: p * cell }] };
+  });
+
   return (
-    <Animated.View style={[styles.tabs, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.tabIndicator,
-            {
-              width: cell,
-              transform: [
-                { translateX: pos.interpolate({ inputRange: [0, Math.max(1, n - 1)], outputRange: [0, cell * Math.max(1, n - 1)] }) },
-              ],
-            },
-          ]}
-        />
-      )}
-      {tabNames.map((t, i) => (
-        <TouchableOpacity key={t} activeOpacity={0.7} onPress={() => onTab?.(i)} accessibilityLabel={t} style={styles.tabCell}>
-          <TabIcon name={t} />
-        </TouchableOpacity>
-      ))}
-    </Animated.View>
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        style={[styles.tabs, style]}
+        onLayout={(e) => {
+          const width = e.nativeEvent.layout.width;
+          rowW.value = width;
+          setW(width);
+        }}
+      >
+        {w > 0 && <Reanimated.View pointerEvents="none" style={[styles.tabIndicator, { width: w / n }, tileStyle]} />}
+        {tabNames.map((t, i) => (
+          <TouchableOpacity key={t} activeOpacity={0.7} onPress={() => choose(i)} accessibilityLabel={t} style={styles.tabCell}>
+            <View pointerEvents="none">
+              <TabIcon name={t} />
+            </View>
+          </TouchableOpacity>
+        ))}
+      </Animated.View>
+    </GestureDetector>
   );
 };
 
@@ -144,6 +209,8 @@ const ProfileCompactHeader = ({
   tabNames = [],
   tab,
   onTab,
+  position,
+  setPagerScrollEnabled,
   followText,
   onFollowPress,
   showSort,
@@ -187,7 +254,7 @@ const ProfileCompactHeader = ({
       </View>
 
       {/* icon tabs */}
-      <IconTabs tabNames={tabNames} tab={tab} onTab={onTab} style={{ opacity: anim.tabsOpacity, transform: [{ translateY: anim.tabsY }] }} />
+      <IconTabs tabNames={tabNames} tab={tab} onTab={onTab} position={position} setPagerScrollEnabled={setPagerScrollEnabled} style={{ opacity: anim.tabsOpacity, transform: [{ translateY: anim.tabsY }] }} />
 
       {/* sort + layout */}
       {showSort && (

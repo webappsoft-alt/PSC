@@ -24,6 +24,7 @@ import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
 import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
+import CommentComposerBar from "../../../components/CommentComposerBar";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import UploadImageCustom from "../../../components/UploadImageCustom";
@@ -916,7 +917,20 @@ const DetailPageWithId = ({ route }) => {
               },
             ]}
           >
-            <View>
+            <CommentComposerBar
+              inputRef={inputRef}
+              value={commentText}
+              onChangeText={setCommentText}
+              editable={!isSubmitting}
+              selectedImageUrl={selectedImageUrl}
+              onRemoveImage={handleRemoveImage}
+              onPickImage={handleImagePick}
+              isUploadingImage={isUploadingImage}
+              isSubmitting={isSubmitting}
+              onSend={handleSendComment}
+              emojis={emojiData}
+              onEmojiPress={handleEmojiPress}
+            >
               {/* Reply Indicator */}
               {replyingTo && (
                 <BlurView
@@ -1005,134 +1019,7 @@ const DetailPageWithId = ({ route }) => {
                 </BlurView>
               )}
 
-              {/* Input Container */}
-              <View style={styles.inputRow}>
-                <Image
-                  source={Images.CommentEmojie}
-                  style={{ height: 44, width: 44, marginRight: 6 }}
-                />
-                <View style={[styles.inputWrapper, { overflow: "hidden" }]}>
-                  {/* Figma GLASS input (white 4%) — app-wide glass rule */}
-                  <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
-                  <TextInput
-                    ref={inputRef}
-                    value={commentText}
-                    style={styles.input}
-                    placeholder="Type message"
-                    placeholderTextColor={colors.textSecondary}
-                    onChangeText={setCommentText}
-                    multiline
-                    maxLength={500}
-                    editable={!isSubmitting}
-                  />
-
-                  {selectedImageUrl ? (
-                    <View style={{ position: "relative" }}>
-                      <ImageFast
-                        source={{ uri: selectedImageUrl }}
-                        style={styles.previewImageInline}
-                        isView
-                      />
-                      <TouchableOpacity
-                        onPress={handleRemoveImage}
-                        style={styles.removeImageBtnInline}
-                      >
-                        <Icons
-                          name="x"
-                          family="Feather"
-                          size={10}
-                          color={COLORS.white}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <TouchableOpacity
-                      onPress={handleImagePick}
-                      disabled={isUploadingImage}
-                    >
-                      {isUploadingImage ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={colors.text}
-                          style={{ marginHorizontal: 8 }}
-                        />
-                      ) : (
-                        <Image
-                          resizeMode="contain"
-                          source={Images.commentCam}
-                          style={{ height: 22, width: 22, marginHorizontal: 8, tintColor: colors.textSecondary }}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleSendComment}
-                  style={[
-                    styles.sendBtn,
-                    ((!commentText?.trim() && !selectedImageUrl) ||
-                      isSubmitting) &&
-                      styles.sendBtnDisabled,
-                  ]}
-                  disabled={
-                    (!commentText?.trim() && !selectedImageUrl) || isSubmitting
-                  }
-                >
-                  <Blur blurAmount={12} blurType={isDark ? "dark" : "light"} />
-                  {isSubmitting ? (
-                    <ActivityIndicator size="small" color={COLORS.white} />
-                  ) : (
-                    <Icons
-                      name={"arrow-right"}
-                      family={"Feather"}
-                      size={18}
-                      color={COLORS.white}
-                    />
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {/* Horizontal emoji strip below inputRow */}
-
-              <BlurView
-                style={{
-                  position: "absolute",
-                  // Figma Frame 44: the bar's background starts 13 above
-                  // the input (container pad 8 → −5), down past the bottom
-                  top: -5,
-                  bottom: -60, // the container floats 20 above the screen bottom
-                  zIndex: -1,
-                  width: "120%",
-                  left: -10,
-                  right: -10,
-                }}
-                blurType={isDark ? "dark" : "light"}
-                blurAmount={1}
-                reducedTransparencyFallbackColor={isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"}
-              />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.emojiStripContent}
-              >
-                {emojiData?.map((emoji, index) => (
-                  <TouchableOpacity
-                    key={index.toString()}
-                    style={styles.emojiItem}
-                    onPress={() => handleEmojiPress(emoji.char)}
-                    activeOpacity={0.7}
-                  >
-                    <LottieView
-                      source={{ uri: emoji.url }}
-                      autoPlay
-                      loop
-                      style={{ width: 32, height: 32 }}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
+            </CommentComposerBar>
           </Animated.View>
         )
       }
@@ -1176,12 +1063,13 @@ const DetailPageWithId = ({ route }) => {
             {/* Comments header */}
             <View style={styles.commentsHeader}>
               <CustomText
-                fontFamily={fonts.semiBold}
+                fontFamily={fonts.medium}
                 label={`${comments.length || 0} Comment${
                   comments.length !== 1 ? "s" : ""
                 }`}
-                fontSize={20}
-                lineHeight={20 * 1.4}
+                // Figma: Medium 18 / −4% white
+                fontSize={18}
+                letterSpacing={-0.72}
                 color={colors.text}
               />
             </View>
@@ -1297,21 +1185,21 @@ const createStyles = (colors, isDark) => StyleSheet.create({
   },
   commentsHeader: {
     flexDirection: "row",
+    height: 48, // Figma: 16 above · title row 32 (then 4 · tabs 28)
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 16,
+    paddingBottom: 0,
   },
   commentsContainer: {
     flex: 1,
   },
+  // CommentComposerBar draws the Figma bar (line, paddings, 34 bottom)
   inputContainer: {
     position: "absolute",
-    bottom: 20,
+    bottom: 0,
     width: "100%",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
     zIndex: 999,
     backgroundColor: "transparent",
   },
@@ -1319,6 +1207,7 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     backgroundColor: "transparent",
     borderRadius: 12,
     marginBottom: 4,
+    marginHorizontal: 12,
   },
   replyIndicator: {
     flexDirection: "row",

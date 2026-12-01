@@ -1,5 +1,6 @@
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
 import { useNavigation } from "@react-navigation/native";
+import moment from "moment";
 import { useEffect, useRef, useState, memo } from "react";
 import {
   Animated,
@@ -23,9 +24,11 @@ import ScreenWrapper, {
 } from "../../../components/ScreenWrapper";
 import GlassBackButton from "../../../components/GlassBackButton";
 import SearchInput from "../../../components/SearchInput";
+import Svg, { Path } from "react-native-svg";
 import TopicChips from "../SearchScreen/molecules/TopicChips";
 import TopTab from "../../../components/TopTab";
-import { useTabBarActions } from "../../../navigation/TabStack";
+import { getNavBarClearance, useTabBarActions } from "../../../navigation/TabStack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -34,6 +37,11 @@ import EventDetailCard from "./molecules/EventDetailCard";
 import EventDetailCardSkeleton from "./molecules/EventDetailCardSkeleton";
 import FilterModal from "./molecules/FilterModal";
 
+
+// Figma 8204:5610 vector (Material Icons Round confirmation_number), in its
+// 40-box coordinates (viewBox 10 10 20 20)
+const TICKET_D =
+  "M28.3334 17.1168V15.0002C28.3334 14.0835 27.5834 13.3335 26.6667 13.3335H13.3334C12.4167 13.3335 11.6751 14.0752 11.6751 15.0002V17.1168C11.6751 17.6918 11.9501 18.2585 12.4584 18.5252C12.9834 18.8168 13.3334 19.3668 13.3334 20.0002C13.3334 20.6335 12.9751 21.1918 12.4501 21.4668C11.9501 21.7418 11.6667 22.3085 11.6667 22.8835V25.0002C11.6667 25.9168 12.4167 26.6668 13.3334 26.6668H26.6667C27.5834 26.6668 28.3334 25.9168 28.3334 25.0002V22.8835C28.3334 22.3085 28.0501 21.7418 27.5501 21.4668C27.0251 21.1835 26.6667 20.6335 26.6667 20.0002C26.6667 19.3668 27.0251 18.8168 27.5501 18.5335C28.0501 18.2585 28.3334 17.6918 28.3334 17.1168ZM20.8334 24.5835H19.1667V22.9168H20.8334V24.5835ZM20.8334 20.8335H19.1667V19.1668H20.8334V20.8335ZM20.8334 17.0835H19.1667V15.4168H20.8334V17.0835Z";
 const TAB_NAMES = PSC_TOPIC_NAMES;
 
 const SORT_LABELS = {
@@ -67,6 +75,9 @@ const getDateRange = (option) => {
 };
 
 const Event = () => {
+  const insets = useSafeAreaInsets();
+  const emptyRef = useRef(null);
+  const [emptyOverflow, setEmptyOverflow] = useState(0);
   const navigation = useNavigation();
   const userData = useSelector((state) => state.users.userData);
   const { colors, isDark } = useTheme();
@@ -100,7 +111,8 @@ const Event = () => {
       setLoading(true);
     }
     try {
-      const params = [];
+      // client (Nov 27): passed events don't belong in the Events list
+      const params = ["upcoming=true"];
 
       if (selectedTab !== null) {
         params.push(`category=${TAB_NAMES[selectedTab]}`);
@@ -152,7 +164,14 @@ const Event = () => {
 
       const response = await get(endpoint);
       if (response.data?.success) {
-        setEvents(response.data.data);
+        // same rule on the client, for a backend that ignores `upcoming`
+        const today = moment().startOf("day");
+        setEvents(
+          (response.data.data || []).filter((e) => {
+            const end = e?.endDate || e?.startDate;
+            return !end || moment(end).isSameOrAfter(today);
+          }),
+        );
       }
     } catch (error) {
       console.error("Error fetching events:", error);
@@ -231,12 +250,26 @@ const Event = () => {
               isChange
               height={40}
               rightAccessory={
-                <GlassBackButton
-                  icon="tune"
-                  iconSize={20}
-                  onPress={() => setOpenFilter(true)}
-                  accessibilityLabel="Filters"
-                />
+                // Figma Select-Location (8204:5601): search · 8 · tickets
+                // (40 glass, confirmation_number 20 @64%) · 8 · filters
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <GlassBackButton
+                    iconSize={20}
+                    onPress={() => navigation.navigate("MyTickets")}
+                    accessibilityLabel="My tickets"
+                    glyph={
+                      <Svg width={20} height={20} viewBox="10 10 20 20">
+                        <Path d={TICKET_D} fill="#FFFFFF" />
+                      </Svg>
+                    }
+                  />
+                  <GlassBackButton
+                    icon="tune"
+                    iconSize={20}
+                    onPress={() => setOpenFilter(true)}
+                    accessibilityLabel="Filters"
+                  />
+                </View>
               }
             />
             {isFilterActive && (
@@ -353,6 +386,23 @@ const Event = () => {
         }
         ListEmptyComponent={
           !loading && (
+            // centred in the visible gap: the floating tab bar covers the
+            // bottom of the list, so leave its height out (client: it sat low)
+            // The list's empty element stretches to the list's full height
+            // (contentContainer flexGrow), and the pager page runs past the
+            // screen bottom. Measure where it ends on screen and leave that
+            // overflow plus the floating bar out, so the empty state is
+            // centred in the visible gap between the chips and the bar.
+            <View
+              ref={emptyRef}
+              onLayout={() =>
+                emptyRef.current?.measureInWindow((x, y, w, h) => {
+                  const over = Math.max(0, Math.round(y + h - SCREEN_HEIGHT));
+                  setEmptyOverflow((p) => (p === over ? p : over));
+                })
+              }
+              style={{ flex: 1, paddingBottom: emptyOverflow + getNavBarClearance(insets.bottom) }}
+            >
             <View style={styles.noDataContainer}>
               <ShowsSvg
                 height={80}
@@ -379,6 +429,7 @@ const Event = () => {
                 width={"60%"}
               /> */}
             </View>
+            </View>
           )
         }
         onScroll={onScroll}
@@ -390,9 +441,13 @@ const Event = () => {
             onRefresh={() => getEvents(tab, activeFilters, true)}
           />
         }
+        // no events: the empty state fills the screen and the list doesn't
+        // scroll or rubber-band at all (client recording: the blank page
+        // could be dragged on and on, hiding "No Events" and the tab bar)
         contentContainerStyle={
-          !loading && events?.length === 0 ? { flex: 1 } : {}
+          !loading && events?.length === 0 ? { flexGrow: 1 } : {}
         }
+        alwaysBounceVertical={!(!loading && events?.length === 0)}
         showsVerticalScrollIndicator={false}
       />
         )}
@@ -417,7 +472,10 @@ export default memo(Event);
 const createStyles = (colors, isDark) =>
   StyleSheet.create({
     noDataContainer: {
-      height: SCREEN_HEIGHT / 1.5,
+      // exactly the visible gap between the header and the tab bar (was 2/3
+      // of the screen on top of the header spacer — taller than the screen,
+      // so it scrolled — and centred too low behind the floating bar)
+      flex: 1,
       justifyContent: "center",
       alignItems: "center",
       paddingHorizontal: 20,

@@ -1,5 +1,7 @@
-import { useNavigation } from "@react-navigation/native";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSocket } from "../../../../components/SocketProvider";
+import { getConversations } from "../../../../services/ChatService";
 import {
   Animated,
   ScrollView,
@@ -158,6 +160,36 @@ const FeedHeader = ({
   const { colors, themeMode } = useTheme();
   const { notificationDot } = useSelector((state) => state.notification);
   const location = useSelector((state) => state.users.location);
+  // Figma Home-Feed 7409:3523: the inbox gets the bell's 8pt red dot while
+  // a chat is unread (client, Dec 1: 2 unread chats, nothing on the icon).
+  // Same list call as the Inbox, on focus and on every new message.
+  const myId = useSelector((state) => state.users.userData?._id);
+  const { socket } = useSocket() || {};
+  const [hasUnreadChats, setHasUnreadChats] = useState(false);
+  const unreadReq = useRef(0);
+  const refreshUnread = useCallback(async () => {
+    if (!myId) return;
+    const req = ++unreadReq.current;
+    try {
+      const res = await getConversations(myId, {});
+      if (req !== unreadReq.current || !res?.data?.success) return;
+      const list = res.data.data || [];
+      setHasUnreadChats(list.some((c) => Number(c?.unreadCount) > 0));
+    } catch (e) {
+      // keep the last state
+    }
+  }, [myId]);
+  useFocusEffect(
+    useCallback(() => {
+      refreshUnread();
+    }, [refreshUnread]),
+  );
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onNew = () => refreshUnread();
+    socket.on("new:message", onNew);
+    return () => socket.off("new:message", onNew);
+  }, [socket, refreshUnread]);
 
   const locationLabel = feedLocationLabel(location);
 
@@ -315,6 +347,7 @@ const FeedHeader = ({
               size={22}
               color={COLORS.white}
             />
+            {hasUnreadChats && <Dot top={-1} right={-1} />}
           </TouchableOpacity>
         </View>
       </View>

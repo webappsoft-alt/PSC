@@ -28,6 +28,7 @@ import Blur from "../../../components/Blur";
 import CustomText from "../../../components/CustomText";
 import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
+import CommentComposerBar from "../../../components/CommentComposerBar";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import UploadImageCustom from "../../../components/UploadImageCustom";
@@ -882,18 +883,13 @@ const DetailPage = () => {
                 />
               </TouchableOpacity>
             )}
-            <TouchableOpacity
+            {/* Figma Detail-page 8808:4775: 40 glass, more_vert 20 @64% */}
+            <GlassBackButton
+              icon="more_vert"
+              iconSize={20}
               onPress={() => setShowModal(true)}
-              style={[styles.moreBtn, { backgroundColor: colors.surfaceAlt }]}
-            >
-              <Icons
-                family="MaterialSymbolsRounded"
-                name="more_vert"
-                size={24}
-                color={colors.text}
-                style={{ opacity: 0.64 }}
-              />
-            </TouchableOpacity>
+              accessibilityLabel="More options"
+            />
           </View>
         </View>
       )}
@@ -910,7 +906,20 @@ const DetailPage = () => {
               },
             ]}
           >
-            <View>
+            <CommentComposerBar
+              inputRef={inputRef}
+              value={commentText}
+              onChangeText={setCommentText}
+              editable={!isSubmitting}
+              selectedImageUrl={selectedImageUrl}
+              onRemoveImage={handleRemoveImage}
+              onPickImage={handleImagePick}
+              isUploadingImage={isUploadingImage}
+              isSubmitting={isSubmitting}
+              onSend={handleSendComment}
+              emojis={emojiData}
+              onEmojiPress={handleEmojiPress}
+            >
               {/* Reply Indicator */}
               {replyingTo && (
                 <BlurView
@@ -1003,150 +1012,7 @@ const DetailPage = () => {
                 </BlurView>
               )}
 
-              {/* Input Container */}
-              <View style={styles.inputRow}>
-                {/* Figma: pill fill × 48, pad L16, gap 8, r100, white 4%,
-                    1px inside stroke #121212 4%, background blur */}
-                <View style={[styles.inputWrapper, { overflow: "hidden" }]}>
-                  {/* Figma GLASS input (white 4%) — app-wide glass rule */}
-                  <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
-                  <TextInput
-                    ref={inputRef}
-                    value={commentText}
-                    style={styles.input}
-                    placeholder="Hello"
-                    placeholderTextColor={COLORS.gray48}
-                    onChangeText={setCommentText}
-                    multiline
-                    maxLength={500}
-                    editable={!isSubmitting}
-                  />
-
-                  {selectedImageUrl ? (
-                    <View style={{ position: "relative" }}>
-                      <ImageFast
-                        source={{ uri: selectedImageUrl }}
-                        style={styles.previewImageInline}
-                        isView
-                      />
-                      <TouchableOpacity
-                        onPress={handleRemoveImage}
-                        style={styles.removeImageBtnInline}
-                      >
-                        <Icons
-                          name="x"
-                          family="Feather"
-                          size={10}
-                          color={COLORS.white}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    isUploadingImage ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={colors.text}
-                        style={{ marginHorizontal: 8 }}
-                      />
-                    ) : (
-                      <View style={styles.inputIcons}>
-                        {/* GIF: picks a GIF/image from the library (same
-                            upload as the camera button) */}
-                        <TouchableOpacity
-                          onPress={handleImagePick}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        >
-                          <Icons
-                            family="MaterialSymbolsRounded"
-                            name="gif_box"
-                            size={24}
-                            color={COLORS.gray48}
-                          />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={handleImagePick}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        >
-                          <Icons
-                            family="MaterialSymbolsRounded"
-                            name="photo_camera"
-                            size={24}
-                            color={COLORS.gray48}
-                          />
-                        </TouchableOpacity>
-                      </View>
-                    )
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleSendComment}
-                  style={[
-                    styles.sendBtn,
-                    ((!commentText?.trim() && !selectedImageUrl) ||
-                      isSubmitting) &&
-                      styles.sendBtnDisabled,
-                  ]}
-                  disabled={
-                    (!commentText?.trim() && !selectedImageUrl) || isSubmitting
-                  }
-                >
-                  {/* Figma: 44 circle #A19375, #121212 arrow */}
-                  {isSubmitting ? (
-                    <ActivityIndicator size="small" color="#121212" />
-                  ) : (
-                    <Icons
-                      name="arrow_forward"
-                      family="MaterialSymbolsRounded"
-                      size={24}
-                      color="#121212"
-                    />
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {/* Horizontal emoji strip below inputRow */}
-
-              <BlurView
-                style={{
-                  position: "absolute",
-                  // Figma Frame 44: the bar's background starts 13 above
-                  // the input (container pad 8 → −5), down past the bottom
-                  top: -5,
-                  bottom: -30,
-                  zIndex: -1,
-                  width: "120%",
-                  left: -10,
-                  right: -10,
-                }}
-                blurType={isDark ? "dark" : "light"}
-                blurAmount={1}
-                reducedTransparencyFallbackColor={
-                  isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"
-                }
-              />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.emojiStripContent}
-              >
-                {emojiData.map((emoji, index) => (
-                  <TouchableOpacity
-                    key={index.toString()}
-                    style={styles.emojiItem}
-                    onPress={() => handleEmojiPress(emoji.char)}
-                    activeOpacity={0.7}
-                  >
-                    <LottieView
-                      source={{ uri: emoji.url }}
-                      autoPlay
-                      loop
-                      style={{ width: 32, height: 32 }}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
+            </CommentComposerBar>
           </Animated.View>
         )
       }
@@ -1179,14 +1045,14 @@ const DetailPage = () => {
 
         {/* Comments header */}
         <View style={styles.commentsHeader}>
-          {/* Figma: Medium 18 / 0% white */}
+          {/* Figma: Medium 18 / −4% white */}
           <CustomText
             fontFamily={fonts.medium}
             label={`${comments.length || 0} Comment${
               comments.length !== 1 ? "s" : ""
             }`}
             fontSize={18}
-            lineHeight={24}
+            letterSpacing={-0.72}
             color={colors.text}
           />
           {loading && <ActivityIndicator size="small" color={colors.text} />}
@@ -1296,6 +1162,7 @@ const createStyles = (colors, isDark) =>
     },
     commentsHeader: {
       flexDirection: "row",
+      height: 48, // Figma: 16 above · title row 32 (then 4 · tabs 28)
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: 12,
@@ -1314,17 +1181,18 @@ const createStyles = (colors, isDark) =>
     // in the ScreenWrapper footer (not absolute): an absolute bar left the
     // footer 0pt tall, so its progressive blur was never drawn (client:
     // "bottom progressive blur has to be fixed"). Same 20pt offset as before.
+    // Figma Frame 44: 1pt white 4% line · 12 · input 40 · 12 · emoji 24 ·
+    // 34 (home indicator)
+    // the bar itself (CommentComposerBar) draws the Figma line / paddings
     inputContainer: {
       width: "100%",
-      paddingTop: 8,
-      paddingBottom: 8 + 20,
-      paddingHorizontal: 12,
       backgroundColor: "transparent",
     },
     replyBlur: {
       backgroundColor: "transparent",
       borderRadius: 12,
       marginBottom: 4,
+      marginHorizontal: 12,
     },
     replyIndicator: {
       flexDirection: "row",
@@ -1348,34 +1216,37 @@ const createStyles = (colors, isDark) =>
       flexDirection: "row",
       alignItems: "center",
       flex: 1,
-      height: 48,
+      height: 40,
       borderRadius: 100,
       paddingLeft: 16,
       paddingRight: 16,
       gap: 8,
+      borderWidth: 1,
+      borderColor: "rgba(18, 18, 18, 0.04)",
     },
     inputIcons: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: 8,
     },
-    // Figma: Regular 16 / 20 / −1%
+    // Figma: Regular 16 / 20 / −4%, placeholder @48%
     input: {
       flex: 1,
       fontSize: 16,
       lineHeight: 20,
-      letterSpacing: -0.16,
+      letterSpacing: -0.64,
       color: colors.text,
       fontFamily: fonts.regular,
       padding: 0,
     },
     sendBtn: {
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       justifyContent: "center",
       alignItems: "center",
       borderRadius: 100,
-      backgroundColor: "#A19375",
+      borderWidth: 1,
+      borderColor: "rgba(255, 255, 255, 0.48)",
       overflow: "hidden",
     },
     sendBtnDisabled: {
@@ -1401,12 +1272,15 @@ const createStyles = (colors, isDark) =>
 
     // Figma: 12 below the input row
     emojiStripContent: {
-      paddingHorizontal: 4,
-      paddingTop: 12,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      paddingHorizontal: 20, // + container 12 = Figma 32
+      marginTop: 12,
+      height: 24,
     },
     emojiItem: {
-      paddingHorizontal: 6,
-      paddingVertical: 4,
+      width: 24,
+      height: 24,
     },
     emojiText: {
       textAlign: "center",

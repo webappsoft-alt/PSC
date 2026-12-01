@@ -1,5 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
+import { SlidingSegmentControl } from "../../../../components/Auth/SlidingSegmentControl";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
@@ -36,24 +37,23 @@ export const CANDIDATE_FILTERS = [
  * options 32 r100 — active white + Medium 14 −0.5% #121212, idle Regular 14
  * −0.5% white 64%.
  */
-export const Segmented = ({ options, value, onChange }) => (
-  <View style={styles.segmented}>
-    <GlassFill borderRadius={100} />
-    {options.map((o) => {
-      const on = o === value;
-      return (
-        <TouchableOpacity key={o} activeOpacity={0.8} onPress={() => onChange(o)} style={[styles.segment, on && styles.segmentOn]}>
-          <CustomText
-            label={o}
-            fontSize={14}
-            letterSpacing={-0.07}
-            fontFamily={on ? fonts.medium : fonts.regular}
-            color={on ? "#121212" : WHITE_64}
-          />
-        </TouchableOpacity>
-      );
-    })}
-  </View>
+export const Segmented = ({ options, value, onChange, progress }) => (
+  // client (Dec 1): the toggle tab can be dragged, like Viral's — the same
+  // liquid-glass sliding control as sign-up (pill follows the finger and
+  // snaps), with this Figma's values
+  <SlidingSegmentControl
+    items={options.map((o) => ({ key: o, label: o }))}
+    selectedKey={value}
+    onChange={onChange}
+    trackColor="rgba(255, 255, 255, 0.04)"
+    pillColor="#FFFFFF"
+    activeLabelColor="#121212"
+    inactiveLabelColor={WHITE_64}
+    labelStyle={styles.segmentLabel}
+    activeLabelStyle={styles.segmentLabelOn}
+    // shared with the content pager (SwipeTabPages) when there is one
+    progress={progress}
+  />
 );
 
 /** Figma candidate star chip: 20 r4 #A19375 16%, `star` 12 filled #A19375 */
@@ -114,6 +114,8 @@ const styles = StyleSheet.create({
   segmented: { height: 40, borderRadius: 100, padding: 4, gap: 4, flexDirection: "row", overflow: "hidden" },
   segment: { flex: 1, height: 32, borderRadius: 100, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: "#FFFFFF" },
+  segmentLabel: { fontSize: 14, letterSpacing: -0.07, fontFamily: fonts.regular },
+  segmentLabelOn: { fontFamily: fonts.medium },
   chip: { height: 20, paddingHorizontal: 6, borderRadius: 4, alignItems: "center", justifyContent: "center" },
   starChip: { width: 20, paddingHorizontal: 0, backgroundColor: "rgba(161, 147, 117, 0.16)" },
   deleteBtn: {

@@ -79,6 +79,8 @@ const GlassBackButton = ({
   // custom glyph (e.g. a Figma vector) drawn in the iconSize box instead
   // of the Material Symbols icon
   glyph,
+  // Figma inside stroke colour (1pt), e.g. the comment send "Frame 1332"
+  stroke,
 }) => {
   const { isDark } = useTheme();
   // A translucent `color` (Figma "white 64%" / "48%") is the idle strength:
@@ -96,7 +98,17 @@ const GlassBackButton = ({
       fullOpacity={fullOpacity}
       accessibilityLabel={accessibilityLabel}
       hitSlop={8}
-      backdrop={<GlassSurface fill={fill} width={size} height={size}>{backdrop}</GlassSurface>}
+      backdrop={
+        <>
+          <GlassSurface fill={fill} width={size} height={size}>{backdrop}</GlassSurface>
+          {stroke ? (
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { borderRadius: 100, borderWidth: 1, borderColor: stroke }]}
+            />
+          ) : null}
+        </>
+      }
       style={[styles.circle, { width: size, height: size }, style]}
     >
       <View style={{ width: iconSize, height: iconSize }}>

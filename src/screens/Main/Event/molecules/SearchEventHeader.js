@@ -2,6 +2,7 @@ import {Image, StyleSheet, TouchableOpacity, View} from "react-native";
 import React from "react";
 import SearchInput from "../../../../components/SearchInput";
 import Icons from "../../../../components/Icons";
+import GlassBackButton from "../../../../components/GlassBackButton";
 import { COLORS } from "../../../../utils/COLORS";
 import { useNavigation } from "@react-navigation/native";
 import { PNGIcons } from "../../../../assets/images/icons";
@@ -21,21 +22,13 @@ const SearchEventHeader = () => {
         />
       </View>
 
-      <TouchableOpacity
-        style={styles.iconContainer}
-        activeOpacity={0.8}
+      {/* Figma Close-Big-Button: 40 glass, close 20 @64% */}
+      <GlassBackButton
+        icon="close"
+        iconSize={20}
         onPress={() => navigation.goBack()}
-      >
-        <Image
-          source={PNGIcons.white_cross}
-          style={{
-            height: 20,
-            width: 20,
-            marginTop: 2,
-            tintColor: colors.text,
-          }}
-        />
-      </TouchableOpacity>
+        accessibilityLabel="Close"
+      />
     </View>
   );
 };

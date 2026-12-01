@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   Animated,
   ScrollView,
@@ -35,6 +35,8 @@ export const SHOWS_HEADER_ROW1 = 44;
 export const SHOWS_HEADER_GAP = 8;
 export const SHOWS_HEADER_ROW2 = 36;
 export const SHOWS_HEADER_BOTTOM = 8;
+// how far the header slides when the top row hides (row 1 + gap)
+const COLLAPSE = SHOWS_HEADER_ROW1 + SHOWS_HEADER_GAP;
 export const showsHeaderHeight = (topInset = 0) =>
   topInset +
   SHOWS_HEADER_TOP +
@@ -67,8 +69,35 @@ const ShowsHeader = ({
     return undefined;
   }, [searching]);
 
+  // client (Nov 27): the top hides on scroll, as on the Home feed — the
+  // "Shows" row (44 + gap 8) slides away as the list scrolls up and comes
+  // back on any scroll down; the chips stay. Native (diffClamp of the
+  // native-driven offset), so it moves in step with the list. At the very
+  // top the row is always fully shown; never while searching.
+  const collapse = useMemo(() => {
+    if (!scrollY) return null;
+    const offset = scrollY.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 1],
+      extrapolateLeft: "clamp",
+    });
+    const top = scrollY.interpolate({
+      inputRange: [0, COLLAPSE],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    });
+    return Animated.multiply(Animated.diffClamp(offset, 0, COLLAPSE), top);
+  }, [scrollY]);
+  const hide = collapse && !searching ? collapse : null;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + SHOWS_HEADER_TOP }]}>
+    <Animated.View
+      style={[
+        styles.container,
+        { paddingTop: insets.top + SHOWS_HEADER_TOP },
+        hide && { transform: [{ translateY: Animated.multiply(hide, -1) }] },
+      ]}
+    >
       {/* frosted, never solid (client): the Figma purple -> dark fill rides
           a real progressive blur (full behind the header content, easing out
           past the bottom edge) and ends clear, so the feed shows through with
@@ -103,7 +132,18 @@ const ShowsHeader = ({
             },
           ]}
         >
-          <HeaderProgressiveBlur color={SHOWS.section} />
+          {/* client (Nov 30): the blur must sit behind the tabs too — the
+              ramp look eased it to almost nothing by the chips, so they
+              floated over sharp posters (worst with the top row hidden).
+              Full blur behind the whole header (status bar, title, chips),
+              easing out over 24pt below it; it moves with the header. */}
+          <EdgeProgressiveBlur
+            edge="top"
+            color={SHOWS.section}
+            tintMode="band"
+            fade={24}
+            overhang={24}
+          />
         </Animated.View>
       ) : null}
 
@@ -142,7 +182,18 @@ const ShowsHeader = ({
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={styles.titleRow}>
+        <Animated.View
+          style={[
+            styles.titleRow,
+            hide && {
+              opacity: hide.interpolate({
+                inputRange: [0, COLLAPSE * 0.6],
+                outputRange: [1, 0],
+                extrapolate: "clamp",
+              }),
+            },
+          ]}
+        >
           <CustomText
             label="Shows"
             fontSize={32}
@@ -163,7 +214,7 @@ const ShowsHeader = ({
               color={SHOWS.white64}
             />
           </TouchableOpacity>
-        </View>
+        </Animated.View>
       )}
 
       {/* Row 2 — chips */}
@@ -237,7 +288,7 @@ const ShowsHeader = ({
           );
         })}
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 };
 

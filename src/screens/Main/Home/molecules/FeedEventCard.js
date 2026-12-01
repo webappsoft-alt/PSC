@@ -110,7 +110,8 @@ const FeedEventCard = ({ event }) => {
             </View>
             <View style={styles.pills}>
               <Pill label="Get There" icon="directions" onPress={getThere} />
-              <Pill label="My Tickets" icon="confirmation_number" iconRight onPress={openDetail} />
+              {/* client: My Tickets opens the ticket preview (this event's tickets) */}
+              <Pill label="My Tickets" icon="confirmation_number" iconRight onPress={() => navigation.navigate("MyTickets", { eventId: event._id })} />
               <Pill label="Share" icon="share" iconRight onPress={share} />
             </View>
           </View>

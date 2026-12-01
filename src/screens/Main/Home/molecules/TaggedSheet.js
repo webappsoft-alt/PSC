@@ -190,7 +190,9 @@ const TaggedSheet = ({ visible, onDismiss, sponsors = [], collaborators = [] }) 
     <FloatingSheet
       visible={visible}
       onDismiss={onDismiss}
-      title="Tagged"
+      // Figma: "Tagged" (2287:9221) with SPONSORS + COLLABORATORS; the
+      // collaborators-only variant (3718:935) is titled "Tags"
+      title={sponsors.length ? "Tagged" : "Tags"}
       subtitle={"See who’s tagged in this post"}
     >
       <ScrollView

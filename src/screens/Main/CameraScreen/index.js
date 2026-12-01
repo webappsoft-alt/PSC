@@ -17,7 +17,7 @@ import {
 import { createThumbnail } from "react-native-create-thumbnail";
 import RNFS from "react-native-fs";
 import Reanimated from "react-native-reanimated";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import Icon from "react-native-vector-icons/Ionicons";
 import Video from "react-native-video";
 import { Camera, useCameraDevice } from "react-native-vision-camera";
@@ -41,6 +41,12 @@ import { uploadAndGetUrl, uploadFileGetUrl } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { HELD_MESSAGE, blockedMessage, isHeld } from "../../../utils/moderation";
 import { useIsForeground } from "../../../utils/UseIsForground";
+// Figma Take-a-Video (3899:1714) glyphs, Material Icons Round vectors
+const CAM_FLASH_OFF = "M13.4324 9.58332C13.7574 9.02499 13.3574 8.33332 12.7158 8.33332H11.1574L13.0574 10.2333L13.4324 9.58332ZM13.5658 2.87499C13.8408 2.31666 13.4408 1.66666 12.8158 1.66666H6.66576C6.20742 1.66666 5.83242 2.04166 5.83242 2.49999V3.00832L10.9408 8.11666L13.5658 2.87499ZM15.3658 14.9L3.43242 2.96666C3.10742 2.64166 2.58242 2.64166 2.25742 2.96666C1.93242 3.29166 1.93242 3.81666 2.25742 4.14166L5.83242 7.72499V9.99999C5.83242 10.4583 6.20742 10.8333 6.66576 10.8333H8.33242V16.7917C8.33242 17.2167 8.89075 17.3667 9.10742 17L11.3158 13.2083L14.1824 16.075C14.5074 16.4 15.0324 16.4 15.3574 16.075C15.6908 15.75 15.6908 15.225 15.3658 14.9Z";
+const CAM_FLIP = ["M16 7H15L14 6H10L9 7H8C6.9 7 6 7.9 6 9V15C6 16.1 6.9 17 8 17H16C17.1 17 18 16.1 18 15V9C18 7.9 17.1 7 16 7ZM12 14C10.9 14 10 13.1 10 12C10 10.9 10.9 10 12 10C13.1 10 14 10.9 14 12C14 13.1 13.1 14 12 14Z", "M9.45006 0.280018C9.05006 0.360018 8.90006 0.840018 9.19006 1.12002L12.2001 4.13002C12.5201 4.44002 13.0501 4.22002 13.0501 3.78002V2.04002C17.5001 2.48002 21.1101 5.86002 21.8901 10.21C21.9701 10.67 22.3901 10.99 22.8601 10.99C23.4801 10.99 23.9501 10.42 23.8401 9.81002C22.6101 2.89002 15.7901 -1.11998 9.45006 0.280018Z", "M11.8006 19.87C11.4806 19.55 10.9506 19.78 10.9506 20.22V21.96C6.50057 21.52 2.89056 18.14 2.11057 13.79C2.03057 13.33 1.61057 13.01 1.14057 13.01C0.520565 13.01 0.0505653 13.58 0.160565 14.19C1.40057 21.11 8.22056 25.12 14.5606 23.72C14.9506 23.63 15.1106 23.16 14.8206 22.87L11.8006 19.87Z"];
+const CAM_LOCK = "M11.9993 5.33335H11.3327V4.00002C11.3327 2.16002 9.83935 0.666687 7.99935 0.666687C6.15935 0.666687 4.66602 2.16002 4.66602 4.00002V5.33335H3.99935C3.26602 5.33335 2.66602 5.93335 2.66602 6.66669V13.3334C2.66602 14.0667 3.26602 14.6667 3.99935 14.6667H11.9993C12.7327 14.6667 13.3327 14.0667 13.3327 13.3334V6.66669C13.3327 5.93335 12.7327 5.33335 11.9993 5.33335ZM7.99935 11.3334C7.26602 11.3334 6.66602 10.7334 6.66602 10C6.66602 9.26669 7.26602 8.66669 7.99935 8.66669C8.73268 8.66669 9.33268 9.26669 9.33268 10C9.33268 10.7334 8.73268 11.3334 7.99935 11.3334ZM5.99935 5.33335V4.00002C5.99935 2.89335 6.89268 2.00002 7.99935 2.00002C9.10602 2.00002 9.99935 2.89335 9.99935 4.00002V5.33335H5.99935Z";
+const CAM_GRID_OFF = "M8.00047 3.99998V4.88998L10.0005 6.88998V3.99998H14.0005V7.99998H11.1105L13.1105 9.99998H14.0005V10.89L16.0005 12.89V9.99998H20.0005V14H17.1105L19.1105 16H20.0005V16.89L22.0005 18.89V3.99998C22.0005 2.89999 21.1005 1.99999 20.0005 1.99999H5.11047L7.11047 3.99998H8.00047ZM16.0005 3.99998H19.0005C19.5505 3.99998 20.0005 4.44999 20.0005 4.99998V7.99998H16.0005V3.99998ZM22.1605 21.88L2.12047 1.83999C1.73047 1.44999 1.10047 1.44999 0.710469 1.83999C0.320469 2.22999 0.320469 2.85999 0.710469 3.24999L2.00047 4.54999V20C2.00047 21.1 2.90047 22 4.00047 22H19.4505L20.7505 23.3C21.1405 23.69 21.7705 23.69 22.1605 23.3C22.5505 22.91 22.5505 22.27 22.1605 21.88ZM10.0005 12.55L11.4505 14H10.0005V12.55ZM4.00047 6.54998L5.45047 7.99998H4.00047V6.54998ZM8.00047 20H5.00047C4.45047 20 4.00047 19.55 4.00047 19V16H8.00047V20ZM8.00047 14H4.00047V9.99998H7.45047L8.00047 10.55V14ZM14.0005 20H10.0005V16H13.4505L14.0005 16.55V20ZM16.0005 20V18.55L17.4505 20H16.0005Z";
+
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const TRIMMER_WIDTH = SCREEN_WIDTH - 32;
@@ -976,11 +982,8 @@ const CameraScreen = ({ isCameraActive = true }) => {
       {/* same place as every header: 10pt under the status bar */}
       <View style={[styles.topControls, { top: insets.top + 10 }]}>
         <View style={[styles.row, { gap: 12 }]}>
-          <GlassBackButton
-            onPress={handleClose}
-            fill="rgba(0, 0, 0, 0.5)"
-            iconSize={20}
-          />
+          {/* Figma Take-a-Video: Back-button 40, white 4% + GLASS */}
+          <GlassBackButton onPress={handleClose} iconSize={20} />
           <CustomText
             label={"Back"}
             fontFamily={fonts.semiBold}
@@ -988,57 +991,49 @@ const CameraScreen = ({ isCameraActive = true }) => {
           />
         </View>
 
-        <TouchableOpacity
-          style={[styles.controlButton, { overflow: "hidden" }]}
+        {/* Figma 3899:1723: 40 glass, flash 20 white */}
+        <GlassBackButton
           onPress={toggleFlash}
-        >
-          <Blur blurType="light" />
-
-          <Icons
-            family={"MaterialIcons"}
-            name={
-              flash === "off"
-                ? "flash-off"
-                : flash === "on"
-                ? "flash-on"
-                : "flash-auto"
-            }
-            size={20}
-            color={COLORS.white}
-          />
-        </TouchableOpacity>
+          iconSize={20}
+          fullOpacity
+          accessibilityLabel="Flash"
+          glyph={
+            flash === "off" ? (
+              <Svg width={20} height={20} viewBox="0 0 20 20"><Path d={CAM_FLASH_OFF} fill="#FFFFFF" /></Svg>
+            ) : (
+              <Icons family="MaterialIcons" name={flash === "on" ? "flash-on" : "flash-auto"} size={20} color={COLORS.white} />
+            )
+          }
+        />
       </View>
 
       {/* Bottom controls */}
       <View style={styles.bottomControls}>
         <View style={styles.captureContainer}>
-          <TouchableOpacity
-            style={[styles.flipButton, { overflow: "hidden" }]}
+          {/* Figma 3899:1731: 48 glass, flip camera 24 white */}
+          <GlassBackButton
+            size={48}
+            iconSize={24}
+            fullOpacity
             onPress={toggleCameraPosition}
-          >
-            <Blur />
-            <Image
-              source={Images.CameraFlip}
-              style={{ height: 24, width: 24, tintColor: "white" }}
-            />
-          </TouchableOpacity>
+            accessibilityLabel="Flip camera"
+            glyph={
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                {CAM_FLIP.map((d) => <Path key={d} d={d} fill="#FFFFFF" />)}
+              </Svg>
+            }
+          />
           <View style={styles.row}>
-            <TouchableOpacity
-              style={[
-                styles.lockContainer,
-                {
-                  overflow: "hidden",
-                },
-              ]}
+            {/* Figma 3899:1741: 32 glass, lock 16 white */}
+            <GlassBackButton
+              size={32}
+              iconSize={16}
+              fullOpacity
               onPress={handleCapture}
               disabled={isCapturing || isRecording}
-            >
-              <Blur />
-              <Image
-                source={Images.cameraLock}
-                style={{ height: 16, width: 16, tintColor: "white" }}
-              />
-            </TouchableOpacity>
+              accessibilityLabel="Lock recording"
+              glyph={<Svg width={16} height={16} viewBox="0 0 16 16"><Path d={CAM_LOCK} fill="#FFFFFF" /></Svg>}
+            />
             <View style={{ position: "relative" }}>
               <AnimatedRecordingBorder size={64} isRecording={isRecording} />
               <TouchableOpacity
@@ -1064,22 +1059,25 @@ const CameraScreen = ({ isCameraActive = true }) => {
                 )}
               </TouchableOpacity>
             </View>
+            {/* Figma row 144: lock 32 · 8 · shutter 64 · 8 · hidden 32 */}
+            <View style={{ width: 32 }} />
           </View>
 
-          <TouchableOpacity
-            style={[styles.flipButton, { overflow: "hidden" }]}
+          {/* Figma 3899:1756: 48 glass, grid_off 24 white (grid on: grid_on) */}
+          <GlassBackButton
+            size={48}
+            iconSize={24}
+            fullOpacity
             onPress={toggleGrid}
-          >
-            <Blur />
-            <Image
-              source={Images.grid}
-              style={{
-                height: 24,
-                width: 24,
-                tintColor: showGrid ? COLORS.buttonColor : "white",
-              }}
-            />
-          </TouchableOpacity>
+            accessibilityLabel="Grid"
+            glyph={
+              showGrid ? (
+                <Icons family="MaterialIcons" name="grid-on" size={24} color={COLORS.white} />
+              ) : (
+                <Svg width={24} height={24} viewBox="0 0 24 24"><Path d={CAM_GRID_OFF} fill="#FFFFFF" /></Svg>
+              )
+            }
+          />
         </View>
       </View>
 

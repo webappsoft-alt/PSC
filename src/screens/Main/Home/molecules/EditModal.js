@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
-import CustomText from "../../../../components/CustomText";
+import { RichCaptionText, renderRichText } from "../../../../components/RichCaption";
+import fonts from "../../../../assets/fonts";
 import FloatingSheet, {
   SheetCloseButton,
   SheetOptionRow,
@@ -89,13 +90,21 @@ const EditModal = ({
         />
       }
     >
-      {/* Figma: caption Regular 16 / 125% / −0.5px @64%, 2 lines max */}
-      <CustomText
-        label={caption}
+      {/* Figma: caption Regular 16 / 125% / −0.5px @64%, 2 lines max —
+          with the caption effects drawn (as on the post), not the raw
+          ==markers== (client, Nov 30) */}
+      <RichCaptionText
+        text={caption}
         fontSize={16}
         letterSpacing={-0.5}
         color={COLORS.gray64}
         numberOfLines={2}
+        render={(t) =>
+          renderRichText(t, {
+            textStyle: { fontSize: 16, letterSpacing: -0.5, fontFamily: fonts.regular, color: COLORS.gray64 },
+            color: colors.text,
+          })
+        }
       />
       <View style={[styles.divider, { backgroundColor: colors.surfaceAlt }]} />
 

@@ -12,6 +12,7 @@ import LottieView from "lottie-react-native";
 import { patch, put } from "../../../../services/ApiRequest";
 
 import CustomText from "../../../../components/CustomText";
+import TrimText from "../../../../components/TrimText";
 import EmptyState from "../../../../components/EmptyState";
 import Icons from "../../../../components/Icons";
 
@@ -176,16 +177,16 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
           source={{ uri: item.comment }}
           autoPlay
           loop
-          style={{ width: 40, height: 40, marginTop: 4 }}
+          style={{ width: 40, height: 40, marginTop: 12 }}
         />
       ) : item?.comment ? (
-        // Figma: Regular 14 / −1% white
-        <CustomText
+        // Figma: Regular 14 / −1% white, 12 under the row above (caps)
+        <TrimText
           label={item.comment}
           fontSize={14}
           letterSpacing={-0.14}
           color={colors.text}
-          marginTop={8}
+          containerStyle={{ marginTop: 12 }}
         />
       ) : null}
 
@@ -201,13 +202,13 @@ const CommentItem = ({ item, onReply, onLongPress, onLike, userData }) => {
       ) : (
         <>
           {/* Reply Text */}
-          <TouchableOpacity onPress={() => onReply(item)}>
-            <CustomText
+          <TouchableOpacity onPress={() => onReply(item)} hitSlop={8} style={styles.replyTap}>
+            {/* Figma: Regular 14 / −0.5% @64%, 12 under the text */}
+            <TrimText
               label="Reply"
               fontSize={14}
-              letterSpacing={-0.14}
+              letterSpacing={-0.07}
               color={GRAY_COLOR}
-              marginBottom={8}
             />
           </TouchableOpacity>
 
@@ -531,7 +532,10 @@ const CommentModal = ({
               onPress={() => handleTabChange(index)}
               style={[
                 styles.sortTab,
-                active && { backgroundColor: colors.surfaceAlt },
+                // Figma: active white 4% fill; inactive 1pt white 4% outline
+                active
+                  ? { backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : colors.surfaceAlt }
+                  : { borderWidth: 1, borderColor: isDark ? "rgba(255, 255, 255, 0.04)" : colors.surfaceAlt },
               ]}
             >
               <CustomText
@@ -544,7 +548,9 @@ const CommentModal = ({
           );
         })}
       </View>
-      <Divider marginVertical={12} thickness={1} color={colors.surfaceAlt} />
+      {/* Figma: tabs · 12 · full-width 1pt white 4% line; each comment then
+          carries its own 12/16 padding */}
+      <Divider marginTop={12} marginBottom={0} thickness={1} color={isDark ? "rgba(255, 255, 255, 0.04)" : colors.surfaceAlt} />
 
       {/* Comments List */}
       {isBottomSheet ? (
@@ -697,13 +703,13 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     backgroundColor: colors.background,
   },
   listContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 16, // Figma comment pad 12/16
   },
   sortTabs: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 10,
+    marginTop: 4, // Figma: title row 32 · 4 · tabs
     paddingHorizontal: 12,
   },
   sortTab: {
@@ -713,11 +719,16 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Figma comment: pad 12 (top / bottom), rows 12 apart, no separator
   commentContainer: {
-    marginBottom: 12,
-    paddingBottom: 12,
+    paddingVertical: 12,
+  },
+  replyTap: {
+    marginTop: 12,
+    alignSelf: "flex-start",
   },
   userRow: {
+    height: 20, // Figma row 20 (username chip)
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -763,7 +774,7 @@ const createStyles = (colors, isDark) => StyleSheet.create({
   },
   imagesRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: 4, // Figma images 4 apart
     marginTop: 12,
   },
   imageContainer: {
@@ -788,10 +799,12 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     marginTop: 12,
     flexDirection: "row",
   },
+  // Figma 120 frame, 1pt inside stroke + pad 4 → image 112 at 4 (RN
+  // padding sits inside the border: 3)
   attachmentFrame: {
     width: 120,
     height: 120,
-    padding: 4,
+    padding: 3,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.16)",
@@ -802,6 +815,8 @@ const createStyles = (colors, isDark) => StyleSheet.create({
     borderRadius: 12,
   },
   statsRow: {
+    height: 14, // Figma row 14, 12 under "Reply"
+    marginTop: 12,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

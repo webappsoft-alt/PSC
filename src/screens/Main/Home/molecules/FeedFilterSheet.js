@@ -8,6 +8,7 @@ import FloatingSheet, {
   SheetSectionLabel,
 } from "../../../../components/FloatingSheet";
 import Icons from "../../../../components/Icons";
+import { GlassSurface } from "../../../../components/GlassBackButton";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
 import { PSC_TOPICS } from "../../../../utils/feedTopics";
@@ -83,7 +84,9 @@ const Segment = ({ tab, setTab }) => {
     );
   };
   return (
-    <View style={[styles.segment, { backgroundColor: colors.surfaceAlt }]}>
+    <View style={styles.segment}>
+      {/* client: toggle tabs are liquid glass — white 4% + GLASS */}
+      <GlassSurface />
       {item("sorting", "sort", "Sorting")}
       {item("topics", "category", "Topics")}
     </View>

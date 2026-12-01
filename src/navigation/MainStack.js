@@ -43,6 +43,7 @@ import CreateEvent from "../screens/Main/CreateEvent/index.js";
 import TicketDetail from "../screens/Main/CreateEvent/TicketDetail.js";
 import CustomCameraScreen from "../screens/Main/CustomCameraScreen.js";
 import EventDetail from "../screens/Main/EventDetails/index.js";
+import MyTickets from "../screens/Main/Event/MyTickets.js";
 import AmbientVideoScreen from "../screens/Main/Home/AmbientVideoScreen.js";
 import CameraS from "../screens/Main/Home/Camera.js";
 import DetailPage from "../screens/Main/Home/DetailPage";
@@ -356,6 +357,7 @@ const MainStack = () => {
         <Stack.Screen name="FoodBeverage" component={FoodBeverage} />
         <Stack.Screen name="TicketDetail" component={TicketDetail} />
         <Stack.Screen name="EventDetail" component={EventDetail} />
+        <Stack.Screen name="MyTickets" component={MyTickets} />
         <Stack.Screen name="AddItems" component={AddItems} />
         <Stack.Screen name="ProgressiveBlur" component={ProgressiveBlur} />
 

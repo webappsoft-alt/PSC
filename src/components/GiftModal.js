@@ -1,4 +1,5 @@
 import { BlurView } from "@react-native-community/blur";
+import { indicatorColorFor } from "../utils/indicatorColor";
 import {
   PlatformPay,
   usePaymentSheet,
@@ -30,6 +31,7 @@ import { COLORS } from "../utils/COLORS";
 import { ToastMessage } from "../utils/ToastMessage";
 import { post } from "../services/ApiRequest";
 import Icons from "./Icons";
+import GlassBackButton from "./GlassBackButton";
 import Blur from "./Blur";
 import { Images } from "../assets/images";
 import ImageFast from "./ImageFast";
@@ -486,18 +488,14 @@ export default function GiftModal({
     <View style={[styles.innerContainer, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: themeColors.text }]}>Send A Gift</Text>
-        <TouchableOpacity
-          style={[styles.closeButton, { backgroundColor: themeColors.surfaceAlt }]}
+        <GlassBackButton
+          icon="close"
+          size={32}
+          iconSize={16}
           onPress={onClose}
-          hitSlop={12}
-        >
-          <Icons
-            family="MaterialCommunityIcons"
-            name="close"
-            color={themeColors.text}
-            size={16}
-          />
-        </TouchableOpacity>
+          style={{ marginRight: -5, marginTop: -2 }}
+          accessibilityLabel="Close"
+        />
       </View>
 
       <View style={[styles.userRow, { backgroundColor: themeColors.surfaceAlt }]}>
@@ -654,7 +652,7 @@ export default function GiftModal({
           activeOpacity={0.85}
         >
           {isSending ? (
-            <ActivityIndicator color={themeColors.background} />
+            <ActivityIndicator color={indicatorColorFor(!selectedGift || isSending ? themeColors.surfaceAlt : themeColors.buttonColor)} />
           ) : (
             <Text
               style={[

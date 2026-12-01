@@ -14,9 +14,11 @@ import { PanGestureHandler, State } from "react-native-gesture-handler";
 import LinearGradient from "react-native-linear-gradient";
 import Video from "react-native-video";
 import fonts from "../../../../assets/fonts";
-import Blur from "../../../../components/Blur";
+import { BlurView } from "@react-native-community/blur";
 import CustomText from "../../../../components/CustomText";
+import TrimText from "../../../../components/TrimText";
 import Icons from "../../../../components/Icons";
+import Svg, { Path } from "react-native-svg";
 import ImageFast from "../../../../components/ImageFast";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { ToastMessage } from "../../../../utils/ToastMessage";
@@ -43,6 +45,10 @@ import { MENTION_COLOR, mentionSegments } from "../../../../utils/mentions";
  */
 const MAX_W = 280;
 
+// Figma 8813:4940 — record_voice_over (Material Icons Round), 14 box
+const VOICE_A = "M5.24999 7.58341C6.53865 7.58341 7.58332 6.53875 7.58332 5.25008C7.58332 3.96142 6.53865 2.91675 5.24999 2.91675C3.96133 2.91675 2.91666 3.96142 2.91666 5.25008C2.91666 6.53875 3.96133 7.58341 5.24999 7.58341Z";
+const VOICE_B = "M5.25001 8.7501C3.69251 8.7501 0.583344 9.53177 0.583344 11.0834V11.6668C0.583344 11.9876 0.845843 12.2501 1.16668 12.2501H9.33334C9.65418 12.2501 9.91668 11.9876 9.91668 11.6668V11.0834C9.91668 9.53177 6.80751 8.7501 5.25001 8.7501ZM9.02418 4.5326C9.21084 4.99344 9.21084 5.50677 9.02418 5.9676C8.91334 6.24177 8.96001 6.55094 9.17001 6.76094L9.18751 6.77844C9.52584 7.11677 10.1033 7.04677 10.325 6.62094C10.7683 5.7751 10.7683 4.78344 10.3133 3.9026C10.0917 3.47094 9.50834 3.38927 9.16418 3.73344L9.15834 3.73927C8.96001 3.94344 8.91334 4.25844 9.02418 4.5326ZM11.1883 1.68594C10.955 1.91927 10.92 2.28094 11.1125 2.54927C12.2617 4.1476 12.2558 6.28844 11.095 7.9451C10.9083 8.2076 10.9492 8.56927 11.1767 8.79677L11.1942 8.81427C11.48 9.1001 11.9642 9.07677 12.2092 8.75594C13.8133 6.69094 13.8192 3.87344 12.2092 1.74427C11.9642 1.42344 11.4742 1.4001 11.1883 1.68594Z";
+
 const ChatBubble = ({
   isSender,
   item,
@@ -59,11 +65,34 @@ const ChatBubble = ({
   onSelect,
   onReport, // received: the 25 circle (report this message)
   onVoiceReply, // received: reply with a voice note
-  onSave, // received: bookmark_add circle
+  onSave, // (no longer shown — client Nov 27 action set)
+  onListen, // received: audio-reading circle (record_voice_over)
+  listening, // this message is being read aloud (icon white)
+  listenLoading, // the AI voice is being prepared
+  // long-press on my own message → (item, { x, y, width, height }) of the
+  // bubble + meta in the window (Edit / Delete overlay)
+  onLongPress,
+  // the overlay's copy of the bubble: no swipe-to-reply, no long-press
+  frozen,
   senderSelfName, // my first name (meta above my meeting card)
   meetingWith, // { name, picture, color } — who the meeting is with
 }) => {
   const { colors, isDark } = useTheme();
+  const wrapRef = useRef(null);
+  // long-press menu only on my own, already-sent messages (Figma
+  // Hold-on-message-options 8844:11451 / -image-options 8844:11396)
+  const canHold =
+    !frozen &&
+    !!onLongPress &&
+    isSender &&
+    item?.status !== "sending" &&
+    !String(item?._id || "").startsWith("temp");
+  const hold = () => {
+    wrapRef.current?.measureInWindow?.((x, y, width, height) =>
+      onLongPress(item, { x, y, width, height }),
+    );
+  };
+
   const navigation = useNavigation();
   const styles = createStyles(colors, isDark);
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
@@ -135,7 +164,7 @@ const ChatBubble = ({
     <View style={styles.mediaBox}>
       {sentGradient}
       {item?.type === "image" ? (
-        <ImageFast isView source={{ uri: item.attachment.url || item.attachment.uri }} style={styles.media} />
+        <ImageFast isView onLongPress={canHold ? hold : undefined} source={{ uri: item.attachment.url || item.attachment.uri }} style={styles.media} />
       ) : (
         <Video
           source={{ uri: item.attachment.url || item.attachment.uri }}
@@ -165,7 +194,7 @@ const ChatBubble = ({
 
   const body = isMeeting ? (
     <View style={[styles.meetingWrap, !isSender && { alignItems: "flex-start" }]}>
-      <MeetingCard item={item} isSender={isSender} onStatusChange={onMeetingStatus} withWho={meetingWith} />
+      <MeetingCard onLongPress={canHold ? hold : undefined} item={item} isSender={isSender} onStatusChange={onMeetingStatus} withWho={meetingWith} />
     </View>
   ) : (
     <>
@@ -180,15 +209,28 @@ const ChatBubble = ({
       )}
       {(item?.type === "text" || (item?.type !== "voice" && !!item?.content)) && (
         <View style={[styles.bubble, { backgroundColor: bubbleBg }]}>
-          {isSender && !themeColor && <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={32} borderRadius={20} />}
+          {/* Figma: a plain background blur 32 (no material tint) under the
+              white 4% → 20% gradient — the dark material washed the bubble
+              flat grey and hid the gradient (client, Dec 1) */}
+          {isSender && !themeColor && (
+            <BlurView
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              blurType={isDark ? "dark" : "xlight"}
+              blurAmount={32}
+              tintFree
+              overlayColor="transparent"
+            />
+          )}
           {isSender && !themeColor && sentGradient}
+          {/* both bubbles are dark now (received white 4%): same quote */}
           {repliedToMessage && (
-            <View style={[styles.quote, { borderLeftColor: isSender ? "#A19375" : "#121212" }]}>
-              <CustomText label={repliedToMessage.senderName || "User"} fontSize={12} fontFamily={fonts.medium} color={isSender ? "#A19375" : "#121212"} />
-              <CustomText label={repliedToMessage.content || "📷 Media"} fontSize={12} color={isSender ? tint(0.64) : "rgba(18, 18, 18, 0.64)"} numberOfLines={2} />
+            <View style={[styles.quote, { borderLeftColor: "#A19375" }]}>
+              <CustomText label={repliedToMessage.senderName || "User"} fontSize={12} fontFamily={fonts.medium} color="#A19375" />
+              <CustomText label={repliedToMessage.content || "📷 Media"} fontSize={12} color={tint(0.64)} numberOfLines={2} />
             </View>
           )}
-          <CustomText
+          <TrimText
             label={translated || !item?.mentions?.length ? translated || item?.content : undefined}
             fontSize={14}
             fontFamily={fonts.medium}
@@ -217,7 +259,7 @@ const ChatBubble = ({
                   );
                 })
               : null}
-          </CustomText>
+          </TrimText>
         </View>
       )}
     </>
@@ -243,8 +285,25 @@ const ChatBubble = ({
   );
 
   return (
-    <PanGestureHandler onGestureEvent={handlePanGesture} onHandlerStateChange={handlePanStateChange} activeOffsetX={[-20, 20]}>
-      <Animated.View style={[styles.wrap, isSender ? styles.sent : styles.received, { transform: [{ translateX }] }]}>
+    <PanGestureHandler
+      enabled={!frozen}
+      onGestureEvent={handlePanGesture}
+      onHandlerStateChange={handlePanStateChange}
+      activeOffsetX={[-20, 20]}
+    >
+      <Animated.View
+        ref={wrapRef}
+        collapsable={false}
+        style={[
+          styles.wrap,
+          isSender ? styles.sent : styles.received,
+          // the last line of the message decides the gap to the next one
+          isSender ? styles.wrapMeta : item?.type === "text" ? styles.wrapText : null,
+          { transform: [{ translateX }] },
+          // the overlay copy sits exactly on the measured box
+          frozen && styles.frozen,
+        ]}
+      >
         {!isSender && !!senderName && (
           <View style={[styles.nameChip, { backgroundColor: tint(0.04) }]}>
             <View style={[styles.dot, { backgroundColor: senderColor || "#397050" }]} />
@@ -252,7 +311,14 @@ const ChatBubble = ({
           </View>
         )}
 
-        <TouchableOpacity activeOpacity={0.9} onPress={() => onSelect?.(item)} disabled={isMeeting} style={isSender ? styles.sentGroup : styles.receivedGroup}>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => onSelect?.(item)}
+          onLongPress={canHold ? hold : undefined}
+          delayLongPress={280}
+          disabled={(isMeeting && !canHold) || frozen}
+          style={isSender ? styles.sentGroup : styles.receivedGroup}
+        >
           {body}
         </TouchableOpacity>
 
@@ -279,10 +345,29 @@ const ChatBubble = ({
         {!isSender && !isMeeting && showActions && (
           <View style={styles.actions}>
             <View style={styles.chips}>
+              {/* client (Nov 27): Reaction · Copy text · Reply · Audio reading
+                  (accessibility) — Figma 8813:4926, every circle 28 */}
               {action("add_reaction", 28, () => onReact && onReact(item._id, "❤️"), isLiked, "React", "MaterialSymbolsRoundedFilled")}
-              {allowCopy && item?.type !== "voice" && action("content_copy", 30, copy, false, "Copy")}
-              {action("bookmark_add", 28, () => onSave?.(item), false, "Save")}
-              {action("reply", 30, () => onReply && onReply(item), false, "Reply", "MaterialIcons")}
+              {allowCopy && item?.type !== "voice" && action("content_copy", 28, copy, false, "Copy")}
+              {action("reply", 28, () => onReply && onReply(item), false, "Reply", "MaterialIcons")}
+              {item?.type === "text" && (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => onListen?.(item)}
+                  accessibilityLabel={listening ? "Stop reading" : "Read aloud"}
+                  style={[styles.action, { width: 28, backgroundColor: tint(0.04) }]}
+                >
+                  {/* Figma vector (Material Icons Round record_voice_over) */}
+                  {listenLoading ? (
+                    <ActivityIndicator size="small" color={colors.text} style={{ transform: [{ scale: 0.6 }] }} />
+                  ) : (
+                    <Svg width={14} height={14} viewBox="0 0 14 14">
+                      <Path d={VOICE_A} fill={listening ? colors.text : tint(0.64)} />
+                      <Path d={VOICE_B} fill={listening ? colors.text : tint(0.64)} />
+                    </Svg>
+                  )}
+                </TouchableOpacity>
+              )}
               {reactionKeys.length > 0 && (
                 <View style={styles.reactions}>
                   {reactionKeys.map((emoji) => (
@@ -317,6 +402,7 @@ const createStyles = (colors, isDark) =>
     wrap: {
       marginBottom: 20, // Figma: messages 20 apart
     },
+    frozen: { marginBottom: 0, marginTop: 0 },
     // Figma 8428:6553: photo 14 × 14 (round per client), 4 before the name
     // inline views sit on the baseline: move the photo down so its centre
     // meets the centre of the capitals (Poppins cap ≈ 0.7 × 14)
@@ -408,11 +494,16 @@ const createStyles = (colors, isDark) =>
       justifyContent: "center",
       backgroundColor: "rgba(0, 0, 0, 0.3)",
     },
+    // Figma row 12, 6 under the bubble; the 12pt text box is 16.8 (2.4
+    // over / under the 12 row) — taken off both gaps (see wrapMeta)
     meta: {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
-      marginTop: 6,
+      marginTop: 6 - 2.4,
+    },
+    wrapMeta: {
+      marginBottom: 20 - 2.4,
     },
     sep: {
       width: 1,
@@ -456,11 +547,18 @@ const createStyles = (colors, isDark) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    // Figma: caps 8 under the actions. The 12pt text box (16.8) is kept
+    // whole — the row must not let glyphs hang outside the message (the
+    // list clipped them): its 4.2 above the caps comes off the gap here and
+    // the 4.2 under the baseline off the 20 to the next message (wrapText)
     translatedRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
-      marginTop: 8,
+      marginTop: 8 - 0.353 * 12,
+    },
+    wrapText: {
+      marginBottom: 20 - 0.35 * 12,
     },
     meetingWrap: {
       alignItems: "flex-end",

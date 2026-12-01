@@ -64,3 +64,14 @@ export const insertMentionTag = (text, user) =>
  */
 export const stripMentionQuery = (text) =>
   (text || "").replace(/(^|\s)@[\w.]*$/, "$1");
+
+/**
+ * Chat input (Figma Inbox 8647:5996): the picked person shows as picture
+ * (14) · 4 · name. The picture needs room in the field's own text, so the
+ * name is inserted after an em space (as wide as the 14pt picture at 14pt
+ * text; 4pt more comes from letter spacing) — removed before sending.
+ */
+export const MENTION_PIC_SPACE = "\u2003";
+export const insertMentionWithPic = (text, user) =>
+  (text || "").replace(/(^|\s)@[\w.]*$/, `$1${MENTION_PIC_SPACE}${mentionName(user)} `);
+export const stripMentionPics = (text) => (text || "").split(MENTION_PIC_SPACE).join("");

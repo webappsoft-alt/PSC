@@ -4,6 +4,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import TrimText from "../../../../components/TrimText";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
@@ -49,7 +50,7 @@ const ChatHeader = ({
       <TouchableOpacity activeOpacity={0.7} onPress={onSettingsPress} disabled={!onSettingsPress} style={styles.texts}>
         <View style={styles.nameRow}>
           {online && <View style={styles.dot} />}
-          <CustomText
+          <TrimText
             label={title || "Chat"}
             fontSize={18}
             fontFamily={fonts.medium}
@@ -104,7 +105,9 @@ const styles = StyleSheet.create({
   texts: {
     flex: 1,
   },
+  // Figma: name row 13 (caps) · 4 · sub row 16 → 33, centred in the 40 row
   nameRow: {
+    height: 13,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -115,13 +118,12 @@ const styles = StyleSheet.create({
     borderRadius: 1000,
     backgroundColor: "#64CD75",
   },
-  // Figma: name cap → sub cap 21; RN Medium 18 box 25.2 / Regular 12 box 16.8
-  // → 21 − (25.2 − 13)/2 − (16.8 − 8.6)/2 ≈ 10.8 − 4.1 = 6.8 → pull −1.9
   subRow: {
+    height: 16,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginTop: -1.9,
+    marginTop: 4,
   },
   locGroup: {
     flexDirection: "row",

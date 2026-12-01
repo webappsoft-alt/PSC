@@ -1,24 +1,25 @@
 import { useEffect, useRef } from "react";
-import { Animated, Platform, Pressable, StyleSheet } from "react-native";
+import { Animated, Pressable, StyleSheet } from "react-native";
 
-import { useTheme } from "../contexts/ThemeContext";
 import { COLORS } from "../utils/COLORS";
 
 /**
- * The one toggle used across PSC, drawn to the Figma "Toggle_On/Off"
- * component (e.g. Vision 2285:2185 → instance 2285:2192):
+ * The one toggle used across PSC, drawn to the Figma "Toggle - Switch"
+ * component set (7409:3170 Off / 7409:3174 On):
  *
- *   track 51 × 31, radius 99, on-fill #A19375 (the plan accent)
- *   knob  27 × 27 circle, #FFFFFF, inset 2, effect "Shadows/Knob"
- *
- * It is drawn rather than the platform <Switch> because iOS 26 renders
- * UISwitch 64 × 28 with a capsule knob — 13pt wider than the Figma control
- * — and because Figma shows no on/off (AX) marks on the track.
+ *   track 64 × 28, radius 100, padding 2
+ *     on  #A19375 (every app instance overrides the kit green)
+ *     off rgba(60,60,67,0.30)
+ *   knob  39 × 24 capsule, #FFFFFF, no effect
+ *   AX label (accessibility on/off mark, 21 × 10 frame, y 9):
+ *     on  1 × 10 white bar at x 12
+ *     off 10 × 10 ring, 1pt #B3B3B3 inside stroke, at x 46.5
  */
-const TRACK = { w: 51, h: 31, r: 99 };
-const KNOB = 27;
-const INSET = (TRACK.h - KNOB) / 2; // 2
-const TRAVEL = TRACK.w - KNOB - INSET * 2; // 20
+const TRACK = { w: 64, h: 28, r: 100 };
+const KNOB = { w: 39, h: 24 };
+const INSET = 2;
+const TRAVEL = TRACK.w - KNOB.w - INSET * 2; // 21
+const OFF_TINT = "rgba(60,60,67,0.30)";
 
 const CustomSwitch = ({
   setValue,
@@ -29,10 +30,8 @@ const CustomSwitch = ({
   bgColor,
   disabled,
 }) => {
-  const { isDark } = useTheme();
   const on = !!value;
   const onTint = bgColor || COLORS.buttonColor;
-  const offTint = isDark ? "#39393D" : "#E5E5EA";
 
   const pos = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
@@ -58,11 +57,23 @@ const CustomSwitch = ({
           {
             backgroundColor: pos.interpolate({
               inputRange: [0, 1],
-              outputRange: [offTint, onTint],
+              outputRange: [OFF_TINT, onTint],
             }),
           },
         ]}
       >
+        <Animated.View style={[styles.onMark, { opacity: pos }]} />
+        <Animated.View
+          style={[
+            styles.offMark,
+            {
+              opacity: pos.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 0],
+              }),
+            },
+          ]}
+        />
         <Animated.View
           style={[
             styles.knob,
@@ -90,23 +101,32 @@ const styles = StyleSheet.create({
     width: TRACK.w,
     height: TRACK.h,
     borderRadius: TRACK.r,
-    justifyContent: "center",
+  },
+  onMark: {
+    position: "absolute",
+    left: 12,
+    top: 9,
+    width: 1,
+    height: 10,
+    backgroundColor: COLORS.white,
+  },
+  offMark: {
+    position: "absolute",
+    left: 46.5,
+    top: 9,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: "#B3B3B3",
   },
   knob: {
     position: "absolute",
     left: 0,
-    width: KNOB,
-    height: KNOB,
-    borderRadius: KNOB / 2,
+    top: INSET,
+    width: KNOB.w,
+    height: KNOB.h,
+    borderRadius: 100,
     backgroundColor: COLORS.white,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000000",
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.15,
-        shadowRadius: 8,
-      },
-      android: { elevation: 2 },
-    }),
   },
 });

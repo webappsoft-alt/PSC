@@ -17,6 +17,8 @@ import {
 import FastImage from "react-native-fast-image";
 
 import CustomModal from "./CustomModal";
+import GlassBackButton from "./GlassBackButton";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BlurView } from "@react-native-community/blur";
 import { Images } from "../assets/images";
@@ -30,6 +32,7 @@ const ImageFast = forwardRef(
       style,
       resizeMode,
       isView,
+      onLongPress,
       loading,
       children,
       onPress,
@@ -41,6 +44,7 @@ const ImageFast = forwardRef(
   ) => {
     const [isImageLoading, setIsImageLoading] = useState(false);
     const [isViewModal, setIsViewModal] = useState(false);
+    const insets = useSafeAreaInsets();
 
     useImperativeHandle(ref, () => ({
       showModal: () => setIsViewModal(true),
@@ -100,6 +104,8 @@ const ImageFast = forwardRef(
       <TouchableOpacity
         hitSlop={hitSlop}
         onPress={isView ? () => setIsViewModal(true) : onPress}
+        onLongPress={onLongPress}
+        delayLongPress={280}
         activeOpacity={0.6}
         disabled={!isView && !onPress}
         style={[
@@ -114,35 +120,15 @@ const ImageFast = forwardRef(
             isVisible={isViewModal}
             onDisable={() => setIsViewModal(false)}
           >
-            <TouchableOpacity
-              activeOpacity={0.6}
-              style={[
-                styles.icon,
-                {
-                  height: 32,
-                  width: 32,
-                  borderRadius: 99,
-                  alignItems: "center",
-                  justifyContent: "center",
-                },
-              ]}
-              onPress={() => setIsViewModal(false)}
-            >
-              <BlurView
-                blurType="light"
-                blurAmount={16}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  borderRadius: 16,
-                }}
+            {/* app close button: Figma Close-Big-Button (40 glass, close 20 @64%) */}
+            <View style={[styles.viewerClose, { top: insets.top + 10 }]}>
+              <GlassBackButton
+                icon="close"
+                iconSize={20}
+                onPress={() => setIsViewModal(false)}
+                accessibilityLabel="Close"
               />
-
-              <Image source={Images.cross} style={{ width: 18, height: 18 }} />
-            </TouchableOpacity>
+            </View>
 
             <FastImage
               onLoadStart={() => setIsImageLoading(true)}
@@ -190,6 +176,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  viewerClose: {
+    position: "absolute",
+    right: 12,
+    zIndex: 999,
   },
   icon: {
     alignSelf: "flex-end",

@@ -1,4 +1,5 @@
 import { BlurView } from "@react-native-community/blur";
+import GlassEffect from "../components/GlassEffect";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useIsFocused } from "@react-navigation/native";
 
@@ -2757,7 +2758,12 @@ const CustomTabBar = ({ state, navigation }) => {
           <BlurView
             style={[StyleSheet.absoluteFillObject, styles.navChrome]}
             blurType={themeMode === "light" ? "light" : "dark"}
-            blurAmount={16}
+            // Figma nav "Overlay+Shadow+OverlayBlur" (7465:9737) is GLASS:
+            // frost 4, no material tint — the rim / depth come from
+            // GlassEffect below
+            blurAmount={4}
+            tintFree
+            overlayColor="transparent"
             reducedTransparencyFallbackColor={
               themeMode === "light" ? "#FFFFFFA3" : "#000000A3"
             }
@@ -2800,6 +2806,11 @@ const CustomTabBar = ({ state, navigation }) => {
                 },
               ]}
             />
+          )}
+          {!NATIVE_GLASS && (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, styles.navChrome]}>
+              <GlassEffect borderRadius={NAV_BAR_HEIGHT / 2} />
+            </View>
           )}
           {/* sliding active chip (Viral SlidingTabIndicator) */}
           <View

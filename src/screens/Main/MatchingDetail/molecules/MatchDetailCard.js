@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import GlassBackButton from "../../../../components/GlassBackButton";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -219,16 +220,13 @@ const MatchDetailCard = ({ isCross, item, scrollY }) => {
               </View>
 
               {isCross ? (
-                <TouchableOpacity
+                <GlassBackButton
+                  icon="close"
+                  size={32}
+                  iconSize={16}
                   onPress={() => navigation.goBack()}
-                  style={styles.crossBtn}
-                >
-                  <Blur />
-                  <Image
-                    source={Images.cross}
-                    style={{ height: 20, width: 20 }}
-                  />
-                </TouchableOpacity>
+                  accessibilityLabel="Close"
+                />
               ) : (
                 <View style={styles.bg}>
                   <CustomText

@@ -4,7 +4,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import moment from "moment";
-import { useCallback, useEffect, useRef, useState, memo } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, memo } from "react";
 import {
   Animated,
   Dimensions,
@@ -38,9 +38,11 @@ import MediaGrid from "./molecules/MediaGrid";
 import CareerTab from "./molecules/CareerTab";
 import ProfileCard, { getProfileCardLayout } from "./molecules/ProfileCard";
 import ProfileHeader from "./molecules/ProfileHeader";
-import ProfileCompactHeader, { ProfileSortRow, TabFade } from "./molecules/ProfileCompactHeader";
+import ProfileCompactHeader, { ProfileSortRow } from "./molecules/ProfileCompactHeader";
 import PostsGrid from "./molecules/PostsGrid";
 import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
+import useProfileTabPager, { ProfileTabPage } from "./molecules/useProfileTabPager";
+import { GestureDetector } from "react-native-gesture-handler";
 import StoreTab from "./molecules/StoreTab";
 import { isProAccount } from "../../../utils/political";
 import { getProfile } from "../../../utils/constants";
@@ -78,7 +80,13 @@ const Profile = ({ isFocusedPage }) => {
   const { colors } = useTheme();
   const userData = useSelector((state) => state.users.userData);
 
-  const [tab, setTab] = useState(0);
+  const [tab, setTabNow] = useState(0);
+  // a tab switch renders a whole new list: let the tab bar animate first and
+  // build the content as a transition, so the switch never freezes the
+  // screen (client recording, Dec 1: "it is going to stuck there")
+  const setTab = useCallback((t) => {
+    startTransition(() => setTabNow(t));
+  }, []);
   // compact header sort row: "recent" | "popular", layout "list" | "grid"
   const [sortKey, setSortKey] = useState("recent");
   const [postLayout, setPostLayout] = useState("list");
@@ -95,8 +103,12 @@ const Profile = ({ isFocusedPage }) => {
   const [mediaDeleteHandler, setMediaDeleteHandler] = useState(null);
   const [viewablePostId, setViewablePostId] = useState(null);
   const [loadedTabs, setLoadedTabs] = useState([]);
+  // last fetched list per tab: the neighbour page shows it while the content
+  // is swiped, and a switch back shows it at once (not the previous tab's)
+  const postsCache = useRef({});
+  const tabRef = useRef(0);
 
-  const { setIsTabBarVisible, reportPageEdges } = useTabBarActions();
+  const { setIsTabBarVisible, reportPageEdges, setPagerScrollEnabled } = useTabBarActions();
   const dispatch = useDispatch();
   const scrollY = useRef(new Animated.Value(0)).current;
   const lastContentOffset = useRef(0);
@@ -149,6 +161,18 @@ const Profile = ({ isFocusedPage }) => {
   // from its sticky header) → the compact header animates on the UI thread
   const [stickyScroll, setStickyScroll] = useState(null);
   const compact = useCompactProfileHeader(stickyScroll);
+  tabRef.current = tab;
+
+  const tabNames = isProAccount(userData) ? [...OWN_TABS, STORE_TAB_NAME] : OWN_TABS;
+  // client (Dec 1): the tab content swipes between tabs, and the tab bars
+  // follow it (Viral's profile)
+  const pager = useProfileTabPager({
+    count: tabNames.length,
+    tab,
+    pageWidth: Dimensions.get("window").width,
+    onChangeTab: setTab,
+    setPagerScrollEnabled,
+  });
 
   const onScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -164,6 +188,8 @@ const Profile = ({ isFocusedPage }) => {
     try {
       if (isRefreshing) {
         setRefreshing(true);
+      } else if (postsCache.current[tab]) {
+        setPosts(postsCache.current[tab]);
       } else if (!loadedTabs.includes(tab)) {
         setPosts([]);
         setLoading(true);
@@ -214,7 +240,9 @@ const Profile = ({ isFocusedPage }) => {
             isMediaTab: true,
           }));
         }
-        setPosts(resultData);
+        postsCache.current[tab] = resultData;
+        // a slow answer for a tab I already left must not replace this one
+        if (tabRef.current === tab) setPosts(resultData);
       } else {
         setError("Failed to fetch posts");
       }
@@ -254,12 +282,12 @@ const Profile = ({ isFocusedPage }) => {
     return `${(count / 1000000).toFixed(1)}M`;
   }, []);
 
-  const renderListEmpty = () => {
-    if (loading || !loadedTabs.includes(tab)) return null; // loading/skeleton is handled in the main render block
+  const renderListEmpty = (t = tab) => {
+    if (t === tab && (loading || !loadedTabs.includes(tab))) return null; // loading/skeleton is handled in the main render block
 
-    if (error) return <TabEmptyState tabKey={OWN_TABS[tab]} text={error} />;
+    if (t === tab && error) return <TabEmptyState tabKey={OWN_TABS[t]} text={error} />;
 
-    return <TabEmptyState tabKey={OWN_TABS[tab]} />;
+    return <TabEmptyState tabKey={OWN_TABS[t]} />;
   };
 
   const deletePost = async (postId) => {
@@ -297,6 +325,17 @@ const Profile = ({ isFocusedPage }) => {
       setViewablePostId(firstViewable.item?._id);
     }
   }).current;
+
+  // one stable handler per tab; only the tab on screen picks the playing post
+  const viewableHandlers = useRef({});
+  const viewableFor = (t) => {
+    if (!viewableHandlers.current[t]) {
+      viewableHandlers.current[t] = (info) => {
+        if (tabRef.current === t) onViewableItemsChanged(info);
+      };
+    }
+    return viewableHandlers.current[t];
+  };
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 50, // Emit when 50% of the post is visible
@@ -351,6 +390,10 @@ const Profile = ({ isFocusedPage }) => {
       if (response?.data?.success) {
         ToastMessage("Post hidden successfully", "success");
         setPosts((prev) => prev.filter((p) => p._id !== postId));
+        const c = postsCache.current;
+        Object.keys(c).forEach((k) => {
+          c[k] = c[k].filter((p) => p._id !== postId);
+        });
       }
     } catch (e) {
       console.log("hidePost error", e);
@@ -363,6 +406,10 @@ const Profile = ({ isFocusedPage }) => {
       if (response?.data?.success) {
         ToastMessage("User posts hidden successfully", "success");
         setPosts((prev) => prev.filter((p) => p.author?._id !== authorId));
+        const c = postsCache.current;
+        Object.keys(c).forEach((k) => {
+          c[k] = c[k].filter((p) => p.author?._id !== authorId);
+        });
       }
     } catch (e) {
       console.log("hideUserPosts error", e);
@@ -386,6 +433,98 @@ const Profile = ({ isFocusedPage }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [viewablePostId, pageActive, formatCount, openComments, hidePost, hideUserPosts],
   );
+  // the swiped-in neighbour's posts: same cards, nothing plays
+  const renderIdleItem = useCallback(
+    ({ item }) => (
+      <FeedPostItem
+        post={item}
+        shouldPlay={false}
+        formatCount={formatCount}
+        onOpenComments={openComments}
+        onDeletePress={deletePost}
+        onEditPress={handleEditPost}
+        onHidePost={hidePost}
+        onHideUserPosts={hideUserPosts}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [formatCount, openComments, hidePost, hideUserPosts],
+  );
+
+  // one tab's content: the active tab from the live state, the neighbour
+  // (mounted only while swiping / sliding) from its last fetched list
+  const renderTabBody = (t, active) => {
+    const data = active ? posts : postsCache.current[t];
+    const pending = active ? loading || !loadedTabs.includes(t) : !data;
+    const skeleton = (
+      <View style={{ flex: 1 }}>
+        {[1, 2, 3].map((_, index) => (
+          <PostCardSkeleton key={index} />
+        ))}
+      </View>
+    );
+    return (
+      <>
+        {SORTABLE_TABS.includes(t) && (
+          // the compact scrolled header carries its own sort row, so this
+          // one fades out with the text tabs — "Most Recent" never twice
+          <Animated.View
+            style={{ opacity: compact.anim ? compact.anim.textTabsOpacity : 1 }}
+          >
+            <ProfileSortRow
+              sortKey={sortKey}
+              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
+              layout={postLayout}
+              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
+            />
+          </Animated.View>
+        )}
+        {t === OWN_TABS.length ? (
+          <StoreTab userId={userData?._id} viewingSelf />
+        ) : t === CAREER_TAB ? (
+          <CareerTab userId={userData?._id} isOwner viewerId={userData?._id} />
+        ) : t === MEDIA_TAB ? (
+          !active && !data ? (
+            skeleton
+          ) : (
+            <MediaGrid
+              mediaData={data || []}
+              onDeletePress={handleDeleteSelectedPosts}
+              marginBottom={80}
+              onEditModeChange={(editMode) => active && setIsMediaEditMode(editMode)}
+              onSelectionChange={(selectedItems, deleteHandler) => {
+                if (!active) return;
+                setMediaSelectedCount(selectedItems.length);
+                setMediaDeleteHandler(() => deleteHandler);
+              }}
+            />
+          )
+        ) : pending ? (
+          skeleton
+        ) : postLayout === "grid" && LIST_TABS.includes(t) ? (
+          <PostsGrid posts={data} ListEmptyComponent={renderListEmpty(t)} />
+        ) : (
+          <FlatList
+            data={data}
+            renderItem={active ? renderItem : renderIdleItem}
+            keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
+            scrollEnabled={false}
+            ListEmptyComponent={renderListEmpty(t)}
+            contentContainerStyle={{ paddingBottom: 100 }}
+            removeClippedSubviews={true}
+            maxToRenderPerBatch={5}
+            updateCellsBatchingPeriod={50}
+            initialNumToRender={5}
+            windowSize={10}
+            // FlatList can't take these on/off once mounted (a neighbour page
+            // becomes the active one): always set, ignored while inactive
+            viewabilityConfig={viewabilityConfig}
+            onViewableItemsChanged={viewableFor(t)}
+          />
+        )}
+      </>
+    );
+  };
 
   const accent = getProfileAccent(userData);
   const cardLayout = getProfileCardLayout(userData, false);
@@ -428,17 +567,26 @@ const Profile = ({ isFocusedPage }) => {
                   : userData?.profile?.cover
               }
             />
+            {/* client (Dec 1): the 2pt divider under the header stays put
+                (it used to scroll and show through the header behind the
+                text); it fades out over the first 16pt of scroll, as the
+                header's blur comes in */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.sectionGap,
+                stickyScroll && {
+                  opacity: stickyScroll.interpolate({ inputRange: [0, 16], outputRange: [1, 0], extrapolate: "clamp" }),
+                },
+              ]}
+            />
           </>
         )}
       >
         <View onLayout={compact.onCardLayout}>
-        {/* Figma: sections sit 2pt apart on #262626 — part of the scrolling
-            content (it drew a hard line across the blurred posts while it
-            sat in the floating header) */}
-        <View style={styles.sectionGap} />
         <ProfileCard
           tab={tab}
-          setTab={setTab}
+          setTab={pager.slideToTab}
           name={`${userData?.firstName} ${userData?.lastName}`}
           jobTitle={userData?.occupation?.jobTitle}
           company={userData?.occupation?.company}
@@ -469,23 +617,25 @@ const Profile = ({ isFocusedPage }) => {
             rounded
             tab={tab}
             oval
-            setTab={setTab}
-            tabNames={isProAccount(userData) ? [...OWN_TABS, STORE_TAB_NAME] : OWN_TABS}
-            paddingHorizontal={14}
+            setTab={pager.slideToTab}
+            tabNames={tabNames}
+            // Figma Profile-Premium+ tabs: 32 r100 pad 0/12, gap 6, GLASS;
+            // idle #121212 64%, active accent 8%; label Medium 14 / −0.5px accent
+            glass
+            paddingHorizontal={12}
             height={32}
-            borderWidth={1}
-            borderColor={accentA(accent, 0.04)}
-            activeBorderColor={"transparent"}
+            borderWidth={0}
             activeColor={accentA(accent, 0.08)}
-            ovalBg={accentA(accent, 0)}
+            ovalBg={"rgba(18, 18, 18, 0.64)"}
             textColor={accentA(accent, 1)}
-            textFontSize={16}
+            textFontSize={14}
             textLetterSpacing={-0.5}
           />
         </Animated.View>
 
         {/* at least a screen tall: switching to a short tab while the compact
             header is showing keeps the page pinned instead of jumping up */}
+        <GestureDetector gesture={pager.panGesture}>
         <View style={{ minHeight: Dimensions.get("window").height }}>
         <View style={styles.sectionGap} />
         <TouchableOpacity
@@ -515,64 +665,22 @@ const Profile = ({ isFocusedPage }) => {
 
         <FinalizeProfile />
 
-        {SORTABLE_TABS.includes(tab) && (
-          // the compact scrolled header carries its own sort row, so this
-          // one fades out with the text tabs — "Most Recent" never twice
-          <Animated.View
-            style={{ opacity: compact.anim ? compact.anim.textTabsOpacity : 1 }}
-          >
-            <ProfileSortRow
-              sortKey={sortKey}
-              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
-              layout={postLayout}
-              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
-            />
-          </Animated.View>
-        )}
-
-        <TabFade key={`tab-${tab}-${postLayout}`}>
-        {tab === OWN_TABS.length ? (
-          <StoreTab userId={userData?._id} viewingSelf />
-        ) : tab === CAREER_TAB ? (
-          <CareerTab userId={userData?._id} isOwner viewerId={userData?._id} />
-        ) : tab === MEDIA_TAB ? (
-          <MediaGrid
-            mediaData={posts}
-            onDeletePress={handleDeleteSelectedPosts}
-            marginBottom={80}
-            onEditModeChange={(editMode) => setIsMediaEditMode(editMode)}
-            onSelectionChange={(selectedItems, deleteHandler) => {
-              setMediaSelectedCount(selectedItems.length);
-              setMediaDeleteHandler(() => deleteHandler);
-            }}
-          />
-        ) : loading || !loadedTabs.includes(tab) ? (
-          <View style={{ flex: 1 }}>
-            {[1, 2, 3].map((_, index) => (
-              <PostCardSkeleton key={index} />
-            ))}
-          </View>
-        ) : postLayout === "grid" && LIST_TABS.includes(tab) ? (
-          <PostsGrid posts={posts} ListEmptyComponent={renderListEmpty()} />
-        ) : (
-          <FlatList
-            data={posts}
-            renderItem={renderItem}
-            keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
-            scrollEnabled={false}
-            ListEmptyComponent={renderListEmpty}
-            contentContainerStyle={{ paddingBottom: 100 }}
-            removeClippedSubviews={true}
-            maxToRenderPerBatch={5}
-            updateCellsBatchingPeriod={50}
-            initialNumToRender={5}
-            windowSize={10}
-            viewabilityConfig={viewabilityConfig}
-            onViewableItemsChanged={onViewableItemsChanged}
-          />
-        )}
-        </TabFade>
+        <View style={styles.pagerFrame}>
+          {pager.mounted.map((t) => (
+            <ProfileTabPage
+              key={t}
+              index={t}
+              isActive={t === tab}
+              restIndex={pager.restIndex}
+              dragX={pager.dragX}
+              width={pager.width}
+            >
+              {renderTabBody(t, t === tab)}
+            </ProfileTabPage>
+          ))}
         </View>
+        </View>
+        </GestureDetector>
 
         <DelImagesModal
           isVisible={showDelModal}
@@ -608,9 +716,11 @@ const Profile = ({ isFocusedPage }) => {
         isOwn
         anim={compact.anim}
         interactive={compact.interactive}
-        tabNames={isProAccount(userData) ? [...OWN_TABS, STORE_TAB_NAME] : OWN_TABS}
+        tabNames={tabNames}
         tab={tab}
-        onTab={setTab}
+        onTab={pager.slideToTab}
+        position={pager.position}
+        setPagerScrollEnabled={setPagerScrollEnabled}
         showSort={SORTABLE_TABS.includes(tab)}
         sortKey={sortKey}
         onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
@@ -663,4 +773,6 @@ const styles = StyleSheet.create({
   },
   forwardIcon: { width: 20, height: 20 },
   sectionGap: { height: 2, backgroundColor: COLORS.authHeader },
+  // the swiped pages slide side by side; the neighbour is clipped here
+  pagerFrame: { overflow: "hidden" },
 });

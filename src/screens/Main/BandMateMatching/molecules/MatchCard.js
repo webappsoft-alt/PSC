@@ -967,9 +967,12 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
           <View style={styles.chipsRow}>
             {industries.map((item, index) => (
               <View key={`${item}-${index}`} style={styles.chip}>
+                {/* Figma New-Home (7465:9653): #121212 64% + 1pt white 4%
+                    inside + GLASS */}
                 <GlassFill
                   borderRadius={16}
-                  fill="rgba(255, 255, 255, 0.16)"
+                  fill="rgba(18, 18, 18, 0.64)"
+                  glass
                 />
                 <CustomText
                   label={item}
@@ -1078,7 +1081,8 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
             />
           </View>
           <View style={styles.scoreBadge}>
-            <GlassFill fill="rgba(255, 255, 255, 0.16)" />
+            {/* Figma New-Home (7465:9705): white 4% + 1pt white 16% + GLASS */}
+            <GlassFill fill="rgba(255, 255, 255, 0.04)" glass />
             <CustomText
               label={`${profile?.compatibilityScore || 0}%`}
               fontSize={14}
@@ -1412,7 +1416,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
+    borderColor: "rgba(255, 255, 255, 0.04)",
     alignItems: "center",
     justifyContent: "center",
   },

@@ -492,7 +492,7 @@ const CreateJob = ({ route }) => {
               <View style={styles.section}>
                 <Title label="Time Period" />
                 <View style={styles.segmented}>
-                  <GlassFill borderRadius={100} />
+                  <GlassFill borderRadius={100} glass />
                   {[
                     ["Undetermined", false],
                     ["Determined", true],

@@ -82,7 +82,7 @@ const SelectPickupOnMap = () => {
       </View>
 
       {/* header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.background }]}>
         <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.goBack()} style={styles.search}>
           <GlassSurface />
           <Icons family="MaterialSymbolsRounded" name="search" size={24} color={tint(0.64)} />

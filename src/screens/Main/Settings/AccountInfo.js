@@ -1159,7 +1159,6 @@ const AccountInfo = () => {
                   isLoading || uploadingUserImage || uploadingFriendImage
                 }
                 disabled={uploadingUserImage || uploadingFriendImage}
-                indicatorColor={colors.background}
                 isBottom
               />
             </View>

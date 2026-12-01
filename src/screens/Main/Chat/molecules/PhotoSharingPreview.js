@@ -16,7 +16,7 @@ import Video from "react-native-video";
 import fonts from "../../../../assets/fonts";
 import Blur from "../../../../components/Blur";
 import CustomText from "../../../../components/CustomText";
-import GlassBackButton from "../../../../components/GlassBackButton";
+import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 import Svg, { Path } from "react-native-svg";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
@@ -66,15 +66,12 @@ const PhotoSharingPreview = ({ media, onCancel, onSend, onReplace }) => {
         )}
 
         {/* header */}
-        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <Blur blurType="dark" blurAmount={32} borderRadius={0.01} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(18, 18, 18, 0.64)" }]} />
           <View style={styles.headerRow}>
-            <GlassBackButton
-              onPress={onCancel}
-              fill="rgba(18, 18, 18, 0.08)"
-              iconSize={20}
-            />
+            {/* Figma Photo-sharing-preview: Back-button 40, white 4% + GLASS */}
+            <GlassBackButton onPress={onCancel} iconSize={20} />
             <CustomText label="Cancel" fontSize={32} fontFamily={fonts.medium} letterSpacing={-0.64} color="#FFFFFF" onPress={onCancel} />
           </View>
         </View>
@@ -84,7 +81,8 @@ const PhotoSharingPreview = ({ media, onCancel, onSend, onReplace }) => {
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 34) }]}>
             <LinearGradient pointerEvents="none" colors={["rgba(18, 18, 18, 0)", "#121212"]} style={StyleSheet.absoluteFill} />
             <TouchableOpacity activeOpacity={0.7} onPress={pickAnother} style={styles.add}>
-              <Blur blurType="dark" blurAmount={32} borderRadius={24} />
+              {/* Figma 2352:5080: 48, white 4% + GLASS */}
+              <GlassSurface />
               {/* Figma: Material "replay" (counter-clockwise), exact vector */}
               <Svg width={24} height={24} viewBox="0 0 24 24">
                 <Path
@@ -94,17 +92,18 @@ const PhotoSharingPreview = ({ media, onCancel, onSend, onReplace }) => {
               </Svg>
             </TouchableOpacity>
             <View style={styles.input}>
-              <Blur blurType="dark" blurAmount={32} borderRadius={24} />
+              {/* Figma 2352:5088: 48, white 4% + 1pt white 4% inside + GLASS */}
+              <GlassSurface />
               <TextInput
                 value={caption}
                 onChangeText={setCaption}
                 placeholder="Type message"
-                placeholderTextColor="rgba(255, 255, 255, 0.48)"
+                placeholderTextColor="rgba(255, 255, 255, 0.64)"
                 selectionColor="#A19375"
                 style={styles.textInput}
               />
               <TouchableOpacity activeOpacity={0.7} onPress={() => onSend?.(media, caption.trim())} hitSlop={8}>
-                <Icons family="MaterialSymbolsRounded" name="send" size={24} color="rgba(255, 255, 255, 0.48)" />
+                <Icons family="MaterialSymbolsRounded" name="send" size={24} color="rgba(255, 255, 255, 0.64)" />
               </TouchableOpacity>
             </View>
           </View>
@@ -154,7 +153,6 @@ const styles = StyleSheet.create({
     height: 48,
     // half the height: iOS draws a blur with a bigger radius as an oval
     borderRadius: 24,
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -163,7 +161,6 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.04)",
     paddingLeft: 16,

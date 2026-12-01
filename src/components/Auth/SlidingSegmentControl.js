@@ -21,6 +21,7 @@ import Animated, {
 
 import fonts from "../../assets/fonts";
 import { SlidingTabIndicator } from "./SlidingTabIndicator";
+import { GlassSurface } from "../GlassBackButton";
 
 const TAB_SPRING = { damping: 22, stiffness: 380, mass: 0.5 };
 
@@ -115,13 +116,16 @@ function SegmentLabels({
   );
 }
 
-function useSegmentProgress(items, selectedKey, onChange) {
+function useSegmentProgress(items, selectedKey, onChange, externalProgress) {
   const count = items.length;
   const index = Math.max(
     0,
     items.findIndex((item) => item.key === selectedKey),
   );
-  const progress = useSharedValue(index);
+  const ownProgress = useSharedValue(index);
+  // a caller can share the pill's position with its content pager
+  // (SwipeTabPages), so dragging the content drags the pill too
+  const progress = externalProgress || ownProgress;
   const startIndex = useSharedValue(index);
   const trackW = useSharedValue(0);
   const pageW = useSharedValue(0);
@@ -178,9 +182,10 @@ export function SlidingSegmentControl({
   style,
   labelStyle,
   activeLabelStyle,
+  progress: externalProgress,
 }) {
   const { count, index, progress, startIndex, trackW, snapTo, swipeEnabled } =
-    useSegmentProgress(items, selectedKey, onChange);
+    useSegmentProgress(items, selectedKey, onChange, externalProgress);
 
   const tabDrag = Gesture.Pan()
     .enabled(swipeEnabled)
@@ -223,11 +228,12 @@ export function SlidingSegmentControl({
             height,
             padding,
             gap,
-            backgroundColor: trackColor,
           },
           style,
         ]}
       >
+        {/* client: every toggle tab is liquid glass (Figma GLASS) */}
+        <GlassSurface fill={trackColor} />
         <SlidingTabIndicator
           count={count}
           progress={progress}
@@ -361,11 +367,12 @@ export function SlidingSegmentPager({
               height,
               padding,
               gap,
-              backgroundColor: trackColor,
-            },
+              },
             style,
           ]}
         >
+        {/* client: every toggle tab is liquid glass (Figma GLASS) */}
+        <GlassSurface fill={trackColor} />
           <SlidingTabIndicator
             count={count}
             progress={progress}

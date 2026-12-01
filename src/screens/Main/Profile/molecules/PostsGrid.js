@@ -3,6 +3,7 @@ import { Dimensions, StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import { RichCaptionText, renderRichText } from "../../../../components/RichCaption";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 
@@ -45,13 +46,19 @@ const PostsGrid = ({ posts = [], ListEmptyComponent = null }) => {
               <ImageFast source={{ uri: c.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
             ) : (
               <View style={styles.textTile}>
-                <CustomText
-                  label={c.text || " "}
+                {/* caption effects drawn, not the raw markers */}
+                <RichCaptionText
+                  text={c.text || " "}
                   fontSize={12}
                   letterSpacing={-0.48}
-                  fontFamily={fonts.regular}
                   color="rgba(255, 255, 255, 0.64)"
                   numberOfLines={5}
+                  animate={false}
+                  render={(t) =>
+                    renderRichText(t, {
+                      textStyle: { fontSize: 12, letterSpacing: -0.48, fontFamily: fonts.regular, color: "rgba(255, 255, 255, 0.64)" },
+                    })
+                  }
                 />
               </View>
             )}
