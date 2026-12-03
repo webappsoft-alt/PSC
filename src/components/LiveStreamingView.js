@@ -1834,17 +1834,14 @@ const MeetingView = ({
                 fontSize={24}
                 color={isDark ? COLORS.white : colors.text}
               />
-              <TouchableOpacity
+              {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+              <GlassBackButton
+                icon="close"
+                size={32}
+                iconSize={16}
                 onPress={handleCancelEndStream}
-                style={[styles.endConfirmClose, { backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(18, 18, 18, 0.06)" }]}
-              >
-                <Icons
-                  name="close"
-                  family="Ionicons"
-                  color={isDark ? COLORS.gray64 : colors.textSecondary}
-                  size={16}
-                />
-              </TouchableOpacity>
+                accessibilityLabel="Close"
+              />
             </View>
             <CustomText
               label="Lives ends automatically after 45mins."

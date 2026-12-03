@@ -19,6 +19,8 @@ import EmptyState from "./EmptyState";
 import Icons from "./Icons";
 
 import FlagImage from "./FlagImage";
+import GlassBackButton from "./GlassBackButton";
+import SearchInput from "./SearchInput";
 const { height } = Dimensions.get("window");
 
 const CountryBottomSheet = ({
@@ -112,20 +114,22 @@ const CountryBottomSheet = ({
                   fontFamily={fonts.semiBold}
                   lineHeight={20 * 1.4}
                 />
-                <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-                  <Icons
-                    name="close"
-                    family="Ionicons"
-                    size={24}
-                    color="#000"
-                  />
-                </TouchableOpacity>
+                {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+                <GlassBackButton
+                  icon="close"
+                  size={32}
+                  iconSize={16}
+                  onPress={onClose}
+                  accessibilityLabel="Close"
+                />
               </View>
 
-              <CustomInput
+              {/* Figma Search-bar: 40 pill, white 4% + GLASS */}
+              <SearchInput
                 placeholder="Search country..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                marginBottom={8}
               />
 
               <ScrollView style={{ gap: 16, minHeight: 400 }}>

@@ -30,6 +30,7 @@ import ScheduleMeeting from "../screens/Main/Chat/meeting/ScheduleMeeting";
 import Meetings from "../screens/Main/Chat/meeting/Meetings";
 import ConversationSettings from "../screens/Main/Chat/ConversationSettings";
 import ReportChat from "../screens/Main/Chat/ReportChat";
+import ReviewSent from "../screens/Main/Moderation/ReviewSent";
 import DisappearingMessages from "../screens/Main/Chat/DisappearingMessages";
 import ChatTheme from "../screens/Main/Chat/ChatTheme";
 import SelectLocation from "../screens/Main/Chat/meeting/SelectLocation";
@@ -73,6 +74,7 @@ import JobOffer from "../screens/Main/Jobs/JobOffer";
 import JobCandidate from "../screens/Main/Jobs/JobCandidate";
 import RequestsScreen from "../screens/Main/Profile/RequestsScreen.js";
 import CompanyPeople from "../screens/Main/Profile/CompanyPeople";
+import Affiliates from "../screens/Main/Profile/Affiliates";
 import FinancialReports from "../screens/Main/Profile/FinancialReports";
 import InteractionHistory from "../screens/Main/Profile/InteractionHistory";
 import UserProfile from "../screens/Main/Profile/UserProfile";
@@ -81,6 +83,7 @@ import Friends from "../screens/Main/PublishPost/molecules/Friends.js";
 import SampleScreen from "../screens/Main/SampleScreens/SampleScreen.js";
 import SearchScreen from "../screens/Main/SearchScreen";
 import PostFilter from "../screens/Main/SearchScreen/PostFilter.js";
+import StockDetail from "../screens/Main/SearchScreen/StockDetail.js";
 import Settings from "../screens/Main/Settings";
 import DataUsage from "../screens/Main/Settings/AccessibilityPreferences/DataUsage.js";
 import MyDocuments from "../screens/Main/Settings/Documents/MyDocuments.js";
@@ -252,6 +255,7 @@ const MainStack = () => {
           component={ConversationSettings}
         />
         <Stack.Screen name="ReportChat" component={ReportChat} />
+        <Stack.Screen name="ReviewSent" component={ReviewSent} />
         <Stack.Screen name="DisappearingMessages" component={DisappearingMessages} />
         <Stack.Screen name="ChatTheme" component={ChatTheme} />
         <Stack.Screen name="SelectLocation" component={SelectLocation} />
@@ -265,6 +269,7 @@ const MainStack = () => {
         <Stack.Screen name="CommentScreen" component={CommentScreen} />
         <Stack.Screen name="UserProfile" component={UserProfile} />
         <Stack.Screen name="CompanyPeople" component={CompanyPeople} />
+        <Stack.Screen name="Affiliates" component={Affiliates} />
         <Stack.Screen name="FinancialReports" component={FinancialReports} />
         <Stack.Screen name="InteractionHistory" component={InteractionHistory} />
         <Stack.Screen name="DetailPage" component={DetailPage} />
@@ -398,6 +403,8 @@ const MainStack = () => {
         <Stack.Screen name="MyDocuments" component={MyDocuments} />
         <Stack.Screen name="JobApply" component={JobApply} />
         <Stack.Screen name="PostFilter" component={PostFilter} />
+        {/* Figma Search-Stock-Detail — a company of the Search ticker strip */}
+        <Stack.Screen name="StockDetail" component={StockDetail} />
         <Stack.Screen name="RequestsScreen" component={RequestsScreen} />
 
         {/* audio screen */}

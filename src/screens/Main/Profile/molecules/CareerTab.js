@@ -123,7 +123,7 @@ const VerifiedRow = ({ verifiedBy = [] }) => {
 
 // `variant="candidate"`: Figma job candidate profile (8265:8152) — no circle,
 // description Medium 14 −4%, verified row shown
-export const Item = ({ logo, title, subtitle, dateRange, duration, location, description, verifiedBy, isOwner, editing, verified, onCircle, variant }) => {
+export const Item = ({ logo, title, subtitle, dateRange, duration, location, description, verifiedBy, isOwner, editing, verified, onCircle, variant, affiliation }) => {
   const candidate = variant === "candidate";
   const ownText = isOwner || candidate;
   return (
@@ -131,6 +131,23 @@ export const Item = ({ logo, title, subtitle, dateRange, duration, location, des
     <LogoBox uri={logo} name={subtitle} size={32} radius={0} />
     <View style={[styles.itemColumn, (isOwner && !editing) || candidate ? null : styles.itemColumnNarrow]}>
       <View style={styles.infoBlock}>
+        {/* Figma Profile-Premium+ (8873:7484 / 8873:7478): the employer
+            approved this job — current job "Verified Affiliation" (icon
+            100 %), past job "Verified by Employer" (icon 64 %) */}
+        {!!affiliation && (
+          <View style={styles.affiliationRow}>
+            <Icons family={MSF} name="verified_user" size={12} color={affiliation === "current" ? "#FFFFFF" : "rgba(255, 255, 255, 0.64)"} />
+            <CustomText
+              label={affiliation === "current" ? "Verified Affiliation" : "Verified by Employer"}
+              fontSize={12}
+              letterSpacing={-0.24}
+              fontFamily={fonts.regular}
+              color={WHITE_48}
+              marginTop={-X(12)}
+              marginBottom={-X(12)}
+            />
+          </View>
+        )}
         <CustomText label={title} {...TEXT_14} color="#FFFFFF" marginTop={-X(14)} marginBottom={-X(14)} />
         <CustomText
           label={subtitle}
@@ -280,6 +297,7 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
       location={e.location}
       description={e.description}
       verifiedBy={e.verifiedBy}
+      affiliation={e.employerStatus === "approved" ? (e.current ? "current" : "past") : null}
       isOwner={isOwner}
       editing={editing[key]}
       verified={isVerified(e)}
@@ -401,6 +419,7 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
 export default CareerTab;
 
 const styles = StyleSheet.create({
+  affiliationRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   container: { backgroundColor: "#121212", paddingBottom: 100 },
   empty: { height: 200 },
   grow: { flex: 1 },

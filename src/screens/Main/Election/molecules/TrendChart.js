@@ -1,11 +1,18 @@
 import moment from "moment";
-import { memo, useCallback, useMemo, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { BlurView } from "@react-native-community/blur";
+import Reanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import useMorph from "../../../../components/charts/useMorph";
 import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 import { GREY_LINE, ScrubDefs, ScrubMarker } from "../../../../components/charts/ScrubDecor";
 import { rangeXFormat } from "../../../../components/charts/timeRanges";
 import fonts from "../../../../assets/fonts";
-import { EL, Fit, GlassFill, Txt, colorOf } from "./electionLayout";
+import { EL, Fit, Txt, colorOf } from "./electionLayout";
 import CustomText from "../../../../components/CustomText";
 import EmptyState from "../../../../components/EmptyState";
 import { fitLine } from "../../TvShow/molecules/showsLayout";
@@ -40,33 +47,83 @@ const X_LABEL_BOX = 48; // wide enough for "HH:mm" / "D MMM", centred on the Fig
 
 const niceMax = (v) => Math.max(10, Math.ceil((Number(v) || 0) / 10) * 10);
 
-/** cardinal spline through the points → cubic béziers, clamped to the plot */
-const smoothPath = (pts) => {
-  if (!pts.length) return "";
-  if (pts.length === 1) return `M${pts[0].x} ${pts[0].y}`;
+const xFormat = (range) => rangeXFormat(range);
+
+/*
+ * Range change = morph (client: "date range animation as on X"): every
+ * series is resampled to NS points, and each of the 4 slots eases from the
+ * line on screen to the new one. Cardinal spline (k 0.2) clamped to the plot.
+ */
+const NS = 48;
+const FLAT = new Array(NS).fill(Y_BOTTOM);
+const resample = (ys) => {
+  if (!ys.length) return FLAT;
+  const out = new Array(NS);
+  for (let i = 0; i < NS; i++) {
+    const pos = (i / (NS - 1)) * (ys.length - 1);
+    const a = Math.floor(pos);
+    const b = Math.min(ys.length - 1, a + 1);
+    out[i] = ys[a] + (ys[b] - ys[a]) * (pos - a);
+  }
+  return out;
+};
+const splineW = (ys, plotW) => {
   const k = 0.2;
+  const xs = (i) => (i / (NS - 1)) * plotW;
   const clampY = (y) => Math.min(PLOT_BOTTOM, Math.max(PLOT_TOP, y));
-  let d = `M${pts[0].x} ${pts[0].y}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] || p2;
-    const c1x = p1.x + (p2.x - p0.x) * k;
-    const c1y = clampY(p1.y + (p2.y - p0.y) * k);
-    const c2x = p2.x - (p3.x - p1.x) * k;
-    const c2y = clampY(p2.y - (p3.y - p1.y) * k);
-    d += ` C${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
+  let d = `M0 ${ys[0].toFixed(1)}`;
+  for (let i = 0; i < NS - 1; i++) {
+    const i0 = Math.max(0, i - 1);
+    const i3 = Math.min(NS - 1, i + 2);
+    const c1x = xs(i) + (xs(i + 1) - xs(i0)) * k;
+    const c1y = clampY(ys[i] + (ys[i + 1] - ys[i0]) * k);
+    const c2x = xs(i + 1) - (xs(i3) - xs(i)) * k;
+    const c2y = clampY(ys[i + 1] - (ys[i3] - ys[i]) * k);
+    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${xs(i + 1).toFixed(1)} ${ys[i + 1].toFixed(1)}`;
   }
   return d;
 };
-
-const xFormat = (range) => rangeXFormat(range);
+/**
+ * The 4 series, morphing between ranges with rendered `d` strings
+ * (useMorph). Reanimated animatedProps on SVG paths fell back to their
+ * first, flat frame when the chart re-rendered (scrub) on the new
+ * architecture. memo: a scrub (tip state) doesn't re-render it.
+ */
+const TrendPaths = memo(({ target, colors, plotW }) => {
+  const morphed = useMorph(target);
+  // series count changed (3 ↔ 4): no morph for that frame, never a short array
+  const cur = morphed.length === target.length ? morphed : target;
+  const lines = colors.map((_, i) => splineW(cur.slice(i * NS, (i + 1) * NS), plotW));
+  const areas = lines.map((l) => `${l} L${plotW} ${PLOT_BOTTOM} L0 ${PLOT_BOTTOM} Z`);
+  return (
+    <>
+      {/* coloured up to the finger … (both groups stay mounted; with no
+          finger the future clip is 0 wide) */}
+      <G clipPath="url(#trend-past)">
+        {areas.map((d, i) => (
+          <Path key={`a${i}`} d={d} fill={`url(#g${i})`} />
+        ))}
+        {lines.map((d, i) => (
+          <Path key={`l${i}`} d={d} fill="none" stroke={colors[i]} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </G>
+      {/* … greyscale after it (the "future", client) */}
+      <G clipPath="url(#trend-future)">
+        {areas.map((d, i) => (
+          <Path key={`ga${i}`} d={d} fill="url(#trend-grey-area)" />
+        ))}
+        {lines.map((d, i) => (
+          <Path key={`gl${i}`} d={d} fill="none" stroke={GREY_LINE} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </G>
+    </>
+  );
+});
 
 const lastName = (r) =>
   r?.user?.lastName || String(r?.name || "").split(" ").slice(-1)[0] || r?.shortLabel || "";
 
-const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) => {
+const TrendChart = ({ trend, results, totalVotes, loading }) => {
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState(null);
   const plotW = Math.max(0, width - AXIS_W);
@@ -94,14 +151,24 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
   );
 
   const paths = useMemo(() => {
-    if (!hasData || !plotW) return [];
-    return series.map((s) => {
-      const pts = points.map((p, i) => ({ x: xOf(i), y: yOf(p?.shares?.[s.optionId]) }));
-      const line = smoothPath(pts);
-      const area = `${line} L${plotW} ${PLOT_BOTTOM} L0 ${PLOT_BOTTOM} Z`;
-      return { id: String(s.optionId), color: colorOf(s), line, area };
-    });
-  }, [hasData, plotW, series, points, xOf, yOf]);
+    if (!hasData) return [];
+    return series.map((s) => ({
+      id: String(s.optionId),
+      color: colorOf(s),
+      ys: resample(points.map((p) => yOf(p?.shares?.[s.optionId]))),
+    }));
+  }, [hasData, series, points, yOf]);
+
+  // morph target: the slots' points flattened (stable until the data changes)
+  const morphTarget = useMemo(() => (paths.length ? paths.flatMap((p) => p.ys) : null), [paths]);
+  const pathColors = useMemo(() => paths.map((p) => p.color), [paths]);
+
+  // dims while the next range loads (was swapped for a skeleton block)
+  const dim = useSharedValue(1);
+  useEffect(() => {
+    dim.value = withTiming(loading ? 0.4 : 1, { duration: loading ? 180 : 260 });
+  }, [loading, dim]);
+  const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
 
   const xLabels = useMemo(() => {
     if (points.length < 2) return [];
@@ -148,11 +215,9 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
         );
       })}
 
-      {loading ? (
-        <Animated.View style={[styles.plot, styles.skeleton, { width: plotW, opacity: skeletonOpacity }]} />
-      ) : hasData && plotW ? (
-        <View
-          style={[styles.plotTouch, { width: plotW }]}
+      {hasData && plotW ? (
+        <Reanimated.View
+          style={[styles.plotTouch, { width: plotW }, dimStyle]}
           onStartShouldSetResponder={() => true}
           onMoveShouldSetResponder={() => true}
           onResponderGrant={touch}
@@ -165,54 +230,19 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
           <Svg width={plotW} height={H} pointerEvents="none">
             <ScrubDefs id="trend" color={paths[0]?.color || EL.white} x={tip ? tipX : undefined} plotW={plotW} plotH={H} />
             <Defs>
-              {paths.map((p) => (
-                <LinearGradient key={p.id} id={`g${p.id}`} x1="0" y1="0" x2="0" y2="1">
+              {paths.map((p, i) => (
+                <LinearGradient key={p.id} id={`g${i}`} x1="0" y1="0" x2="0" y2="1">
                   <Stop offset="0" stopColor={p.color} stopOpacity={0.32} />
                   <Stop offset="1" stopColor={p.color} stopOpacity={0} />
                 </LinearGradient>
               ))}
             </Defs>
-            {/* coloured up to the finger … */}
-            <G clipPath={tip ? "url(#trend-past)" : undefined}>
-              {paths.map((p) => (
-                <Path key={`a${p.id}`} d={p.area} fill={`url(#g${p.id})`} />
-              ))}
-              {paths.map((p) => (
-                <Path
-                  key={`l${p.id}`}
-                  d={p.line}
-                  fill="none"
-                  stroke={p.color}
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
-            </G>
-            {/* … greyscale after it (the "future", client) */}
-            {tip ? (
-              <G clipPath="url(#trend-future)">
-                {paths.map((p) => (
-                  <Path key={`ga${p.id}`} d={p.area} fill="url(#trend-grey-area)" />
-                ))}
-                {paths.map((p) => (
-                  <Path
-                    key={`gl${p.id}`}
-                    d={p.line}
-                    fill="none"
-                    stroke={GREY_LINE}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
-              </G>
-            ) : null}
+            {morphTarget ? <TrendPaths target={morphTarget} colors={pathColors} plotW={plotW} /> : null}
             {tip ? (
               <ScrubMarker id="trend" color={paths[0]?.color || EL.white} x={tipX} y={dotY} plotW={plotW} plotH={PLOT_BOTTOM} />
             ) : null}
           </Svg>
-        </View>
+        </Reanimated.View>
       ) : (
         <View style={[styles.plot, styles.empty, { width: plotW }]}>
           <EmptyState compact icon="ballot" title="No Votes Yet" subtitle="The trend appears once people vote." style={{ paddingVertical: 8 }} />
@@ -220,7 +250,7 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
       )}
 
       {/* x labels */}
-      {hasData && !loading ? (
+      {hasData ? (
         <View pointerEvents="none" style={[styles.xLabels, { width: plotW }]}>
           {xLabels.map((l, i) => {
             const cx =
@@ -244,7 +274,7 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
       ) : null}
 
       {/* tooltip */}
-      {tip && !loading ? (
+      {tip ? (
         <>
           <View
             pointerEvents="none"
@@ -258,7 +288,19 @@ const TrendChart = ({ trend, results, totalVotes, loading, skeletonOpacity }) =>
             ]}
           />
           <View pointerEvents="none" style={[styles.tip, { left: tipLeft, top: tipTop }]}>
-            <GlassFill fill={EL.white04} borderRadius={8} />
+            {/* Figma: white 4 % + background blur 16, no tint (the dark
+                material made the box look solid) */}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tipFill]}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="dark"
+                blurAmount={16}
+                tintFree
+                overlayColor="transparent"
+                reducedTransparencyFallbackColor="rgba(18, 18, 18, 0.64)"
+              />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: EL.white04 }]} />
+            </View>
             <Fit
               size={8}
               box={6}
@@ -350,6 +392,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 4,
   },
+  tipFill: { borderRadius: 8, overflow: "hidden" },
   tipRow: { flexDirection: "row", alignItems: "center", gap: 4, justifyContent: "space-between" },
   tipName: { flexDirection: "row", alignItems: "center", gap: 2, flexShrink: 1 },
   tipDot: { width: 6, height: 6, borderRadius: 3 },

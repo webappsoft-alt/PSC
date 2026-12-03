@@ -20,6 +20,8 @@ import { Images } from "../assets/images";
 import { PNGIcons } from "../assets/images/icons";
 import { COLORS } from "../utils/COLORS";
 import { COUNTRIES as COUNTRIES_DATA } from "../utils/COUNTRIES";
+import GlassBackButton from "./GlassBackButton";
+import SearchInput from "./SearchInput";
 
 const COUNTRIES = COUNTRIES_DATA.map((country) => ({
   code: country.code,
@@ -448,25 +450,22 @@ const CustomPhoneInput = ({
                 fontFamily={fonts.semiBold}
                 fontSize={24}
               />
-              <TouchableOpacity
-                style={styles.crossContainer}
+              {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+              <GlassBackButton
+                icon="close"
+                size={32}
+                iconSize={16}
                 onPress={() => setModalVisible(false)}
-                activeOpacity={0.6}
-              >
-                <ImageFast
-                  source={PNGIcons.cross}
-                  style={styles.cross}
-                  resizeMode="contain"
-                />
-              </TouchableOpacity>
+                accessibilityLabel="Close"
+              />
             </View>
 
-            <CustomInput
+            {/* Figma Search-bar: 40 pill, white 4% + GLASS */}
+            <SearchInput
               placeholder="Search Country or Code..."
               value={searchText}
               onChangeText={handleSearchChange}
-              autoFocus={false}
-              clearButtonMode="while-editing"
+              marginBottom={8}
             />
 
             {paginatedCountries && paginatedCountries.length > 0 ? (

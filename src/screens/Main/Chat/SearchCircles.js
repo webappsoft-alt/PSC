@@ -205,9 +205,14 @@ const SearchCircles = () => {
               <CustomText label="members" fontSize={14} fontFamily={fonts.medium} letterSpacing={-0.14} color="rgba(255, 255, 255, 0.64)" />
             </View>
           </View>
-          <TouchableOpacity activeOpacity={0.7} hitSlop={8} onPress={() => dismissFeatured(item)} style={styles.cardClose}>
-            <Icons family="MaterialSymbolsRounded" name="close" size={16} color="rgba(255, 255, 255, 0.64)" />
-          </TouchableOpacity>
+          {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+          <GlassBackButton
+            icon="close"
+            size={32}
+            iconSize={16}
+            onPress={() => dismissFeatured(item)}
+            accessibilityLabel="Close"
+          />
         </View>
         <View style={styles.cardWave}>
           <View style={styles.bars}>{bars("l", false)}</View>

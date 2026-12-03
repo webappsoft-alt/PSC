@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSocket } from "../../../../components/SocketProvider";
 import { getConversations } from "../../../../services/ChatService";
 import {
@@ -45,6 +45,11 @@ export const FEED_HEADER_CONTENT_HEIGHT =
   FEED_HEADER_BOTTOM_PAD; // 4+36+4+40+4+32+7 = 127 → 44 (status bar) + 127 = Figma's 171
 
 // Figma reference: paddingTop 48 = 44pt status bar + 4 → use real inset + 4 on device.
+// Feed/Shorts title morph: small title = Figma 18pt over the 32pt title;
+// scaled about the left end of the baseline so both keep sharing it
+const TITLE_SMALL = 18 / 32;
+const TITLE_ORIGIN = "0% 70%";
+
 /** How far rows 2–3 slide up when the Feed/Shorts row hides on scroll. */
 export const FEED_HEADER_COLLAPSE =
   FEED_HEADER_ROW2_HEIGHT + FEED_HEADER_ROW_GAP;
@@ -138,6 +143,8 @@ const FeedHeader = ({
   isShort,
   isLive,
   pagerProgress,
+  // native mirror of the pager position (UI thread) for the title morph
+  pagerNative,
   onSetPage,
   tab,
   setTab,
@@ -213,6 +220,44 @@ const FeedHeader = ({
     : isShort
     ? COLORS.white
     : COLORS.gray48;
+
+  // Viral Reels/Live title morph (client, Dec 2026: "Shorts is a tab, the
+  // text transforms like Viral"): both titles are laid out at Feed's 32pt
+  // and scaled — the active one at 1, the other at 18/32 (Figma's 18pt
+  // "Shorts") — swapping with the swipe; Shorts follows Feed's right edge.
+  const [feedW, setFeedW] = useState(0);
+  const titleSrc = pagerNative || pagerProgress;
+  const feedScale = useMemo(
+    () =>
+      titleSrc
+        ? titleSrc.interpolate({ inputRange: [1, 2], outputRange: [1, TITLE_SMALL], extrapolate: "clamp" })
+        : isShort || isLive
+        ? TITLE_SMALL
+        : 1,
+    [titleSrc, isShort, isLive],
+  );
+  const shortsScale = useMemo(
+    () =>
+      titleSrc
+        ? titleSrc.interpolate({ inputRange: [1, 2], outputRange: [TITLE_SMALL, 1], extrapolate: "clamp" })
+        : isShort
+        ? 1
+        : TITLE_SMALL,
+    [titleSrc, isShort],
+  );
+  const shortsShift = useMemo(
+    () =>
+      titleSrc
+        ? titleSrc.interpolate({
+            inputRange: [1, 2],
+            outputRange: [0, -feedW * (1 - TITLE_SMALL)],
+            extrapolate: "clamp",
+          })
+        : isShort || isLive
+        ? -feedW * (1 - TITLE_SMALL)
+        : 0,
+    [titleSrc, feedW, isShort, isLive],
+  );
 
   const homeIconsOpacity = pagerProgress
     ? pagerProgress.interpolate({
@@ -363,6 +408,10 @@ const FeedHeader = ({
         <View style={styles.row2}>
           <View style={styles.titleRow}>
             <TouchableOpacity onPress={handleFeedPress} activeOpacity={0.7}>
+              <Animated.View
+                onLayout={(e) => setFeedW(e.nativeEvent.layout.width)}
+                style={{ transformOrigin: TITLE_ORIGIN, transform: [{ scale: feedScale }] }}
+              >
               <Animated.Text
                 style={{
                   fontSize: 32,
@@ -379,12 +428,16 @@ const FeedHeader = ({
               >
                 Feed
               </Animated.Text>
+              </Animated.View>
             </TouchableOpacity>
+            <Animated.View style={{ transform: [{ translateX: shortsShift }] }}>
             <TouchableOpacity onPress={handleShortsPress} activeOpacity={0.7}>
+              <Animated.View style={{ transformOrigin: TITLE_ORIGIN, transform: [{ scale: shortsScale }] }}>
               <Animated.Text
                 style={{
-                  fontSize: 18,
-                  letterSpacing: -0.7,
+                  // laid out at Feed's size; 18pt / −0.7 once scaled down
+                  fontSize: 32,
+                  letterSpacing: -0.7 / TITLE_SMALL,
                   fontFamily: fonts.semiBoldItalic,
                   fontStyle: "italic",
                   color: shortsColor,
@@ -395,7 +448,9 @@ const FeedHeader = ({
               >
                 Shorts
               </Animated.Text>
+              </Animated.View>
             </TouchableOpacity>
+            </Animated.View>
           </View>
 
           <View style={styles.row2Right}>

@@ -17,6 +17,7 @@ import { PNGIcons } from "../assets/images/icons";
 import { COLORS } from "../utils/COLORS";
 import Icons from "./Icons";
 import { useTheme } from "../contexts/ThemeContext";
+import GlassBackButton from "./GlassBackButton";
 
 const FilterModal = ({
   isVisible,
@@ -74,19 +75,14 @@ const FilterModal = ({
               fontSize={24}
               color={colors.text}
             />
-            <TouchableOpacity
+            {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+            <GlassBackButton
+              icon="close"
+              size={32}
+              iconSize={16}
               onPress={onDisable}
-              style={{
-                height: 32,
-                width: 32,
-                borderRadius: 99,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.surfaceAlt,
-              }}
-            >
-              <Image source={PNGIcons.cross} style={[styles.icon, { tintColor: colors.text }]} />
-            </TouchableOpacity>
+              accessibilityLabel="Close"
+            />
           </View>
           <CustomText
             label={subtitle || "Find the perfect fit for you!"}

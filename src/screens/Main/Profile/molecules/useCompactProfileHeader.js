@@ -41,6 +41,10 @@ export default function useCompactProfileHeader(scroll) {
       sortOpacity: range(-16, 12, 0, 1),
       sortY: range(-16, 12, 8, 0),
       textTabsOpacity: range(-36, -12, 1, 0),
+      // the list's own sort row hands over to the compact header's: it fades
+      // and the posts slide up over its 44pt (client, Dec 2: no gap left
+      // behind, like the Feed / Shorts title on the Home feed)
+      sortCollapse: range(-40, 4, 0, 1),
     };
   }, [scroll, cardH]);
 

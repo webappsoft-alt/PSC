@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
 import Icons from "../../../../components/Icons";
+import SearchInput from "../../../../components/SearchInput";
 import { COLORS } from "../../../../utils/COLORS";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import Text from "../../../../components/ScaledText";
@@ -179,44 +180,18 @@ const PeopleSheet = ({
     >
       <View style={[styles.content, { paddingBottom: insets.bottom + 12, backgroundColor: isDark ? COLORS.black : colors.surface }]}>
         <View style={styles.header}>
-          <View style={[styles.searchBox, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(18, 18, 18, 0.05)" }]}>
-            <Icons
-              family="Feather"
-              name="search"
-              size={18}
-              color={isDark ? "rgba(255,255,255,0.64)" : colors.textSecondary}
-            />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search..."
-              placeholderTextColor={isDark ? "rgba(255,255,255,0.48)" : "rgba(18, 18, 18, 0.48)"}
-              style={[styles.searchInput, { color: isDark ? COLORS.white : colors.text }]}
-              onFocus={() => sheetRef?.current?.snapToIndex?.(1)}
-            />
-            {query ? (
-              <TouchableOpacity onPress={() => setQuery("")}>
-                <Icons
-                  family="Feather"
-                  name="x"
-                  size={16}
-                  color={isDark ? "rgba(255,255,255,0.64)" : colors.textSecondary}
-                />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          <TouchableOpacity
-            activeOpacity={0.75}
-            style={[styles.closeBtn, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(18, 18, 18, 0.05)" }]}
-            onPress={() => sheetRef?.current?.close?.()}
-          >
-            <Icons
-              family="MaterialCommunityIcons"
-              name="window-close"
-              size={18}
-              color={isDark ? "rgba(255,255,255,0.72)" : colors.textSecondary}
-            />
-          </TouchableOpacity>
+          {/* Figma Field + Cancel: Search-bar (40 pill, white 4% + GLASS) ·
+              8 · Close-Big-Button (40 glass, close 20) */}
+          <SearchInput
+            width="100%"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search..."
+            isFocus={() => sheetRef?.current?.snapToIndex?.(1)}
+            isCross
+            CrossPress={() => setQuery("")}
+            CrossPressBack={() => sheetRef?.current?.close?.()}
+          />
         </View>
 
         <View style={styles.titleRow}>

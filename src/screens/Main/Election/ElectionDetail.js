@@ -10,6 +10,7 @@ import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
 import { openPagerTab } from "../../../navigation/TabStack";
 import { get, post } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
+import { RANGE_PRESETS } from "../../../components/charts/timeRanges";
 import { CommunityDiscussion, RelatedRail } from "./molecules/CommunityDiscussion";
 import DemographySection, { DEMOGRAPHY } from "./molecules/DemographyBars";
 import DepartementSheet from "./molecules/DepartementSheet";
@@ -64,6 +65,11 @@ const ElectionDetail = () => {
   const scrollRef = useRef(null);
   const offsets = useRef({}).current;
   const mounted = useRef(true);
+  // range → election payload, so switching back to a range (or previewing
+  // it with the knob) is instant; neighbours are fetched in the background
+  const rangeCache = useRef({});
+  const rangeReq = useRef(0);
+  const cacheKey = (r) => `${departement || ""}|${r}`;
   const edge = useScrollEdgeBlur();
 
   // skeleton pulse (same timing as the Shows skeletons)
@@ -81,7 +87,7 @@ const ElectionDetail = () => {
   const skeletonOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
 
   const load = useCallback(
-    async ({ silent, nextRange } = {}) => {
+    async ({ silent, nextRange, reqId } = {}) => {
       if (!electionId) {
         setLoading(false);
         setFailed(true);
@@ -96,6 +102,10 @@ const ElectionDetail = () => {
         const d = res?.data?.data;
         if (!mounted.current) return;
         if (d) {
+          if (!silent) rangeCache.current = {};
+          rangeCache.current[cacheKey(params.range)] = d;
+          // a newer range was picked meanwhile: keep this one cached only
+          if (reqId != null && reqId !== rangeReq.current) return;
           setData(d);
           setFollowing(!!d.isFollowing);
           setFollowersCount(Number(d.followersCount) || 0);
@@ -113,7 +123,7 @@ const ElectionDetail = () => {
 
   useEffect(() => {
     mounted.current = true;
-    load();
+    load().then(() => prefetchAround(range));
     return () => {
       mounted.current = false;
     };
@@ -155,12 +165,43 @@ const ElectionDetail = () => {
 
   /* ───────────── actions ───────────── */
 
+  // never blocks: the old figures stay (dimmed) until the new ones land,
+  // a cached range swaps in at once, the last pick always wins
   const changeRange = async (r) => {
-    if (r === range || rangeLoading) return;
+    if (r === range) return;
     setRange(r);
+    const id = ++rangeReq.current;
+    const hit = rangeCache.current[cacheKey(r)];
+    if (hit) {
+      setData(hit);
+      setRangeLoading(false);
+      prefetchAround(r);
+      return;
+    }
     setRangeLoading(true);
-    await load({ silent: true, nextRange: r });
-    if (mounted.current) setRangeLoading(false);
+    await load({ silent: true, nextRange: r, reqId: id });
+    if (mounted.current && id === rangeReq.current) {
+      setRangeLoading(false);
+      prefetchAround(r);
+    }
+  };
+
+  // the presets either side of `r`, one after another, quietly
+  const prefetchAround = async (r) => {
+    const i = RANGE_PRESETS.indexOf(r);
+    const keys = [i - 1, i + 1, i - 2, i + 2].map((j) => RANGE_PRESETS[j]).filter(Boolean);
+    for (const k of keys) {
+      if (!mounted.current || rangeCache.current[cacheKey(k)]) continue;
+      try {
+        const params = { range: k };
+        if (departement) params.departement = departement;
+        const res = await get(`elections/${electionId}`, params);
+        const d = res?.data?.data;
+        if (d && mounted.current) rangeCache.current[cacheKey(k)] = d;
+      } catch (e) {
+        // loads when picked
+      }
+    }
   };
 
   const toggleFollowTopic = async () => {
@@ -389,6 +430,7 @@ const ElectionDetail = () => {
           trend={data?.trend}
           myVote={data?.myVote}
           loadingRange={rangeLoading}
+          isRangeCached={(k) => !!rangeCache.current[cacheKey(k)]}
           skeletonOpacity={skeletonOpacity}
           onLayout={(e) => {
             offsets.candidates = e.nativeEvent.layout.y;

@@ -31,6 +31,7 @@ import { getNavBarClearance, useTabBarActions } from "../../../navigation/TabSta
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
+import { trackPageNavScroll } from "../../../utils/navBarMotion";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { getLocationWithPermission } from "../../../utils/LocationUtils";
 import EventDetailCard from "./molecules/EventDetailCard";
@@ -200,24 +201,11 @@ const Event = () => {
   const lastContentOffset = useRef(0);
 
   useEffect(() => {
+    // client (Dec 2): same bar / "+" motion as the Home feed — follows
+    // the finger, finishes when the scroll stops (utils/navBarMotion)
     const listener = scrollY.addListener(({ value }) => {
-      // near the top the bar is always shown (see Profile.js)
-      if (value <= 24) {
-        lastContentOffset.current = Math.max(0, value);
-        setIsTabBarVisible(true);
-        return;
-      }
-      const currentOffset = value;
-      const direction =
-        currentOffset > lastContentOffset.current ? "down" : "up";
-      if (Math.abs(currentOffset - lastContentOffset.current) > 20) {
-        if (direction === "down") {
-          setIsTabBarVisible(false);
-        } else {
-          setIsTabBarVisible(true);
-        }
-        lastContentOffset.current = currentOffset;
-      }
+      lastContentOffset.current = Math.max(0, value);
+      trackPageNavScroll(value);
     });
     return () => {
       scrollY.removeListener(listener);

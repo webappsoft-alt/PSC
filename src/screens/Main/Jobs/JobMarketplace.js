@@ -14,6 +14,7 @@ import ScreenWrapper, {
   ScreenHeaderSpacer,
 } from "../../../components/ScreenWrapper";
 import { useTabBarActions } from "../../../navigation/TabStack";
+import { trackPageNavScroll } from "../../../utils/navBarMotion";
 import { get } from "../../../services/ApiRequest";
 import { setJobFilters } from "../../../store/reducer/MatchingSlice";
 import { JOB_STATUS_FILTERS, JOB_TOPICS, countJobFilters, jobFilterParams, resolveJobFilters } from "../../../utils/career";
@@ -284,7 +285,11 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
               ListFooterComponent={
                 loading && jobs.length ? <ActivityIndicator color={WHITE_64} style={styles.footer} /> : <View style={styles.footer} />
               }
-              onScroll={pull.onScroll}
+              onScroll={(e) => {
+                pull.onScroll?.(e);
+                // client (Dec 2): same bar / "+" motion as the Home feed
+                if (isFocusedPage) trackPageNavScroll(e.nativeEvent.contentOffset.y);
+              }}
               ListEmptyComponent={
                 loading || stale ? (
                   <JobListSkeleton />

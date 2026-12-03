@@ -12,6 +12,7 @@ import EventDetailCard from "../../Event/molecules/EventDetailCard";
 import EventDetailCardSkeleton from "../../Event/molecules/EventDetailCardSkeleton";
 import JobCard from "../../Jobs/molecules/JobCard";
 import { JobListSkeleton } from "../../Jobs/molecules/JobSkeletons";
+import { PROFILE_EMPTY_STYLE } from "./TabEmptyState";
 
 /**
  * Company / Pro profile "Jobs" and "Events" tabs (Figma Careem profile tab
@@ -116,6 +117,7 @@ const styles = StyleSheet.create({
   // Jobs marketplace list: padding 8, cards 12 apart split by 1pt white 4%
   jobs: { backgroundColor: "#121212", padding: 8, gap: 12 },
   rule: { height: 1, backgroundColor: "rgba(255, 255, 255, 0.04)", marginBottom: 12 },
-  empty: { flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 40, paddingHorizontal: 20, minHeight: 320 },
+  // same top as every profile tab empty state (client, Dec 2)
+  empty: PROFILE_EMPTY_STYLE,
   ctaBtn: { height: 48, paddingHorizontal: 24, borderRadius: 100, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden", marginTop: 20 },
 });

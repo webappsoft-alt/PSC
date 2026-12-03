@@ -35,10 +35,10 @@ export const UploadProvider = ({ children }) => {
   };
 
   const completeUpload = (successMessage) => {
-    // Hide upload progress
-    if (uploadProgressRef.current) {
-      uploadProgressRef.current.hide();
-    }
+    // The upload island morphs to its "done" state (falls back to a toast)
+    const island = uploadProgressRef.current;
+    if (island?.done) island.done(successMessage || "Upload completed");
+    else island?.hide?.();
 
     // Clear state
     setUploadState({
@@ -47,13 +47,9 @@ export const UploadProvider = ({ children }) => {
       message: "",
     });
 
-    // Show success toast
     setTimeout(() => {
       DeviceEventEmitter.emit("uploadCompleted");
-      ToastMessage(
-        successMessage || "Upload completed successfully",
-        "success"
-      );
+      if (!island?.done) ToastMessage(successMessage || "Upload completed successfully", "success");
     }, 300);
   };
 

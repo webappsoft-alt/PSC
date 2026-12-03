@@ -103,7 +103,35 @@ export const SeeMore = ({ onPress }) => (
   </TouchableOpacity>
 );
 
-const ShowsSectionHeader = ({ lines = [], icon, onSeeMore, singleHeight = 18 }) => {
+/**
+ * "From The Feed" action (Figma 8813:7002): 16 circle (white 4 %) with a gold
+ * play_arrow · 4 · "PLAY ALL" SemiBold 12 UPPER @64 %.
+ */
+export const PlayAll = ({ onPress }) => (
+  <TouchableOpacity
+    activeOpacity={0.7}
+    onPress={onPress}
+    disabled={!onPress}
+    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    style={styles.seeMore}
+  >
+    <View style={styles.seeMoreCircle}>
+      <GlassFill fill={SHOWS.white04} />
+      <Glyph family="MaterialSymbolsRoundedFilled" name="play_arrow" size={14} color={SHOWS.gold} />
+    </View>
+    <CustomText
+      label="Play all"
+      textTransform="uppercase"
+      fontSize={12}
+      fontFamily={fonts.semiBold}
+      color={SHOWS.white64}
+      marginTop={fitLine(12, 16)}
+      marginBottom={fitLine(12, 16)}
+    />
+  </TouchableOpacity>
+);
+
+const ShowsSectionHeader = ({ lines = [], icon, onSeeMore, singleHeight = 18, action }) => {
   const single = lines.length === 1;
 
   if (single) {
@@ -114,7 +142,7 @@ const ShowsSectionHeader = ({ lines = [], icon, onSeeMore, singleHeight = 18 }) 
           {icon ? <SectionIcon /> : null}
           <Line line={lines[0]} box={singleHeight} />
         </View>
-        <SeeMore onPress={onSeeMore} />
+        {action || <SeeMore onPress={onSeeMore} />}
       </View>
     );
   }

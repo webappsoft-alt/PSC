@@ -1,4 +1,4 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import moment from "moment";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -126,8 +126,9 @@ const CreateEpisode = () => {
   const uploadRef = useRef(null); // Promise<{ preview, cover }>
   const uploadSession = useRef(0);
 
-  // general details
-  const [show, setShow] = useState(null);
+  // general details — Show Detail › Create Episode / Manage opens it with the show picked
+  const route = useRoute();
+  const [show, setShow] = useState(route?.params?.show || null);
   const [title, setTitle] = useState("");
   const [season, setSeason] = useState("");
   const [episode, setEpisode] = useState("");

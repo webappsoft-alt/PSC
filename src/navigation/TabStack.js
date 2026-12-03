@@ -1,4 +1,5 @@
 import { BlurView } from "@react-native-community/blur";
+import ReviewPrompt from "../components/ReviewPrompt";
 import GlassEffect from "../components/GlassEffect";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useIsFocused } from "@react-navigation/native";
@@ -64,6 +65,7 @@ import Home from "../screens/Main/Home/Index";
 import {
   FEED_SCROLL_Y,
   combineNavHide,
+  resetPageNavHide,
   setHomeNavGate,
 } from "../utils/navBarMotion";
 import Profile from "../screens/Main/Profile/Profile";
@@ -97,6 +99,7 @@ import HeaderProgressiveBlur, {
 } from "../components/HeaderProgressiveBlur";
 import ViewerWatchScreen from "../screens/Main/LiveScreens/ViewerWatchScreen";
 import { get as apiGet } from "../services/ApiRequest";
+import GlassBackButton from "../components/GlassBackButton";
 
 const TAB_NAMES = PSC_TOPIC_NAMES;
 
@@ -737,6 +740,16 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     () => Animated.add(pagerPositionNative, pagerOffsetNative),
     [pagerPositionNative, pagerOffsetNative],
   );
+  // the shared Feed/Shorts header: still between pages 1 and 2, carried
+  // off with the page beyond them (one page = screen width + the gutter)
+  const headerSlideX = useMemo(() => {
+    const step = Dimensions.get("window").width + PAGE_GAP * 2;
+    return pagerNative.interpolate({
+      inputRange: [0, 1, 2, 3],
+      outputRange: [step, 0, 0, -step],
+      extrapolate: "clamp",
+    });
+  }, [pagerNative]);
   const headerOpacity = pagerNative.interpolate({
     inputRange: [0, 0.01, 2.99, 3],
     outputRange: [0, 1, 1, 0],
@@ -932,6 +945,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
             currentPage === PAGER_SHOWS_INDEX
           }
           pagerProgress={pagerProgress}
+          pagerNative={pagerNative}
           onSetPage={onSetPage}
           tab={tab}
           setTab={setTab}
@@ -1003,7 +1017,6 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
-          header={renderPageHeader()}
         >
           <Home
             route={route}
@@ -1026,7 +1039,6 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
-          header={renderPageHeader()}
         >
           <Shorts
             pagerProgress={pagerProgress}
@@ -1134,6 +1146,18 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           />
         </PagerPage>
       </AnimatedPagerView>
+
+      {/* Client (Dec 2026): Shorts is a TAB of the Feed, like Viral's
+          Reels/Live — one header stays put while the content swipes under
+          it and the Feed/Shorts titles transform (FeedHeader). It only
+          travels with the pages beyond that pair: towards Camera (left)
+          and Shows (right). */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[StyleSheet.absoluteFill, { opacity: headerContainerOpacity, transform: [{ translateX: headerSlideX }] }]}
+      >
+        {renderPageHeader()}
+      </Animated.View>
 
       <CustomModalGooglePlaces
         isVisible={locationModalVisible}
@@ -1352,6 +1376,9 @@ export const TabBarVisibilityProvider = ({ children }) => {
   // the feed-scroll-driven nav hide only applies while the Home page shows
   useEffect(() => {
     setHomeNavGate(activePagerPage === PAGER_HOME_INDEX);
+    // the other pages' scroll-driven hide starts over on every page change
+    // (the bar comes back with the new page)
+    resetPageNavHide();
   }, [activePagerPage]);
 
   const setActivePagerPage = useCallback((page) => {
@@ -2897,8 +2924,10 @@ const CustomTabBar = ({ state, navigation }) => {
       {/* Animated Plus Button */}
       <Animated.View
         pointerEvents={
+          // every page with a create menu: the "+" grows in with the scroll
+          // (scale 0 while the bar is up, so it can't be hit then)
           plusVisibleEffective ||
-          (activePagerPage === PAGER_HOME_INDEX && menuItems.length > 0)
+          (activePagerPage !== 0 && menuItems.length > 0)
             ? "auto"
             : "none"
         }
@@ -2963,6 +2992,9 @@ const CustomTabBar = ({ state, navigation }) => {
         </TouchableOpacity>
       </Animated.View>
 
+      {/* store-review prompt after 2 weeks of use (Figma 8877:9593) */}
+      <ReviewPrompt />
+
       <CustomModal
         isBlur
         isVisible={showUpgradeModal}
@@ -3010,21 +3042,14 @@ const CustomTabBar = ({ state, navigation }) => {
                 fontSize={20}
                 color={colors.text}
               />
-              <TouchableOpacity
+              {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+              <GlassBackButton
+                icon="close"
+                size={32}
+                iconSize={16}
                 onPress={() => setShowUpgradeModal(false)}
-                style={{
-                  padding: 8,
-                  backgroundColor: colors.surfaceAlt,
-                  borderRadius: 20,
-                }}
-              >
-                <Icons
-                  name="close"
-                  family="AntDesign"
-                  color={colors.text}
-                  size={16}
-                />
-              </TouchableOpacity>
+                accessibilityLabel="Close"
+              />
             </View>
 
             <CustomText

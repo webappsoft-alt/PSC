@@ -15,6 +15,7 @@ import { MSF } from "../../Career/molecules/CareerUI";
 import { SheetAction } from "../../Home/molecules/RepostModal";
 import { DeleteOfferSheet } from "../../Jobs/molecules/OfferUI";
 import { ProductCard, chunkProducts } from "../../Store/molecules/StoreUI";
+import { PROFILE_EMPTY_STYLE } from "./TabEmptyState";
 
 /**
  * Company / Pro profile "Store" tab (Figma Profile-Premium+-Store, 8533:1629).
@@ -210,7 +211,8 @@ const styles = StyleSheet.create({
   rowFiller: { flex: 1 },
   boneSmall: { flex: 1, aspectRatio: 1, height: undefined },
   boneBig: { width: "100%", aspectRatio: 1, height: undefined },
-  empty: { flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 40, paddingHorizontal: 20, minHeight: 320 },
+  // same top as every profile tab empty state (client, Dec 2)
+  empty: PROFILE_EMPTY_STYLE,
   ctaBtn: { height: 48, paddingHorizontal: 24, borderRadius: 100, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden", marginTop: 20 },
   ctaInline: { alignSelf: "center", marginTop: 8 },
   linkRow: { flexDirection: "row", justifyContent: "center", paddingVertical: 8 },

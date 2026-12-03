@@ -407,22 +407,14 @@ const Settings = () => {
                 fontSize={24}
                 color={colors.text}
               />
-              <TouchableOpacity
+              {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+              <GlassBackButton
+                icon="close"
+                size={32}
+                iconSize={16}
                 onPress={() => setLogoutModalVisible(false)}
-                style={{
-                  height: 32,
-                  width: 32,
-                  borderRadius: 99,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: colors.surfaceAlt,
-                }}
-              >
-                <Image
-                  source={PNGIcons.cross}
-                  style={{ height: 16, width: 16, tintColor: colors.text }}
-                />
-              </TouchableOpacity>
+                accessibilityLabel="Close"
+              />
             </View>
 
             <CustomText

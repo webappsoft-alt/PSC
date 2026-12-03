@@ -31,7 +31,7 @@ import FeedPostItem from "../Home/molecules/FeedPostItem";
 import PostCardSkeleton from "../Home/molecules/PostCardSkeleton";
 import DelImagesModal from "./molecules/DelImagesModal";
 import LockInfo from "./molecules/LockInfo";
-import MediaGrid from "./molecules/MediaGrid";
+import MediaGrid, { MediaGridSkeleton } from "./molecules/MediaGrid";
 import CareerTab from "./molecules/CareerTab";
 import CompanyAboutTab from "./molecules/CompanyAboutTab";
 import CompanyListsTab from "./molecules/CompanyListsTab";
@@ -39,7 +39,7 @@ import TabEmptyState from "./molecules/TabEmptyState";
 import ProfileCard, { getFollowText, getProfileCardLayout } from "./molecules/ProfileCard";
 import ProfileCardSkeleton from "./molecules/ProfileCardSkeleton";
 import ProfileHeader from "./molecules/ProfileHeader";
-import ProfileCompactHeader, { ProfileSortRow } from "./molecules/ProfileCompactHeader";
+import ProfileCompactHeader, { CollapsingSortRow, ProfileSortRow } from "./molecules/ProfileCompactHeader";
 import useProfileTabPager, { ProfileTabPage } from "./molecules/useProfileTabPager";
 import { GestureDetector } from "react-native-gesture-handler";
 import { useTabBarActions } from "../../../navigation/TabStack";
@@ -566,7 +566,8 @@ const UserProfile = ({ route }) => {
           }
 
           if (tk === "Media") {
-            if (!active && !data) return skeleton(null);
+            // skeleton until this tab's answer is in — never "No Media" first
+            if (pending && !(data && data.length)) return <MediaGridSkeleton />;
             return (
               <MediaGrid
                 mediaData={data || []}
@@ -585,37 +586,40 @@ const UserProfile = ({ route }) => {
 
           // Figma sort row above the list (also in the compact header)
           // hidden until the profile is known (a company opens on About)
-          const sortRow = !isProfileLoading && SORTABLE.includes(tk) ? (
-            <ProfileSortRow
-              sortKey={sortKey}
-              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
-              layout={postLayout}
-              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
-            />
-          ) : null;
+          // the compact scrolled header carries its own sort row: this one
+          // fades and the content slides up over it (client, Dec 2)
+          // no sort row over an empty (or still unknown) list: every tab's
+          // empty state starts at the same top
+          const hasSort = !isProfileLoading && SORTABLE.includes(tk) && !!(data && data.length);
+          const withSort = (content) =>
+            hasSort ? (
+              <CollapsingSortRow
+                collapse={compact.anim?.sortCollapse}
+                sortKey={sortKey}
+                onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
+                layout={postLayout}
+                onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
+              >
+                {content}
+              </CollapsingSortRow>
+            ) : (
+              content
+            );
 
-          if (pending) return skeleton(sortRow);
+          if (pending) return withSort(skeleton(null));
 
           if (postLayout === "grid" && LISTS.includes(tk)) {
-            return (
-              <>
-                {sortRow}
-                <PostsGrid posts={data} ListEmptyComponent={renderListEmpty(tk)} />
-              </>
-            );
+            return withSort(<PostsGrid posts={data} ListEmptyComponent={renderListEmpty(tk)} />);
           }
 
-          return (
-            <>
-              {sortRow}
-              <FlatList
-                data={data}
-                renderItem={renderItem}
-                keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
-                scrollEnabled={false}
-                ListEmptyComponent={renderListEmpty(tk)}
-              />
-            </>
+          return withSort(
+            <FlatList
+              data={data}
+              renderItem={renderItem}
+              keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
+              scrollEnabled={false}
+              ListEmptyComponent={renderListEmpty(tk)}
+            />,
           );
   };
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   Animated,
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,18 +22,24 @@ import {
 import { fetchShowsFeed, setShowsSeeMore } from "../../../services/showApi";
 import { PSC_TOPICS } from "../../../utils/feedTopics";
 import { ToastMessage } from "../../../utils/ToastMessage";
+import { resetPageNavHide, trackPageNavScroll } from "../../../utils/navBarMotion";
 import FamousCreators from "./molecules/FamousCreators";
 import {
   LargeShowCard,
   PosterShowCard,
+  ShortCard,
   RankedShowCard,
   RoundelShowCard,
   SquareShowCard,
 } from "./molecules/ShowCards";
 import ShowsFeedSkeleton from "./molecules/ShowsFeedSkeleton";
 import { HowItWorks, SeeMore } from "./molecules/ShowsPromoBlocks";
-import ShowsHeader, { showsHeaderHeight } from "./molecules/ShowsHeader";
-import ShowsSectionHeader from "./molecules/ShowsSectionHeader";
+import ShowsHeader, { SHOWS_HEADER_GAP, SHOWS_HEADER_ROW1, showsHeaderHeight } from "./molecules/ShowsHeader";
+import GlassBackButton from "../../../components/GlassBackButton";
+import PullRefreshIndicator, { PULL_TINT } from "../../../components/PullRefreshIndicator";
+
+const FLOAT_COLLAPSE = SHOWS_HEADER_ROW1 + SHOWS_HEADER_GAP;
+import ShowsSectionHeader, { PlayAll } from "./molecules/ShowsSectionHeader";
 import {
   SECTION_GAP,
   SECTION_PAD_BOTTOM,
@@ -92,6 +99,8 @@ const sectionConfig = (section) => {
       };
     case "newShows":
       return { card: "roundel", icon: true, lines: [{ size: 18, text: "New Shows" }] };
+    case "fromFeed":
+      return { card: "short", icon: true, play: true, lines: [{ size: 18, text: "From The Feed" }] };
     case "essentials":
       return { card: "poster", icon: true, lines: [{ size: 18, text: "Essentials" }] };
     case "onlyOnPsc":
@@ -163,9 +172,9 @@ const sectionConfig = (section) => {
 const RANK_BLEED = 12;
 
 // Figma list gaps: ranked / roundel rows 16, the others 8
-const CARD_GAP = { large: 8, ranked: 16, square: 8, roundel: 16, poster: 8, tall: 8 };
+const CARD_GAP = { large: 8, ranked: 16, square: 8, roundel: 16, poster: 8, tall: 8, short: 8 };
 // card widths (ranked = 24 number + 8 + 240 card) → carousels snap card by card
-const CARD_WIDTH = { large: 240, ranked: 272, square: 140, roundel: 96, poster: 108, tall: 160 };
+const CARD_WIDTH = { large: 240, ranked: 272, square: 140, roundel: 96, poster: 108, tall: 160, short: 160 };
 
 const renderCard = (card, show, onPress) => {
   switch (card) {
@@ -179,13 +188,16 @@ const renderCard = (card, show, onPress) => {
       return <PosterShowCard show={show} onPress={onPress} />;
     case "tall":
       return <PosterShowCard show={show} onPress={onPress} tall />;
+    case "short":
+      return <ShortCard short={show} onPress={onPress} />;
     default:
       return <LargeShowCard show={show} onPress={onPress} />;
   }
 };
 
-const ShowsSection = ({ section, onPressShow }) => {
+const ShowsSection = ({ section, onPressShow, onPressShort }) => {
   const config = sectionConfig(section);
+  const press = (item) => (item?.short ? onPressShort?.(item) : onPressShow?.(item));
   if (!config) return null;
   return (
     <View style={styles.section}>
@@ -194,6 +206,11 @@ const ShowsSection = ({ section, onPressShow }) => {
           lines={config.lines}
           icon={config.icon}
           singleHeight={config.singleHeight}
+          action={
+            config.play ? (
+              <PlayAll onPress={section.items?.[0] ? () => onPressShort?.(section.items[0]) : undefined} />
+            ) : undefined
+          }
         />
       </View>
       <FlatList
@@ -201,7 +218,7 @@ const ShowsSection = ({ section, onPressShow }) => {
         data={section.items}
         keyExtractor={(item, index) => String(item?._id || index)}
         renderItem={({ item }) =>
-          renderCard(config.card, item, () => onPressShow?.(item))
+          renderCard(config.card, item, () => press(item))
         }
         showsHorizontalScrollIndicator={false}
         // client: carousels scroll and snap — each swipe settles with a card
@@ -298,38 +315,35 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
   // PSC header (progressive edge) once the feed scrolls under it
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  // tab bar hides on scroll down (the + button shows), returns on scroll up
+  // client (Dec 2): same bar / "+" motion as the Home feed — the bar follows
+  // the finger and the "+" grows in with it, finishing when the scroll stops
   const lastY = useRef(0);
-  const barVisible = useRef(true);
+  // client screenshot (Dec 2026, kept by movebysola): once the "Shows" row has
+  // slid away, a floating search + tune pair sits above the bottom bar.
+  // Same rule as the header row (diffClamp of the offset, ShowsHeader).
+  const clampY = useRef(0);
+  const [floatShown, setFloatShown] = useState(false);
+  const scrollRef = useRef(null);
   const onScroll = useCallback(
     (e) => {
       if (!isFocusedPage) return;
       const y = e.nativeEvent.contentOffset.y;
-      // near the top the bar is always shown (see Profile.js)
-      if (y <= 24) {
-        lastY.current = Math.max(0, y);
-        if (!barVisible.current) {
-          barVisible.current = true;
-          setIsTabBarVisible(true);
-        }
-        return;
-      }
-      const diff = y - lastY.current;
-      if (Math.abs(diff) < 20) return;
-      const show = diff < 0;
-      if (barVisible.current !== show) {
-        barVisible.current = show;
-        setIsTabBarVisible(show);
-      }
-      lastY.current = y;
+      const prev = lastY.current;
+      lastY.current = Math.max(0, y);
+      trackPageNavScroll(y);
+      clampY.current = Math.min(FLOAT_COLLAPSE, Math.max(0, clampY.current + (lastY.current - prev)));
+      const hidden = clampY.current * Math.min(1, lastY.current / FLOAT_COLLAPSE);
+      const show = hidden >= FLOAT_COLLAPSE * 0.6;
+      setFloatShown((v) => (v === show ? v : show));
     },
-    [isFocusedPage, setIsTabBarVisible],
+    [isFocusedPage],
   );
+  const floatAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (isFocusedPage) {
-      barVisible.current = true;
-      lastY.current = 0;
-    }
+    Animated.timing(floatAnim, { toValue: floatShown ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+  }, [floatShown, floatAnim]);
+  useEffect(() => {
+    if (isFocusedPage) resetPageNavHide(lastY.current);
   }, [isFocusedPage]);
 
   const onPressCreator = (creator) => {
@@ -406,10 +420,12 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
           gap: SECTION_SEPARATOR,
           flexGrow: 1,
         }}
+        ref={scrollRef}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={SHOWS.white}
+            // iOS: the PSC loader below the header instead of the spinner
+            tintColor={Platform.OS === "ios" ? PULL_TINT : SHOWS.white}
             progressViewOffset={headerHeight}
             onRefresh={() => {
               setRefreshing(true);
@@ -468,11 +484,41 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
                 onPressShow={(show) =>
                   show?._id && navigation.navigate("ShowDetail", { showId: show._id })
                 }
+                onPressShort={(short) =>
+                  short?._id && navigation.navigate("ShortWithId", { postId: short._id })
+                }
               />
             ),
           )
         )}
       </Animated.ScrollView>
+
+      <PullRefreshIndicator scrollY={scrollY} refreshing={refreshing} top={headerHeight} />
+
+      {/* floating search + tune (see floatShown) */}
+      <Animated.View
+        pointerEvents={floatShown ? "box-none" : "none"}
+        style={[
+          styles.floatRow,
+          {
+            bottom: getNavBarClearance(insets.bottom) + 8,
+            opacity: floatAnim,
+            transform: [{ translateY: floatAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+          },
+        ]}
+      >
+        <GlassBackButton
+          icon="search"
+          size={SHOWS_HEADER_ROW1}
+          iconSize={22}
+          accessibilityLabel="Search shows"
+          onPress={() => {
+            scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+            setSearching(true);
+          }}
+        />
+        <GlassBackButton icon="tune" size={SHOWS_HEADER_ROW1} iconSize={22} accessibilityLabel="Pick topics" onPress={onAddTopicPress} />
+      </Animated.View>
 
       <ShowsHeader
         scrollY={scrollY}
@@ -515,6 +561,12 @@ const styles = StyleSheet.create({
   rowContent: {
     paddingHorizontal: SECTION_PAD_H,
     alignItems: "flex-start",
+  },
+  floatRow: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    gap: 8,
   },
   empty: {
     flex: 1,

@@ -21,6 +21,13 @@ const requestMic = async () => {
   }
 };
 
+const firstWord = (t) => (t.toLowerCase().match(/[^\s.,!?;:"]+/) || [""])[0];
+// a new result that drops most of the running text, or is shorter and starts
+// with another word, is a new transcription — not a revision of the old one
+const isRestart = (prev, next) =>
+  next.length < prev.length * 0.7 ||
+  (next.length < prev.length && firstWord(next) !== firstWord(prev));
+
 /**
  * Voice → text for a text field, the same on-device recognition the Audio
  * Post recorder uses for its live captions (@react-native-voice/voice).
@@ -67,7 +74,18 @@ const useDictation = ({ getBaseText, onText, locale = "en-US" }) => {
   const installHandlers = useCallback(() => {
     const showCurrent = (text) => {
       if (typeof text !== "string" || !text.trim()) return;
-      curRef.current = text.trim();
+      const next = text.trim();
+      const prev = curRef.current;
+      // iOS on-device recognition starts a fresh transcription after a pause
+      // inside the SAME session (no end event): the next result only holds
+      // the new words, which wiped what was said before the pause (device
+      // test, Dec 2). A result that is not a revision of the running one —
+      // clearly shorter, or shorter with a different first word — means the
+      // recogniser started over: keep the earlier words.
+      if (prev && next !== prev && isRestart(prev, next)) {
+        doneRef.current = [doneRef.current, prev].filter(Boolean).join(" ");
+      }
+      curRef.current = next;
       emit();
     };
     const sessionEnded = () => {

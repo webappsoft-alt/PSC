@@ -1,3 +1,4 @@
+import { BlurView } from "@react-native-community/blur";
 import { useEffect, useMemo, useRef } from "react";
 import {
   Animated,
@@ -88,7 +89,15 @@ const ShowsHeader = ({
     });
     return Animated.multiply(Animated.diffClamp(offset, 0, COLLAPSE), top);
   }, [scrollY]);
-  const hide = collapse && !searching ? collapse : null;
+  // never hidden while searching. A gate value in the same native chain:
+  // swapping the animated style for null left the native node holding the
+  // last offset, so the search field opened under the status bar (client
+  // screenshot, Dec 3)
+  const searchGate = useRef(new Animated.Value(searching ? 0 : 1)).current;
+  useEffect(() => {
+    searchGate.setValue(searching ? 0 : 1);
+  }, [searching, searchGate]);
+  const hide = useMemo(() => (collapse ? Animated.multiply(collapse, searchGate) : null), [collapse, searchGate]);
 
   return (
     <Animated.View
@@ -106,13 +115,21 @@ const ShowsHeader = ({
           here stacked under the scroll blur below — full strength down to the
           header edge, so content passing it went from smeared to sharp and
           read as a hard cut (client screenshot, Nov 26) */}
+      {/* Figma Show-Feed Header (3738:4060): #750C73 100 % → #121212 64 %
+          at 48 %, 64 % to the bottom, over a background blur 16 (client,
+          Dec 3: it read greyish — the old ramp faded to 0 and let the
+          #262626 page show through) */}
+      <BlurView
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        blurType="dark"
+        blurAmount={16}
+        tintFree
+        overlayColor="transparent"
+      />
       <LinearGradient
         pointerEvents="none"
-        colors={[
-          "rgba(117, 12, 115, 0.8)",
-          "rgba(18, 18, 18, 0.4)",
-          "rgba(18, 18, 18, 0)",
-        ]}
+        colors={["rgba(117, 12, 115, 1)", "rgba(18, 18, 18, 0.64)", "rgba(18, 18, 18, 0.64)"]}
         locations={[0, 0.48, 1]}
         style={StyleSheet.absoluteFill}
       />

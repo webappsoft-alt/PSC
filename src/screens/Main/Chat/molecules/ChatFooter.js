@@ -44,6 +44,9 @@ import { MENTION_PIC_SPACE, mentionSegments, readMentionQuery } from "../../../.
 const EVENT_D = "M15.8333 2.50016H15V1.66683C15 1.2085 14.625 0.833496 14.1667 0.833496C13.7083 0.833496 13.3333 1.2085 13.3333 1.66683V2.50016H6.66667V1.66683C6.66667 1.2085 6.29167 0.833496 5.83333 0.833496C5.375 0.833496 5 1.2085 5 1.66683V2.50016H4.16667C3.24167 2.50016 2.50833 3.25016 2.50833 4.16683L2.5 15.8335C2.5 16.7502 3.24167 17.5002 4.16667 17.5002H15.8333C16.75 17.5002 17.5 16.7502 17.5 15.8335V4.16683C17.5 3.25016 16.75 2.50016 15.8333 2.50016ZM15 15.8335H5C4.54167 15.8335 4.16667 15.4585 4.16667 15.0002V6.66683H15.8333V15.0002C15.8333 15.4585 15.4583 15.8335 15 15.8335ZM6.66667 8.3335H9.16667C9.625 8.3335 10 8.7085 10 9.16683V11.6668C10 12.1252 9.625 12.5002 9.16667 12.5002H6.66667C6.20833 12.5002 5.83333 12.1252 5.83333 11.6668V9.16683C5.83333 8.7085 6.20833 8.3335 6.66667 8.3335Z";
 const FIELD_FILL = "rgba(18, 18, 18, 0.2)";
 const SIZE = 40;
+// field grows with the text up to 5 whole lines (5 × 20 + 10/10 padding),
+// then scrolls — 116 cut the 5th line in half (client recording, Dec 2)
+const MAX_FIELD = 120;
 
 const ChatFooter = ({
   inputText,
@@ -139,13 +142,19 @@ const ChatFooter = ({
   // the same render as the field, never one frame late from onLayout
   // (client: "the bottom of the input is breaking" when it grows a line).
   // Width: the bar (screen − 12·2) minus the circles beside the field
-  // (40 + gap 8 each); height: the text's content height, 40 … 116.
+  // (40 + gap 8 each); height: the text's content height, 40 … MAX_FIELD.
   const circles = state === "typing" ? 1 : 3;
   const fieldW = Dimensions.get("window").width - 24 - circles * (SIZE + 8);
   // contentH: a hidden copy of the text (below) — the TextInput's own
   // onContentSizeChange stopped after the 2nd line once its height was set
   // (client recording, Dec 1: "max contained on 2 lines")
-  const fieldH = inputText ? Math.max(SIZE, Math.min(116, contentH || SIZE)) : SIZE;
+  const fieldH = inputText ? Math.max(SIZE, Math.min(MAX_FIELD, contentH || SIZE)) : SIZE;
+  // the hidden copy unmounts with an empty field: forget its last height, or
+  // the next message started in the previous (tall) box for a frame (client
+  // recording, Dec 2: a 3-line box around "The only way I could")
+  useEffect(() => {
+    if (!inputText) setContentH(0);
+  }, [inputText]);
   // "@…" at the end of the text → people picker above the bar (post form's)
   const typedQuery = focused && onPickMention ? readMentionQuery(inputText) : null;
   // closing the card hides it until this "@…" is finished / a new one starts
@@ -180,7 +189,9 @@ const ChatFooter = ({
           {seg.text}
         </Text>
       ) : (
-        <Text key={i}>
+        // the typed text keeps the field's own font explicitly (Regular 14,
+        // Figma 2212:7256) next to the Medium name (client, Dec 2)
+        <Text key={i} style={styles.typedInput}>
           {seg.text.split(MENTION_PIC_SPACE).map((part, j) => (
             <Text key={j}>
               {j > 0 ? <Text style={styles.picSpace}>{MENTION_PIC_SPACE}</Text> : null}
@@ -204,13 +215,19 @@ const ChatFooter = ({
       style={[
         styles.textInput,
         hasText
-          ? { fontFamily: fonts.medium, fontSize: 14, letterSpacing: 0, lineHeight: 20 }
+          ? // Figma 2212:7256: typed text Regular 14, the mentioned name Medium
+            // 14 (client, Dec 2)
+            { fontFamily: fonts.regular, fontSize: 14, letterSpacing: 0, lineHeight: 20 }
           : { fontFamily: fonts.regular, fontSize: 16, letterSpacing: -0.16, lineHeight: 20 },
         { color: colors.text },
-        // the field's height, set in the same render: the text scrolls
-        // inside it past 116 instead of spilling over the bar (client
-        // recording, Dec 1)
-        { height: fieldH },
+        // The TextInput sizes itself natively to its text (no fixed height),
+        // capped at MAX_FIELD, where it scrolls and keeps the caret line in
+        // view. A height set from JS arrived a frame after the new line: the
+        // field scrolled the line into view first (first line against the top
+        // edge) and, at the cap, the caret line was hidden below the field
+        // (client recording, Dec 2). The glass box (fieldH, from the hidden
+        // copy) follows the same size.
+        { minHeight: SIZE, maxHeight: MAX_FIELD },
       ]}
       placeholder="Type message..."
       placeholderTextColor={tint(0.64)}
@@ -554,7 +571,9 @@ const styles = StyleSheet.create({
     minHeight: SIZE,
     borderRadius: FIELD_RADIUS,
     flexDirection: "row",
-    alignItems: "center",
+    // top-anchored: the self-sizing input never shifts up inside the box
+    // while the box catches up with a new line
+    alignItems: "flex-start",
     overflow: "hidden",
   },
   fieldIdle: {
@@ -567,7 +586,9 @@ const styles = StyleSheet.create({
   },
   fieldTyping: {
     paddingLeft: 16,
-    paddingRight: 12,
+    // wrapped lines ran right up to the edge (client, Dec 2): same 16 as
+    // the left side
+    paddingRight: 16,
   },
   recent: {
     width: SIZE,
@@ -594,9 +615,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     color: "#F3F3F3",
   },
+  typedInput: { fontFamily: fonts.regular },
   picSpace: { color: "transparent", letterSpacing: 4 },
   picMeasure: { position: "absolute", left: 0, top: 0, opacity: 0 },
-  measureFont: { fontFamily: fonts.medium, fontSize: 14, letterSpacing: 0, lineHeight: 20 },
+  // same font as the typed text (the names carry their own Medium span)
+  measureFont: { fontFamily: fonts.regular, fontSize: 14, letterSpacing: 0, lineHeight: 20 },
   picOnText: {
     position: "absolute",
     width: 14,
@@ -613,6 +636,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: 10,
     paddingBottom: 10,
-    maxHeight: 116,
+    maxHeight: MAX_FIELD,
   },
 });

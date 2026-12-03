@@ -76,6 +76,8 @@ export const PersonRow = ({
   onPress,
   avatarSize = 56,
   companyLayout = false,
+  // replaces the follow button (e.g. Affiliates › Requests ✓ / ✕)
+  right,
 }) => {
   const av = { width: avatarSize, height: avatarSize };
   const name =
@@ -237,6 +239,7 @@ export const PersonRow = ({
           )}
         </View>
       </View>
+      {right || (
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={onToggle}
@@ -250,6 +253,7 @@ export const PersonRow = ({
           color="#FFFFFF"
         />
       </TouchableOpacity>
+      )}
     </TouchableOpacity>
   );
 };

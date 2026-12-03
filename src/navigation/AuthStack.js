@@ -9,6 +9,7 @@ import Login from "../screens/Auth/Login";
 import TwoFactorVerify from "../screens/Auth/TwoFactorVerify";
 import OnBoardingScreens from "../screens/Auth/OnBoarding/index";
 import OnboardingSlide from "../screens/Auth/OnboardingSlide";
+import TourFeed from "../screens/Auth/TourFeed";
 import ProfileDetails from "../screens/Auth/ProfileDetails";
 import PersonalAds from "../screens/Auth/PersonalAds";
 import PinOnBoarding from "../screens/Auth/PinOnBoarding";
@@ -34,6 +35,7 @@ const AuthStack = () => {
       screenOptions={{ headerShown: false }}
     >
       <Stack.Screen name="OnBoardingScreens" component={OnBoardingScreens} />
+      <Stack.Screen name="TourFeed" component={TourFeed} />
       <Stack.Screen name="SignUpScreens" component={SignUpScreens} />
       <Stack.Screen name="AllowNotification" component={AllowNotification} />
       <Stack.Screen name="PersonalAds" component={PersonalAds} />

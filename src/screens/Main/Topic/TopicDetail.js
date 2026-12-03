@@ -393,6 +393,7 @@ const TopicDetail = () => {
         <ElectionHero
           insetTop={insets.top}
           coverImage={data?.coverImage}
+          halftoneSeed={data?._id || data?.title || "topic"}
           isDepartement={false}
           tabs={TABS}
           tab={tab}

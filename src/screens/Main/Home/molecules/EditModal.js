@@ -37,6 +37,8 @@ const EditModal = ({
   showHideUser = true,
   // optional: a real report action (posts keep hiding via onHidePost)
   onReport,
+  // fires once the sheet has fully left the screen
+  onClosed,
 }) => {
   const { colors } = useTheme();
   const [selectedOption, setSelectedOption] = useState(null);
@@ -75,6 +77,7 @@ const EditModal = ({
     <FloatingSheet
       visible={isVisible}
       onDismiss={onClose}
+      onClosed={onClosed}
       // Figma inner gap 20 with tight text boxes: caption centre 41.5 below the
       // header centre, line 25.5 below that, options 20 below the line.
       gap={14}

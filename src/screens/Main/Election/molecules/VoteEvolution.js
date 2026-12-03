@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, TouchableOpacity, View } from "react-native";
 import FastImage from "react-native-fast-image";
 import fonts from "../../../../assets/fonts";
@@ -121,10 +121,21 @@ const VoteEvolution = ({
   trend,
   myVote,
   loadingRange,
+  isRangeCached,
   skeletonOpacity,
   onLayout,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  // a range change keeps the rows and dims them until the new figures land
+  // (they were swapped for skeleton rows, and the page jumped)
+  const dim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.timing(dim, {
+      toValue: loadingRange ? 0.4 : 1,
+      duration: loadingRange ? 180 : 260,
+      useNativeDriver: true,
+    }).start();
+  }, [loadingRange, dim]);
   const list = Array.isArray(results) ? results : [];
   const shown = expanded ? list : list.slice(0, VISIBLE);
   const hidden = Math.max(0, list.length - VISIBLE);
@@ -140,10 +151,8 @@ const VoteEvolution = ({
       </View>
 
 
-      {loadingRange ? (
-        <CandidateSkeletonRows opacity={skeletonOpacity} />
-      ) : list.length ? (
-        <View style={styles.list}>
+      {list.length ? (
+        <Animated.View style={[styles.list, { opacity: dim }]}>
           <View style={{ gap: 6, alignSelf: "stretch" }}>
             {shown.map((r) => (
               <CandidateRow
@@ -177,7 +186,7 @@ const VoteEvolution = ({
               />
             </TouchableOpacity>
           ) : null}
-        </View>
+        </Animated.View>
       ) : (
         <EmptyState compact icon="how_to_vote" title="No Candidates Yet" subtitle="Candidates appear here once they are added." />
       )}
@@ -188,7 +197,8 @@ const VoteEvolution = ({
         value={range}
         labels={RANGE_LABELS}
         onChange={(k, meta) => {
-          if (meta?.preview) return;
+          // the knob previews ranges that are already loaded
+          if (meta?.preview && !isRangeCached?.(k)) return;
           onRange?.(k);
         }}
       />

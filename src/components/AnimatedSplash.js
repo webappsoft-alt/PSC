@@ -24,7 +24,7 @@ import Animated, {
 import BootSplash from "react-native-bootsplash";
 import Svg, { Defs, LinearGradient, Path, Stop, Text as SvgText } from "react-native-svg";
 import fonts from "../assets/fonts";
-import CustomText from "./CustomText";
+import { PscLegal } from "./PscBrand";
 
 const GOLD = "#A19375";
 const GRAD_END = "#1F1F20"; // Figma stop 2 (0.1217, 0.1208, 0.1255)
@@ -186,14 +186,7 @@ const AnimatedSplash = ({ onFinish }) => {
 
       {/* © — Figma 2390:8148 at (12, 693), 351 wide, Poppins 10 / 140 %, -2 %, gold 48 % */}
       <Animated.View style={[styles.legal, { left: cx + 12, top: cy + 693 }, legalStyle]}>
-        <CustomText
-          label="© 2026 Sola Group. All rights reserved. Sola Group, SG, the Sola Group logo, Private Social Club, Private Social Club (stylized), PSC, PSC logo are trademarks or registered of Sola Group in the USA and elsewhere.  All other trademarks are the property of their respective owners."
-          fontSize={10}
-          fontFamily={fonts.regular}
-          letterSpacing={-0.2}
-          color="rgba(161,147,117,0.48)"
-          textAlign="center"
-        />
+        <PscLegal />
       </Animated.View>
     </Animated.View>
   );

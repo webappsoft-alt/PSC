@@ -1483,9 +1483,17 @@ const CreatePost = ({ route }) => {
                 inputTextStyle={{ fontSize: 14, fontFamily: fonts.medium }}
                 // no expand in a thread: the narrower box can't fit chips +
                 // two circles (Figma's thread frame overlaps them)
+                // expanded → the same circle minimizes it back (client, Dec 2)
                 onExpandPress={
-                  isPoll || hasThreads || postBoxHeight >= postBoxMax ? undefined : () => setDescExpanded(true)
+                  isPoll || hasThreads
+                    ? undefined
+                    : descExpanded
+                    ? () => setDescExpanded(false)
+                    : postBoxHeight >= postBoxMax
+                    ? undefined
+                    : () => setDescExpanded(true)
                 }
+                expanded={descExpanded}
                 value={description}
                 onChangeText={(t) => {
                   setDescription(t);
@@ -1507,7 +1515,9 @@ const CreatePost = ({ route }) => {
               {!isPoll ? (
                 <View
                   pointerEvents="none"
-                  style={[styles.measureBox, { width: (screenWidth - 24 - (hasThreads ? 32 : 0) - 12) * 0.99 }]}
+                  // the field's text width: 99% of the box minus its 12 left pad, minus
+                  // the field's own 12 right pad
+                  style={[styles.measureBox, { width: (screenWidth - 24 - (hasThreads ? 32 : 0) - 12) * 0.99 - 12 }]}
                 >
                   <Text
                     style={styles.measureText}
@@ -2419,7 +2429,9 @@ export default CreatePost;
 const createStyles = (colors, isDark) =>
   StyleSheet.create({
   measureBox: { position: "absolute", left: 0, top: 0, opacity: 0 },
-  measureText: { fontSize: 14, fontFamily: fonts.medium, padding: 0, margin: 0 },
+  // same explicit line height as the field (CustomInput mentionLineHeight)
+  // so the growing box follows the text line for line
+  measureText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, padding: 0, margin: 0 },
   addThread: {
     alignSelf: "flex-start",
     height: 32,
@@ -2755,6 +2767,11 @@ const createStyles = (colors, isDark) =>
     threadRow: {
       flexDirection: "row",
       gap: 16,
+      // the rail takes its height from the column (threadsH); with the
+      // default stretch the old rail height kept the column tall after a
+      // thread was removed, so the column never reported its new height and
+      // the rail's line + dot to the removed box stayed (client, Dec 2)
+      alignItems: "flex-start",
     },
     rail: {
       width: 16,

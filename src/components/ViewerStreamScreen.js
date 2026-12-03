@@ -2736,19 +2736,14 @@ const MeetingView = ({
                     <Text style={styles.liveAskCounterText}>CHARACTERS</Text>
                   </View>
                   <View style={styles.liveAskComposerRow}>
-                    <TouchableOpacity
-                      style={styles.liveAskCloseOuter}
-                      activeOpacity={0.7}
+                    {/* Close-Small-Button: 46 glass, close 18 (same as every sheet) */}
+                    <GlassBackButton
+                      icon="close"
+                      size={46}
+                      iconSize={18}
                       onPress={handleLiveAskClose}
-                    >
-                      <Blur />
-                      <Icons
-                        family="AntDesign"
-                        name="close"
-                        size={18}
-                        color={COLORS.white}
-                      />
-                    </TouchableOpacity>
+                      accessibilityLabel="Close"
+                    />
                     <View style={styles.liveAskInputPill}>
                       <Blur />
                       <TextInput

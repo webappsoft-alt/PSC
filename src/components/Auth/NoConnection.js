@@ -1,6 +1,7 @@
 import { BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
 
-import Icons from "../Icons";
+import PscLoader from "../PscLoader";
+import TvStaticBackground from "../TvStaticBackground";
 import PromptLayout, { PromptTexts } from "./PromptLayout";
 import { RingButton, SoftButton, useAuthPalette } from "./AuthKit";
 
@@ -27,6 +28,9 @@ const NoConnection = ({ onRetry }) => {
     <View style={StyleSheet.absoluteFill}>
       <PromptLayout
         variant="notif"
+        // client (Dec 2026): an "old TV station" moiré behind, with the PSC
+        // star outline (white tracing clockwise) instead of the wifi icon
+        background={<TvStaticBackground />}
         actions={
           <>
             <RingButton title="Try connect to Wi-Fi" onPress={openWifiSettings} />
@@ -40,16 +44,7 @@ const NoConnection = ({ onRetry }) => {
         }
       >
         <PromptTexts
-          icon={
-            <View style={[styles.iconCircle, { backgroundColor: p.t04 }]}>
-              <Icons
-                family="MaterialSymbolsRoundedFilled"
-                name="signal_wifi_bad"
-                size={40}
-                color={p.gold64}
-              />
-            </View>
-          }
+          icon={<PscLoader size={80} color={p.isDark ? "#FFFFFF" : "#121212"} />}
           title="No Connection"
           body="It seems that you have no internet connexion"
           note="Try connecting your device to a wi-fi point or use data."
@@ -61,12 +56,4 @@ const NoConnection = ({ onRetry }) => {
 
 export default NoConnection;
 
-const styles = StyleSheet.create({
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+

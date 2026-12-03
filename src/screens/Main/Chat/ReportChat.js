@@ -58,6 +58,7 @@ const ReportChat = () => {
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
   const user = route?.params?.user || null;
   const conversationId = route?.params?.conversationId;
+  const postId = route?.params?.postId;
 
   const [reason, setReason] = useState(null);
   const [note, setNote] = useState("");
@@ -80,10 +81,11 @@ const ReportChat = () => {
         reason: reason.name,
         note: note.trim(),
         conversationId,
+        postId,
       });
       if (!res?.data?.success) throw new Error(res?.data?.message || "failed");
-      ToastMessage("Thank you, your report was submitted", "success");
-      navigation.goBack();
+      // Figma Report-Sent-Screen replaces the form
+      navigation.replace("ReviewSent", { kind: "report" });
     } catch (e) {
       ToastMessage(e?.message || "Could not submit the report", "error");
     } finally {

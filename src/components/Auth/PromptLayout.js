@@ -19,7 +19,7 @@ import fonts from "../../assets/fonts";
  * centred between y = 130 and y = 626 (padding 130/24/186/24), actions pinned
  * to the bottom (154 high, top at 658).
  */
-const PromptLayout = ({ variant = "ads", children, actions }) => {
+const PromptLayout = ({ variant = "ads", children, actions, background }) => {
   const p = useAuthPalette();
   const insets = useSafeAreaInsets();
   return (
@@ -28,7 +28,7 @@ const PromptLayout = ({ variant = "ads", children, actions }) => {
         barStyle={p.isDark ? "light-content" : "dark-content"}
         backgroundColor={p.bg}
       />
-      <SquiggleBackground variant={variant} />
+      {background || <SquiggleBackground variant={variant} />}
       <View
         style={[
           styles.content,

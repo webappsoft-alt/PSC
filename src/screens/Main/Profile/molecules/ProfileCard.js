@@ -1,6 +1,7 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { useState } from "react";
-import { Image, Linking, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useEffect, useState } from "react";
+import { get } from "../../../../services/ApiRequest";
+import { Clipboard, Image, Linking, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSelector } from "react-redux";
 
 import fonts from "../../../../assets/fonts";
@@ -12,6 +13,7 @@ import ImageFastViewer from "../../../../components/ImageFastViewer";
 import { SheetAction } from "../../Home/molecules/RepostModal";
 import LogoAvatar, { LOGO_INSET, isLogoAvatar } from "../../../../components/LogoAvatar";
 import { titleCase } from "../../../../utils/career";
+import { ToastMessage } from "../../../../utils/ToastMessage";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import moment from "moment";
 import {
@@ -156,6 +158,19 @@ export default function ProfileCard({
 
   // location tap → ask whether to open Maps or Google Maps (client, Nov 2026)
   const [mapsSheet, setMapsSheet] = useState(false);
+  // Figma Profile-Premium (3091:1143): company profiles show "N Affiliates"
+  // after In Common → Profile › Affiliates
+  const [affiliates, setAffiliates] = useState(null);
+  useEffect(() => {
+    if (!isCompany || !user?._id) return undefined;
+    let alive = true;
+    get(`career/affiliates/${user._id}?summary=1`)
+      .then((r) => alive && setAffiliates(r?.data?.data?.total ?? 0))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isCompany, user?._id]);
   const openInMaps = (app) => {
     setMapsSheet(false);
     const q = encodeURIComponent(cityLabel || "");
@@ -271,15 +286,27 @@ export default function ProfileCard({
       {/* Avatar + username */}
       <View style={[styles.nameRow, { minHeight: layout.avatar }]}>
         {renderAvatar()}
-        <CustomText
-          label={user?.username || name}
-          fontFamily={fonts.semiBold}
-          fontSize={22}
-          letterSpacing={-0.22}
-          color={textColor}
-          numberOfLines={1}
-          containerStyle={styles.grow}
-        />
+        {/* client (Dec 2026): tapping the username copies it */}
+        <TouchableOpacity
+          activeOpacity={0.6}
+          style={styles.grow}
+          onPress={() => {
+            const v = user?.username || name;
+            if (!v) return;
+            Clipboard.setString(v);
+            ToastMessage("Username copied to clipboard", "success");
+          }}
+          accessibilityLabel="Copy username"
+        >
+          <CustomText
+            label={user?.username || name}
+            fontFamily={fonts.semiBold}
+            fontSize={22}
+            letterSpacing={-0.22}
+            color={textColor}
+            numberOfLines={1}
+          />
+        </TouchableOpacity>
       </View>
 
       {/* Job · education · location · (other user) inline stats */}
@@ -455,6 +482,13 @@ export default function ProfileCard({
           />
           {/* "In Common" is about the viewer and this user — not on my own profile */}
           {isOtherUser && <Stat value={formatProfileCount(inCommon)} label="In Common" />}
+          {isCompany && affiliates != null && (
+            <Stat
+              value={formatProfileCount(affiliates)}
+              label="Affiliates"
+              onPress={() => navigation.navigate("Affiliates", { userId: user._id, accent })}
+            />
+          )}
         </View>
       </View>
 

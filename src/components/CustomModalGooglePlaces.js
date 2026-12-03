@@ -14,6 +14,8 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 
 import CustomInput from "./CustomInput";
+import SearchInput from "./SearchInput";
+import TrimText from "./TrimText";
 import Icons from "./Icons";
 import GlassBackButton from "./GlassBackButton";
 import CustomModal from "./CustomModal";
@@ -327,6 +329,10 @@ const CustomModalGooglePlaces = ({
       city: null,
       zipCode: null,
       country: null,
+      // ISO code (short_name): the feed label is "City, CC" — the country
+      // name comes in the device language ("Suisse", "Schweiz") and didn't
+      // always match the English country list (client, Dec 2)
+      countryCode: null,
     };
 
     addressComponents.forEach((component) => {
@@ -338,6 +344,7 @@ const CustomModalGooglePlaces = ({
         components.zipCode = component.long_name;
       } else if (component.types.includes("country")) {
         components.country = component.long_name;
+        components.countryCode = component.short_name || null;
       }
     });
 
@@ -391,6 +398,7 @@ const CustomModalGooglePlaces = ({
         city: item.city,
         state: item.state,
         country: item.country,
+        countryCode: item.countryCode || null,
         zipCode: item.zipCode,
         distance: item.distance,
       };
@@ -456,6 +464,8 @@ const CustomModalGooglePlaces = ({
         city: components.city,
         state: components.state,
         country: components.country,
+
+        countryCode: components.countryCode,
         zipCode: components.zipCode,
         distance: distance,
       };
@@ -540,6 +550,8 @@ const CustomModalGooglePlaces = ({
                 city: components.city || null,
                 state: components.state || null,
                 country: components.country || null,
+
+                countryCode: components.countryCode || null,
                 zipCode: components.zipCode || null,
               };
             }
@@ -718,6 +730,8 @@ const CustomModalGooglePlaces = ({
               "",
             state: components.state || null,
             country: components.country || null,
+
+            countryCode: components.countryCode || null,
             zipCode: components.zipCode || null,
             distance: item?.distance,
           };
@@ -763,7 +777,7 @@ const CustomModalGooglePlaces = ({
       >
         <View style={[styles.row, { flex: 1 }]}>
           <View style={{ flex: 1, gap: 8 }}>
-            <CustomText
+            <TrimText
               label={
                 item?.structured_formatting?.main_text ||
                 item?.description ||
@@ -774,7 +788,7 @@ const CustomModalGooglePlaces = ({
               letterSpacing={-0.5}
               numberOfLines={1}
             />
-            <CustomText
+            <TrimText
               label={
                 item?.structured_formatting?.secondary_text || item?.city || ""
               }
@@ -789,7 +803,7 @@ const CustomModalGooglePlaces = ({
 
         {distanceText ? (
           <View style={{ alignItems: "flex-end", justifyContent: "center" }}>
-            <CustomText
+            <TrimText
               label={distanceText}
               fontFamily={fonts.medium}
               fontSize={14}
@@ -910,6 +924,8 @@ const CustomModalGooglePlaces = ({
               city: components.city,
               state: components.state,
               country: components.country,
+
+              countryCode: components.countryCode,
               zipCode: components.zipCode,
             };
           } catch (e) {
@@ -937,30 +953,20 @@ const CustomModalGooglePlaces = ({
     <CustomModal isChange isVisible={isVisible} onDisable={closeModal}>
       <View style={styles.modalContainer}>
         <View style={[styles.modalHeader, { paddingTop: Math.max(insests.top, 44) + 12 }]}>
-          {/* Figma: search pill 40 r100 white 4% + 40 close circle, gap 8 */}
+          {/* Figma Select-Location 2257:3797: shared Search-bar (40, r100,
+              white 4% + GLASS) · 8 · Close-Big-Button (40 glass, close 20) */}
           <View style={{ flex: 1 }}>
-          <CustomInput
-            search
-            width="100%"
-            height={40}
-            borderRadius={100}
-            marginBottom={0.1}
-            isClear={() => setSearchQuery("")}
-            onChangeText={handleInputChange}
-            value={searchQuery}
-            placeholder="Search location..."
-            autoFocus
-            backgroundColor={isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(18, 18, 18, 0.04)"}
-          />
+            <SearchInput
+              width="100%"
+              value={searchQuery}
+              onChangeText={handleInputChange}
+              placeholder="Search location..."
+              autoFocus
+              isCross
+              CrossPress={() => handleInputChange("")}
+              CrossPressBack={closeModal}
+            />
           </View>
-          {/* Figma Close-Big-Button: 40 glass, close 20 @64% */}
-          <GlassBackButton
-            icon="close"
-            iconSize={20}
-            onPress={closeModal}
-            style={styles.crossContainer}
-            accessibilityLabel="Close"
-          />
         </View>
         <TouchableOpacity
           activeOpacity={0.6}
@@ -972,7 +978,7 @@ const CustomModalGooglePlaces = ({
             {/* Figma: location_on 24 #007BFF */}
             <Icons family="MaterialSymbolsRoundedFilled" name="location_on" size={24} color="#007BFF" />
             <View style={{ flex: 1, gap: 8 }}>
-              <CustomText
+              <TrimText
                 label={
                   currentUserLocation
                     ? currentUserLocation.city || "Current Location"
@@ -984,7 +990,7 @@ const CustomModalGooglePlaces = ({
                 color={colors.text}
                 numberOfLines={1}
               />
-              <CustomText
+              <TrimText
                 label={
                   currentUserLocation
                     ? `${currentUserLocation.state || ""}, ${
@@ -1003,7 +1009,7 @@ const CustomModalGooglePlaces = ({
           {isLoadingCurrentLocation ? (
             <ActivityIndicator size="small" color={colors.textSecondary} />
           ) : (
-            <CustomText
+            <TrimText
               label={currentUserLocation ? "Currently here" : "Get location"}
               fontFamily={fonts.medium}
               fontSize={14}

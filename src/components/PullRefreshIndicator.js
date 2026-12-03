@@ -1,5 +1,6 @@
-import { useCallback, useRef } from "react";
-import { ActivityIndicator, Animated, Platform, StyleSheet } from "react-native";
+import { useCallback, useMemo, useRef } from "react";
+import { Animated, Platform, StyleSheet } from "react-native";
+import PscLoader from "./PscLoader";
 
 /**
  * iOS draws the RefreshControl spinner at the very top of the list, under a
@@ -20,6 +21,17 @@ export const usePullScroll = () => {
 };
 
 const PullRefreshIndicator = ({ scrollY, refreshing, top = 0, color = "#FFFFFF" }) => {
+  // built once (a per-render interpolation froze on Fabric). The loader rides
+  // 12pt above the list's top edge, inside the gap the pull opens, so it
+  // never sits on the content; it shows once the gap fits it.
+  const opacity = useMemo(
+    () => scrollY.interpolate({ inputRange: [-56, -44], outputRange: [1, 0], extrapolate: "clamp" }),
+    [scrollY],
+  );
+  const shift = useMemo(
+    () => scrollY.interpolate({ inputRange: [-200, 0], outputRange: [200 - 44, -44], extrapolate: "clamp" }),
+    [scrollY],
+  );
   if (Platform.OS !== "ios") return null;
   return (
     <Animated.View
@@ -27,14 +39,14 @@ const PullRefreshIndicator = ({ scrollY, refreshing, top = 0, color = "#FFFFFF" 
       style={[
         styles.wrap,
         {
-          top: top + 18,
-          opacity: refreshing
-            ? 1
-            : scrollY.interpolate({ inputRange: [-70, -20], outputRange: [1, 0], extrapolate: "clamp" }),
+          // Figma Home-Feed: the 32pt PSC loader, 12 above the content
+          top,
+          opacity,
+          transform: [{ translateY: shift }],
         },
       ]}
     >
-      <ActivityIndicator size="small" color={color} />
+      <PscLoader color={color} />
     </Animated.View>
   );
 };

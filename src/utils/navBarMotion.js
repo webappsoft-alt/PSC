@@ -115,11 +115,83 @@ export const setHomeNavGate = (on) => {
 };
 
 /**
+ * The other pager pages (Profile, Events, Shows, Jobs) — same motion as the
+ * Home feed (client, Dec 2): the bar follows the finger while scrolling and
+ * the floating "+" grows in / shrinks away with it, then the motion is
+ * finished (snapped) when the scroll stops. Only one page is on screen at a
+ * time, so they share one 0..1 value; it is reset whenever the page changes.
+ * Driven from each page's scroll events (JS), so it works for any list.
+ */
+export const PAGE_NAV_HIDE = new Animated.Value(0);
+let pageHideJs = 0; // 0..NAV_HIDE_DISTANCE
+let pagePrevY = null;
+let pageLastY = 0;
+let pageSnapTimer = null;
+let pageSnapAnim = null;
+
+const pageValue = () =>
+  (pageHideJs / NAV_HIDE_DISTANCE) *
+  Math.min(1, Math.max(0, pageLastY / NAV_HIDE_DISTANCE));
+
+/** Show the bar again (page focus, page change, back at the top). */
+// no offset given (page change): the next scroll event is the new baseline,
+// so a page that was left scrolled down doesn't hide the bar on its first move
+export const resetPageNavHide = (currentOffset) => {
+  if (pageSnapTimer) clearTimeout(pageSnapTimer);
+  pageSnapTimer = null;
+  pageSnapAnim?.stop?.();
+  pageSnapAnim = null;
+  pageHideJs = 0;
+  pageLastY = Math.max(0, Number(currentOffset) || 0);
+  pagePrevY = currentOffset == null ? null : pageLastY;
+  PAGE_NAV_HIDE.setValue(0);
+};
+
+/** Finish a half-way motion: hidden if more than half hidden, else shown. */
+export const snapPageNavHide = () => {
+  if (pageSnapTimer) clearTimeout(pageSnapTimer);
+  pageSnapTimer = null;
+  const nearTop = pageLastY <= NAV_HIDE_DISTANCE;
+  const toHide = !nearTop && pageHideJs >= NAV_HIDE_DISTANCE / 2;
+  const target = toHide ? NAV_HIDE_DISTANCE : 0;
+  if (pageHideJs === target && (toHide || pageValue() === 0)) return;
+  pageHideJs = target;
+  pageSnapAnim = Animated.timing(PAGE_NAV_HIDE, {
+    toValue: toHide ? 1 : 0,
+    duration: 260,
+    easing: Easing.out(Easing.cubic),
+    useNativeDriver: true,
+  });
+  pageSnapAnim.start(() => {
+    pageSnapAnim = null;
+  });
+};
+
+/** Feed the page's contentOffset.y from every scroll event. */
+export const trackPageNavScroll = (offset) => {
+  const y = Number(offset) || 0;
+  if (pagePrevY == null) pagePrevY = y;
+  // a scroll moves the bar from wherever a snap left it
+  if (pageSnapAnim) {
+    pageSnapAnim.stop();
+    pageSnapAnim = null;
+  }
+  pageHideJs = Math.min(NAV_HIDE_DISTANCE, Math.max(0, pageHideJs + (y - pagePrevY)));
+  pagePrevY = y;
+  pageLastY = Math.max(0, y);
+  PAGE_NAV_HIDE.setValue(pageValue());
+  // no momentum / drag-end hooks needed: the motion is finished once the
+  // scroll has been still for a moment
+  if (pageSnapTimer) clearTimeout(pageSnapTimer);
+  pageSnapTimer = setTimeout(snapPageNavHide, 120);
+};
+
+/**
  * Combine a JS-state 0..1 "hidden" value with the native feed one and clamp,
  * so either source can hide the bar and neither can push it past hidden.
  */
 export const combineNavHide = (stateHide01) =>
-  Animated.add(stateHide01, HOME_NAV_HIDE).interpolate({
+  Animated.add(Animated.add(stateHide01, HOME_NAV_HIDE), PAGE_NAV_HIDE).interpolate({
     inputRange: [0, 1],
     outputRange: [0, 1],
     extrapolate: "clamp",

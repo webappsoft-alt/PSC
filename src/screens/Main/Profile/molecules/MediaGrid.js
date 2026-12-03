@@ -14,6 +14,9 @@ import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
+import TabEmptyState from "./TabEmptyState";
+import { SortLabel } from "./ProfileCompactHeader";
+import { Bone, SkeletonGroup } from "../../../../components/Skeleton";
 
 const { width } = Dimensions.get("window");
 const IMAGE_SIZE = width / 3;
@@ -158,39 +161,36 @@ const MediaGrid = ({
 
   return (
     <View style={[styles.container, { marginBottom }]}>
-      {/* Header */}
+      {/* Header — only over a grid: an empty tab shows just the empty
+          state, at the same top as the other tabs (client, Dec 2) */}
+      {/* Figma Profile media header (Frame 7, 3751:3857): 44 tall, pad 0/12,
+          sort label · edit 24 (white 48%, white while editing) · 16 ·
+          window 24 · 16 · lock 20 — Material Symbols Rounded Filled */}
+      {mediaData?.length > 0 && (
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Image
-            source={Images.mostRecent}
-            style={{ height: 20, width: 20, tintColor: colors.text }}
-          />
-          <CustomText label="Most Recent" fontFamily={fonts.medium} />
-        </View>
+        <SortLabel />
         <View style={styles.headerRight}>
-          {editable && <TouchableOpacity onPress={toggleEditMode}>
-            <Image
-              source={Images.edit}
-              style={[
-                styles.headerIcon,
-                { tintColor: isEditMode ? colors.textSecondary : colors.text },
-              ]}
-            />
-          </TouchableOpacity>}
-          <TouchableOpacity>
-            <Image
-              source={Images.gridProfile}
-              style={[styles.headerIcon, { tintColor: colors.text }]}
-            />
+          {editable && (
+            <TouchableOpacity onPress={toggleEditMode} hitSlop={8} accessibilityLabel="Edit media">
+              <Icons
+                family="MaterialSymbolsRoundedFilled"
+                name="edit"
+                size={24}
+                color={isEditMode ? "#FFFFFF" : "rgba(255, 255, 255, 0.48)"}
+              />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity hitSlop={8} accessibilityLabel="Grid view">
+            <Icons family="MaterialSymbolsRoundedFilled" name="window" size={24} color="#FFFFFF" />
           </TouchableOpacity>
-{editable && (          <TouchableOpacity>
-            <Image
-              source={Images.lock}
-              style={[styles.headerIcon, { tintColor: colors.text }]}
-            />
-          </TouchableOpacity>)}
+          {editable && (
+            <TouchableOpacity hitSlop={8} accessibilityLabel="Private media">
+              <Icons family="MaterialSymbolsRoundedFilled" name="lock" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
+      )}
 
       <FlatList
         data={mediaData}
@@ -199,29 +199,8 @@ const MediaGrid = ({
         numColumns={3}
         scrollEnabled={false}
         contentContainerStyle={styles.gridContainer}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Icons
-              family="MaterialSymbolsRoundedFilled"
-              name="image"
-              size={80}
-              color="rgba(255, 255, 255, 0.48)"
-            />
-            <CustomText
-              label="No Media"
-              fontSize={32}
-              fontFamily={fonts.BoldItalic}
-              fontStyle="italic"
-              color="#FFFFFF"
-              marginTop={12}
-            />
-            <CustomText
-              label="There are no photos or videos right now."
-              fontFamily={fonts.medium}
-              color="rgba(255, 255, 255, 0.48)"
-            />
-          </View>
-        }
+        // same empty state (and top) as every other profile tab
+        ListEmptyComponent={<TabEmptyState tabKey="Media" />}
       />
     </View>
   );
@@ -229,15 +208,37 @@ const MediaGrid = ({
 
 export default MediaGrid;
 
+/**
+ * Loading state of the Media tab: the same 3-column square grid, pulsing
+ * like every PSC skeleton — never "No Media" before the answer (client,
+ * Dec 2). The 44pt bone row stands in for the grid header.
+ */
+export const MediaGridSkeleton = () => (
+  <SkeletonGroup>
+    <View style={styles.header}>
+      <Bone width={120} height={20} radius={6} />
+      <Bone width={72} height={20} radius={6} />
+    </View>
+    <View style={styles.skeletonGrid}>
+      {Array.from({ length: 12 }).map((_, i) => (
+        <Bone key={i} width={IMAGE_SIZE} height={IMAGE_SIZE} radius={0} style={styles.skeletonCell} />
+      ))}
+    </View>
+  </SkeletonGroup>
+);
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  skeletonGrid: { flexDirection: "row", flexWrap: "wrap" },
+  // hairline between cells so the squares read as a grid while pulsing
+  skeletonCell: { borderWidth: 0.5, borderColor: "#121212" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 12,
+    height: 44,
     paddingHorizontal: 12,
   },
   headerLeft: {

@@ -302,15 +302,27 @@ const ProfileHeader = ({
             <SkeletonBlock color={colors.surfaceAlt} style={styles.nameSkeleton} />
           ) : (
             <>
-            <CustomText
-              label={name?.trim() || ""}
-              fontSize={20}
-              fontFamily={fonts.semiBold}
-              color={contentColor}
-              textTransform={"capitalize"}
-              numberOfLines={1}
-              containerStyle={styles.nameContainer}
-            />
+            {/* client (Dec 2026): tapping the display name copies it */}
+            <TouchableOpacity
+              activeOpacity={0.6}
+              style={styles.nameContainer}
+              onPress={() => {
+                const v = name?.trim();
+                if (!v) return;
+                Clipboard.setString(v);
+                ToastMessage("Display name copied to clipboard", "success");
+              }}
+              accessibilityLabel="Copy display name"
+            >
+              <CustomText
+                label={name?.trim() || ""}
+                fontSize={20}
+                fontFamily={fonts.semiBold}
+                color={contentColor}
+                textTransform={"capitalize"}
+                numberOfLines={1}
+              />
+            </TouchableOpacity>
             {/* Premium/Premium+ → tier star only (already verified);
                 otherwise blue filled shield if verified, grey outline if not */}
             <ProfileNameBadge user={user} mutedColor={mutedColor} />

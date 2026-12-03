@@ -80,6 +80,9 @@ const CustomInput = ({
   // publish box: Figma open_in_full 36 circle left of the mic (hidden while
   // the box is already full height, as in Publish-A-Post-Multi-line-input)
   onExpandPress,
+  // the box is expanded: the same circle shows close_fullscreen and brings
+  // it back to its normal height (client, Dec 2)
+  expanded = false,
 }) => {
   const { colors } = useTheme();
   const resolvedPlaceholderColor = placeholderTextColor || colors.iconMuted;
@@ -105,6 +108,15 @@ const CustomInput = ({
     });
     return out.sort((a, b) => a.at - b.at);
   })();
+  // Inline mention pictures are placed from a hidden copy of the text. The
+  // field and that copy only lay lines out identically with an explicit line
+  // height — with the font's automatic one the field's lines sat ~3pt lower
+  // and the picture floated above the name (client screenshot, Dec 2). 1.4 ×
+  // size is Poppins' own line box (ascender 1.05 + descender 0.35), so the
+  // line spacing doesn't change; the chat field does the same (lineHeight 20).
+  const mentionLineHeight = mentionAvatars
+    ? Math.round(((StyleSheet.flatten([styles.input, inputTextStyle]) || {}).fontSize || 16) * 1.4)
+    : undefined;
   const [hidePass, setHidePass] = useState(true);
   const [showSuccessColor, setShowSuccessColor] = useState(false);
 
@@ -178,6 +190,11 @@ const CustomInput = ({
     // Text wrapped differently from the field, so text ran to the edge and
     // got cut (Nov 20 test). Caption effects are styled live as well.
     const baseColor = error ? "#EE1045" : showSuccessColor ? "#64CD75" : colors.text;
+    // every span carries the field's own font (inputTextStyle, else the
+    // Regular 16 default): the mention name and the typed text must match
+    // (client, Dec 2 — the name read Medium next to Regular text)
+    const fieldFont = StyleSheet.flatten([styles.input, inputTextStyle]) || {};
+    const spanFont = { fontFamily: fieldFont.fontFamily, fontSize: fieldFont.fontSize };
     const out = [];
     parts.forEach((part, index) => {
       if (part.isMention) {
@@ -185,14 +202,14 @@ const CustomInput = ({
         if (avatar) {
           out.push(
             <Text key={`m${index}`}>
-              <Text style={styles.mentionAt}>@</Text>
-              <Text style={{ color: "#007BFF" }}>{part.text.slice(1)}</Text>
+              <Text style={[spanFont, styles.mentionAt]}>@</Text>
+              <Text style={[spanFont, { color: "#007BFF" }]}>{part.text.slice(1)}</Text>
             </Text>,
           );
           return;
         }
         out.push(
-          <Text key={`m${index}`} style={{ color: "#007BFF" }}>
+          <Text key={`m${index}`} style={[spanFont, { color: "#007BFF" }]}>
             {part.text}
           </Text>,
         );
@@ -200,7 +217,7 @@ const CustomInput = ({
       }
       richEditSpans(part.text).forEach((span, j) => {
         out.push(
-          <Text key={`t${index}-${j}`} style={[{ color: baseColor }, span.style]}>
+          <Text key={`t${index}-${j}`} style={[spanFont, { color: baseColor }, span.style]}>
             {span.text}
           </Text>,
         );
@@ -320,7 +337,7 @@ const CustomInput = ({
                   style={[styles.mentionMeasure, { width: fieldBox.width }]}
                 >
                   <Text
-                    style={[styles.input, { height: undefined, flex: undefined }, inputTextStyle]}
+                    style={[styles.input, { height: undefined, flex: undefined }, inputTextStyle, mentionLineHeight ? { lineHeight: mentionLineHeight } : null, multiline ? { paddingRight: 12 } : null]}
                     onTextLayout={(ev) => {
                       const lines = ev.nativeEvent.lines || [];
                       const last = lines[lines.length - 1];
@@ -395,6 +412,9 @@ const CustomInput = ({
                 width: secureTextEntry ? "91%" : isSwitch ? "80%" : prefix ? undefined : "99%",
                 paddingVertical: paddingVertical,
                 paddingLeft: search ? 8 : 0,
+                // the box only pads its left side: a wrapping text ran into
+                // the right edge (client, Dec 2) — same 12 on the right
+                paddingRight: multiline ? 12 : undefined,
                 color: error
                   ? "#EE1045"
                   : showSuccessColor
@@ -402,6 +422,7 @@ const CustomInput = ({
                   : colors.text,
               },
               inputTextStyle,
+              mentionLineHeight ? { lineHeight: mentionLineHeight } : null,
             ]}
             secureTextEntry={
               secureTextEntry ? (hidePass ? true : false) : false
@@ -516,10 +537,10 @@ const CustomInput = ({
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={onExpandPress}
-                  accessibilityLabel="Expand the text box"
+                  accessibilityLabel={expanded ? "Minimize the text box" : "Expand the text box"}
                   style={[styles.micButton, { backgroundColor: colors.surfaceAlt }]}
                 >
-                  <Icons family="MaterialSymbolsRounded" name="open_in_full" size={18} color={colors.text} />
+                  <Icons family="MaterialSymbolsRounded" name={expanded ? "close_fullscreen" : "open_in_full"} size={18} color={colors.text} />
                 </TouchableOpacity>
               ) : null}
               {onMicPress ? (

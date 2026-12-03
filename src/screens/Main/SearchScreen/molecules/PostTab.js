@@ -37,6 +37,8 @@ import { compactCount } from "./TagRow";
 
 export const TAB_NAMES = PSC_TOPIC_NAMES;
 
+// topic → last live ticker strip (session cache)
+const LIVE_MARKET = {};
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
 const INK = "#121212";
 const PAGE = "#262626";
@@ -109,6 +111,37 @@ const Sparkline = ({ up, paths }) => {
  * symbol SemiBold 12 −4% · price SemiBold 12 −4% · market cap Medium 12
  * −4% (red / green with the change).
  */
+/**
+ * Ticker skeleton: the item's own boxes (text heights = trimmed 0.7 × size)
+ * while the live feed loads — the Figma sample figures looked like real
+ * prices that couldn't be opened (client, Dec 2).
+ */
+const TickerSkeleton = () => (
+  <SkeletonGroup>
+    <View style={styles.tickerRowSk}>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={styles.tickerCell}>
+          {i > 0 && <View style={styles.tickerRule} />}
+          <View style={styles.tickerItem}>
+            <View style={styles.sparkCol}>
+              <Bone width={56} height={22} />
+              <Bone width={30} height={7} style={styles.selfEnd} />
+            </View>
+            <View style={styles.tickerText}>
+              <View style={styles.symbolRow}>
+                <Bone width={10} height={10} radius={2} />
+                <Bone width={34} height={8.4} />
+              </View>
+              <Bone width={52} height={8.4} />
+              <Bone width={42} height={8.4} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  </SkeletonGroup>
+);
+
 const TickerItem = ({ item }) => {
   const up = item.change >= 0;
   const color = up ? GREEN : RED;
@@ -168,23 +201,47 @@ const PostTab = ({ isActive, topic }) => {
   // Ticker strip: live Twelve Data feed from the backend (first 12 of the
   // topic, client test feed gated by MARKET_TICKER_ENABLED); the Figma
   // sample figures only while the feed is off / unreachable
-  const [liveMarket, setLiveMarket] = useState(null);
+  // the last live strip per topic is kept for the session, so reopening
+  // Search shows (and opens) the real companies at once instead of the
+  // untappable Figma sample while the feed reloads (Dec 2 recording)
+  const [liveMarket, setLiveMarket] = useState(() => LIVE_MARKET[topicName] || null);
+  // "loading" → skeleton · "live" · "sample" (feed switched off, or still
+  // unreachable after the retries) → the Figma sample strip
+  const [marketState, setMarketState] = useState(() => (LIVE_MARKET[topicName] ? "live" : "loading"));
   useEffect(() => {
     let alive = true;
     let timer = null;
     let tries = 0;
-    setLiveMarket(null);
+    let fails = 0;
+    setLiveMarket(LIVE_MARKET[topicName] || null);
+    setMarketState(LIVE_MARKET[topicName] ? "live" : "loading");
+    const failed = () => {
+      if (!alive) return;
+      if (LIVE_MARKET[topicName]) return;
+      if (fails < 3) {
+        fails += 1;
+        timer = setTimeout(load, 4000 * fails);
+      } else setMarketState("sample");
+    };
     const load = () => {
       get(`career/market?topic=${encodeURIComponent(topicName)}`)
         .then((res) => {
           const d = res?.data?.data || res?.data;
-          if (!alive || !d?.enabled) return;
+          if (!alive) return;
+          if (d && d.enabled === false) {
+            setMarketState("sample");
+            return;
+          }
+          if (!d?.enabled) return failed();
+          if (!d.items?.length) failed();
+          else setMarketState("live");
           if (Array.isArray(d.items) && d.items.length) {
-            setLiveMarket({
+            setLiveMarket((LIVE_MARKET[topicName] = {
+              live: true,
               asOf: d.asOf ? moment(d.asOf).format("D MMM YYYY, HH:mm") : moment().format("D MMM YYYY"),
               source: d.source?.name || "Twelve Data",
               items: d.items.map(liveMarketItem),
-            });
+            }));
           }
           // the provider's per-minute limit can leave the strip partly filled:
           // ask again shortly so the remaining companies appear
@@ -193,7 +250,7 @@ const PostTab = ({ isActive, topic }) => {
             timer = setTimeout(load, 20000);
           }
         })
-        .catch(() => {});
+        .catch(failed);
     };
     load();
     return () => {
@@ -290,11 +347,27 @@ const PostTab = ({ isActive, topic }) => {
           showsHorizontalScrollIndicator={false}
           style={styles.tickerBleed}
           contentContainerStyle={styles.tickerRow}
+          scrollEnabled={marketState !== "loading"}
         >
-          {market.items.map((item, i) => (
+          {marketState === "loading" ? <TickerSkeleton /> : null}
+          {(marketState === "loading" ? [] : market.items).map((item, i) => (
             <View key={item.symbol} style={styles.tickerCell}>
               {i > 0 && <View style={styles.tickerRule} />}
-              <TickerItem item={item} />
+              {/* a company opens its stock detail (Figma Search-Stock-Detail)
+                  — only live items: the Figma sample cards have no data */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={!market.live}
+                onPress={() =>
+                  navigation.navigate("StockDetail", {
+                    symbol: item.symbol,
+                    logo: item.logo,
+                    name: item.name,
+                  })
+                }
+              >
+                <TickerItem item={item} />
+              </TouchableOpacity>
             </View>
           ))}
         </ScrollView>
@@ -302,6 +375,15 @@ const PostTab = ({ isActive, topic }) => {
       <View style={styles.gap} />
       {/* "ⓘ As of 18 Nov 2026." · "Source: …" — Regular 10 −3% white 48% */}
       <View style={styles.infoBlock}>
+        {marketState === "loading" ? (
+          <SkeletonGroup>
+            <View style={styles.infoRow}>
+              <Bone width={96} height={7} />
+              <View style={styles.grow} />
+              <Bone width={110} height={7} />
+            </View>
+          </SkeletonGroup>
+        ) : (
         <View style={styles.infoRow}>
           <Icons family={MS} name="info" size={10} color={W48} />
           <T
@@ -322,6 +404,7 @@ const PostTab = ({ isActive, topic }) => {
             numberOfLines={1}
           />
         </View>
+        )}
       </View>
 
       <View style={styles.gap} />
@@ -543,6 +626,8 @@ const styles = StyleSheet.create({
   tickerCell: { flexDirection: "row", gap: 8 },
   tickerRule: { width: 1, height: 34, backgroundColor: W4 },
   tickerItem: { flexDirection: "row", gap: 8, minHeight: 34 },
+  tickerRowSk: { flexDirection: "row", gap: 8 },
+  selfEnd: { alignSelf: "flex-end" },
   sparkCol: { width: 56, gap: 4, paddingTop: 1 },
   spark: { width: 56, height: 22 },
   sparkLine: { position: "absolute", left: 0, top: 0 },

@@ -16,6 +16,7 @@ import fonts from "../assets/fonts";
 import { COLORS } from "../utils/COLORS";
 import CustomInput from "./CustomInput";
 import { useTheme } from "../contexts/ThemeContext";
+import SearchInput from "./SearchInput";
 
 const PAGE_SIZE = 20;
 
@@ -271,15 +272,13 @@ const CustomDropdown = ({
         title={modalTitle}
       >
         <View>
+          {/* Figma Search-bar: 40 pill, white 4% + GLASS */}
           {isSearch && (
-            <CustomInput
+            <SearchInput
               placeholder="Search..."
               value={searchText}
               onChangeText={setSearchText}
-              autoFocus={false}
-              clearButtonMode="while-editing"
-              placeholderTextColor={COLORS.gray2}
-              textColor={COLORS.white}
+              marginBottom={8}
             />
           )}
 

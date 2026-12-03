@@ -16,6 +16,22 @@ const TABS = {
   Liked: ["favorite", "No Likes", "There are no liked posts right now."],
   Saved: ["bookmark", "No Saved Posts", "There are no saved posts right now."],
   About: ["info", "No Info", "There is no information about this profile yet."],
+  Media: ["image", "No Media", "There are no photos or videos right now."],
+};
+
+/**
+ * Shared box of every profile tab's empty state (posts tabs, Media, Store,
+ * company Jobs / Events): top-aligned at the same 80pt, so switching tabs
+ * never moves the icon — centring made it depend on the content height (a
+ * CTA moved it up) and on the sort row above (client, Dec 2).
+ */
+export const PROFILE_EMPTY_STYLE = {
+  justifyContent: "flex-start",
+  alignItems: "center",
+  paddingTop: 80,
+  paddingBottom: 40,
+  paddingHorizontal: 20,
+  minHeight: 320,
 };
 
 /** Empty state of the profile post tabs, same pattern as the rest of PSC. */
@@ -41,12 +57,5 @@ const TabEmptyState = ({ tabKey, text }) => {
 export default TabEmptyState;
 
 const styles = StyleSheet.create({
-  wrap: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-    minHeight: 320,
-  },
+  wrap: PROFILE_EMPTY_STYLE,
 });

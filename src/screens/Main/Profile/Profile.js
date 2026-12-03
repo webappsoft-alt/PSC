@@ -27,6 +27,7 @@ import { useTheme } from "../../../contexts/ThemeContext";
 import { useTabBarActions } from "../../../navigation/TabStack";
 import { del, get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
+import { resetPageNavHide, trackPageNavScroll } from "../../../utils/navBarMotion";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import FeedPostItem from "../Home/molecules/FeedPostItem";
 import PostCardSkeleton from "../Home/molecules/PostCardSkeleton";
@@ -34,11 +35,11 @@ import BannerModal from "./molecules/BannerModal";
 import TabEmptyState from "./molecules/TabEmptyState";
 import DelImagesModal from "./molecules/DelImagesModal";
 import FinalizeProfile from "./molecules/FinalizeProfile";
-import MediaGrid from "./molecules/MediaGrid";
+import MediaGrid, { MediaGridSkeleton } from "./molecules/MediaGrid";
 import CareerTab from "./molecules/CareerTab";
 import ProfileCard, { getProfileCardLayout } from "./molecules/ProfileCard";
 import ProfileHeader from "./molecules/ProfileHeader";
-import ProfileCompactHeader, { ProfileSortRow } from "./molecules/ProfileCompactHeader";
+import ProfileCompactHeader, { CollapsingSortRow, ProfileSortRow } from "./molecules/ProfileCompactHeader";
 import PostsGrid from "./molecules/PostsGrid";
 import useCompactProfileHeader from "./molecules/useCompactProfileHeader";
 import useProfileTabPager, { ProfileTabPage } from "./molecules/useProfileTabPager";
@@ -115,47 +116,33 @@ const Profile = ({ isFocusedPage }) => {
 
   const tabBarVisibleRef = useRef(true);
 
+  // client (Dec 2): same bar / "+" motion as the Home feed — the bar
+  // follows the finger and the floating "+" grows in / shrinks away with it,
+  // finishing when the scroll stops (utils/navBarMotion)
+  const pageActiveRef = useRef(pageActive);
+  pageActiveRef.current = pageActive;
   useEffect(() => {
     const listener = scrollY.addListener(({ value }) => {
-      // at (or bouncing past) the top the bar is always shown — a flick
-      // back to the top could end on a "down" delta and leave it hidden
-      if (value <= 24) {
-        lastContentOffset.current = Math.max(0, value);
-        if (!tabBarVisibleRef.current) {
-          tabBarVisibleRef.current = true;
-          setIsTabBarVisible(true);
-        }
-        return;
-      }
-
-      const diff = value - lastContentOffset.current;
-
-      if (Math.abs(diff) < 20) return;
-
-      const shouldShow = diff < 0;
-
-      if (tabBarVisibleRef.current !== shouldShow) {
-        tabBarVisibleRef.current = shouldShow;
-        setIsTabBarVisible(shouldShow);
-      }
-
-      lastContentOffset.current = value;
+      lastContentOffset.current = Math.max(0, value);
+      if (pageActiveRef.current) trackPageNavScroll(value);
     });
 
     return () => {
       scrollY.removeListener(listener);
     };
-  }, [setIsTabBarVisible]);
+  }, [scrollY]);
 
   useFocusEffect(
     useCallback(() => {
       tabBarVisibleRef.current = true;
       setIsTabBarVisible(true);
-
-      // Reset last offset so scroll logic doesn’t instantly hide it
-      lastContentOffset.current = 0;
+      resetPageNavHide(lastContentOffset.current);
     }, []),
   );
+
+  useEffect(() => {
+    if (pageActive) resetPageNavHide(lastContentOffset.current);
+  }, [pageActive]);
 
   // the ScrollView's native-driven scroll value (ScreenWrapper hands it over
   // from its sticky header) → the compact header animates on the UI thread
@@ -463,29 +450,16 @@ const Profile = ({ isFocusedPage }) => {
         ))}
       </View>
     );
-    return (
+    const body = (
       <>
-        {SORTABLE_TABS.includes(t) && (
-          // the compact scrolled header carries its own sort row, so this
-          // one fades out with the text tabs — "Most Recent" never twice
-          <Animated.View
-            style={{ opacity: compact.anim ? compact.anim.textTabsOpacity : 1 }}
-          >
-            <ProfileSortRow
-              sortKey={sortKey}
-              onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
-              layout={postLayout}
-              onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
-            />
-          </Animated.View>
-        )}
         {t === OWN_TABS.length ? (
           <StoreTab userId={userData?._id} viewingSelf />
         ) : t === CAREER_TAB ? (
           <CareerTab userId={userData?._id} isOwner viewerId={userData?._id} />
         ) : t === MEDIA_TAB ? (
-          !active && !data ? (
-            skeleton
+          // skeleton until this tab's answer is in — never "No Media" first
+          pending && !(data && data.length) ? (
+            <MediaGridSkeleton />
           ) : (
             <MediaGrid
               mediaData={data || []}
@@ -523,6 +497,22 @@ const Profile = ({ isFocusedPage }) => {
           />
         )}
       </>
+    );
+    // no sort row over an empty (or still unknown) list: every tab's empty
+    // state then starts at the same top (client, Dec 2)
+    if (!SORTABLE_TABS.includes(t) || !(data && data.length)) return body;
+    // the compact scrolled header carries its own sort row: this one fades
+    // and the posts slide up over it — "Most Recent" never twice, no gap
+    return (
+      <CollapsingSortRow
+        collapse={compact.anim?.sortCollapse}
+        sortKey={sortKey}
+        onSort={() => setSortKey((k) => (k === "recent" ? "popular" : "recent"))}
+        layout={postLayout}
+        onLayoutToggle={() => setPostLayout((l) => (l === "list" ? "grid" : "list"))}
+      >
+        {body}
+      </CollapsingSortRow>
     );
   };
 

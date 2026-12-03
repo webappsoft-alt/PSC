@@ -110,7 +110,7 @@ const NewBadge = () => (
 );
 
 /** Image with the 8pt overlay (avatar · save on top, optional bottom row). */
-const ShowImage = ({ show, width, height, radius = 12, bottom }) => (
+const ShowImage = ({ show, width, height, radius = 12, bottom, noSave }) => (
   <View style={[styles.image, { width, height, borderRadius: radius }]}>
     {show?.cover ? (
       <FastImage
@@ -125,7 +125,7 @@ const ShowImage = ({ show, width, height, radius = 12, bottom }) => (
         color={show?.creator?.profileColor}
         size={20}
       />
-      <SaveButton show={show} />
+      {noSave ? null : <SaveButton show={show} />}
     </View>
     {bottom ? <View style={styles.imageBottom}>{bottom}</View> : <View />}
   </View>
@@ -418,6 +418,23 @@ export const PosterShowCard = memo(({ show, onPress, tall }) => (
       width={tall ? 160 : 108}
       height={tall ? 320 : 148}
       bottom={show?.isNew ? <NewBadge /> : null}
+    />
+  </TouchableOpacity>
+));
+
+/**
+ * "From The Feed" Short (Figma instance 3738:7446): 160 × 284, r12, pad 8 —
+ * cover, the creator's 20pt avatar top-left (the save circle is hidden in
+ * this card), "NEW" centred at the bottom for a Short from the last 7 days.
+ */
+export const ShortCard = memo(({ short, onPress }) => (
+  <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
+    <ShowImage
+      show={{ cover: short?.cover, creator: { avatar: short?.user?.avatar } }}
+      width={160}
+      height={284}
+      noSave
+      bottom={short?.isNew ? <NewBadge /> : null}
     />
   </TouchableOpacity>
 ));

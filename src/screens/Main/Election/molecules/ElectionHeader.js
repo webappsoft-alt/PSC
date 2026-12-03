@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import HalftoneFlow from "../../../../components/HalftoneFlow";
 import { BlurView } from "@react-native-community/blur";
 import {
   Animated,
@@ -234,6 +235,9 @@ export const ElectionHero = ({
   tab,
   onTab,
   tabs = TABS,
+  // topic hubs (client, Dec 2026): animated halftone background in the
+  // topic's own colours instead of a cover picture
+  halftoneSeed,
 }) => (
   <View style={[styles.hero, { height: heroHeight(insetTop, isDepartement) }]}>
     {isDepartement ? (
@@ -244,7 +248,9 @@ export const ElectionHero = ({
       />
     ) : (
       <>
-        {coverImage ? (
+        {halftoneSeed ? (
+          <HalftoneFlow seed={halftoneSeed} />
+        ) : coverImage ? (
           <FastImage source={{ uri: coverImage }} style={StyleSheet.absoluteFill} />
         ) : null}
         <LinearGradient

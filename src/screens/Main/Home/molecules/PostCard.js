@@ -984,6 +984,7 @@ const PostCard = ({
   // Client reference (Nov 2026): a deleted post dissolves into particles
   // before it leaves the list (DissolveOverlay); the API call runs after
   const [dissolving, setDissolving] = useState(false);
+  const pendingDissolve = useRef(false);
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   const dissolveFade = useRef(new Animated.Value(1)).current;
   const onCardLayout = useCallback((e) => {
@@ -994,10 +995,12 @@ const PostCard = ({
   }, []);
   const startDissolve = useCallback(() => {
     setDissolving(true);
+    // the overlay's band wipes the card away (1.3s); the card itself only
+    // fades at the very end, so nothing is left once the sweep is done
     Animated.timing(dissolveFade, {
       toValue: 0,
-      duration: 800,
-      delay: 100,
+      duration: 250,
+      delay: 1050,
       easing: Easing.in(Easing.quad),
       useNativeDriver: true,
     }).start();
@@ -2780,6 +2783,12 @@ const PostCard = ({
           postCaption={description}
           isOwner={isOwner}
           user={item?.author}
+          // report → the Submit Report form, then the Report-Sent screen
+          onReport={
+            item?.author?._id
+              ? () => setTimeout(() => navigation.navigate("ReportChat", { user: item.author, postId: item._id }), 500)
+              : undefined
+          }
           onEditPress={() => {
             setShowModal(false);
             setTimeout(() => {
@@ -2799,9 +2808,23 @@ const PostCard = ({
             }, 700);
           }}
           onDeletePress={() => {
+            // dissolve first, delete when the particles are gone — but only
+            // once the sheet has fully closed: starting it while the native
+            // modal was still fading out left the dimmed backdrop stuck on
+            // screen until the next tap (simulator check, Dec 3)
+            pendingDissolve.current = true;
             setShowModal(false);
-            // dissolve first, delete when the particles are gone
-            setTimeout(startDissolve, 350);
+            // safety net if the modal never reports its dismissal
+            setTimeout(() => {
+              if (!pendingDissolve.current) return;
+              pendingDissolve.current = false;
+              startDissolve();
+            }, 700);
+          }}
+          onClosed={() => {
+            if (!pendingDissolve.current) return;
+            pendingDissolve.current = false;
+            startDissolve();
           }}
           onHidePost={onHidePost}
           onHideUserPosts={onHideUserPosts}
@@ -2910,6 +2933,7 @@ const PostCard = ({
         width={cardSize.width}
         height={cardSize.height}
         color={COLORS.buttonColor}
+        coverColor={colors.background}
         onDone={onDissolveDone}
       />
     </View>

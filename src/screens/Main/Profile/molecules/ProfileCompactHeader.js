@@ -70,6 +70,14 @@ const Avatar = ({ user }) => {
 
 /** Figma sort row (44): sort 20 + "Most Recent" Medium 14 · layout toggle 24.
  *  Also shown above the post list, like the Media tab's "Most Recent" row. */
+/** Figma "Frame 13": sort glyph 20 · 8 · "Most Recent" Medium 14 */
+export const SortLabel = ({ label = "Most Recent" }) => (
+  <View style={styles.sortBtn}>
+    <Glyph d={FIG.sort} box={20} />
+    <T fs={14} ls={-0.07} ff={fonts.medium} label={label} />
+  </View>
+);
+
 export const ProfileSortRow = ({ sortKey = "recent", onSort, layout = "list", onLayoutToggle }) => (
   <View style={styles.sortRow}>
     <TouchableOpacity activeOpacity={0.7} onPress={onSort} style={styles.sortBtn} accessibilityLabel="Sort posts">
@@ -81,6 +89,45 @@ export const ProfileSortRow = ({ sortKey = "recent", onSort, layout = "list", on
     </TouchableOpacity>
   </View>
 );
+
+/**
+ * The list's sort row + the content under it. While the compact header
+ * (which carries its own sort row) comes in, this row fades and the content
+ * slides up over its height, so no empty gap is left in the list (client,
+ * Dec 2). `collapse` = useCompactProfileHeader().anim.sortCollapse (0 → 1,
+ * native-driven by the scroll).
+ */
+const SORT_ROW_H = 44;
+export const CollapsingSortRow = ({ collapse, children, ...sortProps }) => {
+  if (!collapse) {
+    return (
+      <>
+        <ProfileSortRow {...sortProps} />
+        {children}
+      </>
+    );
+  }
+  return (
+    <>
+      <Animated.View
+        style={{
+          opacity: collapse.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }),
+        }}
+      >
+        <ProfileSortRow {...sortProps} />
+      </Animated.View>
+      <Animated.View
+        style={{
+          transform: [
+            { translateY: collapse.interpolate({ inputRange: [0, 1], outputRange: [0, -SORT_ROW_H] }) },
+          ],
+        }}
+      >
+        {children}
+      </Animated.View>
+    </>
+  );
+};
 
 /**
  * Icon tab bar: equal cells; the active white-4% tile follows `position`,

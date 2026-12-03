@@ -1,5 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
-import { Animated, PanResponder, StyleSheet, TouchableOpacity, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import ReactNativeHapticFeedback from "react-native-haptic-feedback";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import fonts from "../../assets/fonts";
 import { SlidingSegmentControl } from "../Auth/SlidingSegmentControl";
 import CustomText from "../CustomText";
@@ -29,6 +32,36 @@ const W4 = "rgba(255, 255, 255, 0.04)";
 const W8 = "rgba(255, 255, 255, 0.08)";
 const W64 = "rgba(255, 255, 255, 0.64)";
 const X = (fs) => fs * 0.35;
+const KNOB_SPRING = { damping: 22, stiffness: 320, mass: 0.7 };
+const knobAt = (i) => i * PITCH + TICK_W / 2 - KNOB / 2;
+const haptic = () => {
+  try {
+    ReactNativeHapticFeedback.trigger("selection", { enableVibrateFallback: false, ignoreAndroidSystemSettings: false });
+  } catch (e) {
+    // no haptics on this device
+  }
+};
+
+/**
+ * One rail tick. Gold while the knob's centre is on or past it, so the fill
+ * sweeps with the knob (UI thread) instead of jumping after the screen
+ * re-renders — the knob, the fill, the title and the chip pill move as one.
+ */
+const Tick = ({ i, knob, off }) => {
+  const style = useAnimatedStyle(() => ({
+    backgroundColor: !off && knob.value + KNOB / 2 >= i * PITCH + TICK_W / 2 - 0.5 ? GOLD : W4,
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.tick,
+        { left: i * PITCH, height: i % 2 === 0 ? 32 : 24, top: i % 2 === 0 ? 0 : (RAIL_H - 24) / 2 },
+        style,
+      ]}
+    />
+  );
+};
 
 const TimeRangeSelector = ({
   value,
@@ -38,94 +71,122 @@ const TimeRangeSelector = ({
   labels = RANGE_LABELS,
   onCalendar,
   customLabel,
+  // heading alignment: "center" (Poll-Detail-Page) or "left" (Figma
+  // Search-Stock-Detail 8760:8480: both texts left-aligned)
+  align = "center",
   style,
 }) => {
   const railW = TICK_W + PITCH * (presets.length - 1);
-  const index = Math.max(0, presets.indexOf(value));
+  const propIndex = presets.indexOf(value);
   const isCustom = value === "custom";
 
-  // knob: centred on the selected tick; springs between ticks, follows the
-  // finger while dragging and snaps to the nearest tick on release
-  const knobX = useRef(new Animated.Value(index * PITCH + TICK_W / 2 - KNOB / 2)).current;
-  const dragging = useRef(false);
-  const liveIndex = useRef(index);
+  // the selection is local first: a tap / drag / chip updates the knob, the
+  // fill, the title and the pill in the same frame; the screen hears about
+  // it a tick later (its re-render used to hold the bar and the pill back
+  // while the knob had already moved — Dec 2 recording)
+  const [sel, setSel] = useState(Math.max(0, propIndex));
+  const knob = useSharedValue(knobAt(Math.max(0, propIndex)));
+  const dragging = useSharedValue(false);
+  const lastI = useSharedValue(Math.max(0, propIndex));
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const target = (i) => i * PITCH + TICK_W / 2 - KNOB / 2;
+  // the screen changed the range itself (first load, calendar, reset)
   useEffect(() => {
-    if (dragging.current) return;
-    liveIndex.current = index;
-    Animated.spring(knobX, {
-      toValue: target(index),
-      useNativeDriver: true,
-      stiffness: 260,
-      damping: 24,
-      mass: 0.8,
-    }).start();
+    if (propIndex < 0 || dragging.value) return;
+    lastI.value = propIndex;
+    setSel(propIndex);
+    knob.value = withSpring(knobAt(propIndex), KNOB_SPRING);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
+  }, [propIndex]);
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (e) => {
-          dragging.current = true;
-          const x = e.nativeEvent.locationX;
-          const i = Math.round((x - TICK_W / 2) / PITCH);
-          liveIndex.current = Math.min(presets.length - 1, Math.max(0, i));
-          knobX.setValue(target(liveIndex.current));
-        },
-        onPanResponderMove: (e, g) => {
-          // the rail's own x (the finger may leave the rail vertically)
-          const x = Math.min(railW, Math.max(0, e.nativeEvent.locationX));
-          knobX.setValue(Math.min(railW - KNOB / 2, Math.max(-KNOB / 2, x - KNOB / 2)));
-          const i = Math.min(presets.length - 1, Math.max(0, Math.round((x - TICK_W / 2) / PITCH)));
-          if (i !== liveIndex.current) {
-            liveIndex.current = i;
-            // live preview of the preset under the knob
-            onChangeRef.current?.(presets[i], { preview: true });
-          }
-        },
-        onPanResponderRelease: () => finish(),
-        onPanResponderTerminate: () => finish(),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [presets, railW],
+  const preview = useCallback(
+    (i) => {
+      haptic();
+      setSel(i);
+      onChangeRef.current?.(presets[i], { preview: true });
+    },
+    [presets],
   );
-  const finish = useCallback(() => {
-    dragging.current = false;
-    const i = liveIndex.current;
-    Animated.spring(knobX, {
-      toValue: target(i),
-      useNativeDriver: true,
-      stiffness: 260,
-      damping: 24,
-      mass: 0.8,
-    }).start();
-    onChangeRef.current?.(presets[i], { preview: false });
-  }, [knobX, presets]);
+  const commit = useCallback(
+    (i, { fromKnob } = {}) => {
+      if (!fromKnob) {
+        lastI.value = i;
+        knob.value = withSpring(knobAt(i), KNOB_SPRING);
+      }
+      setSel(i);
+      setTimeout(() => onChangeRef.current?.(presets[i], { preview: false }), 0);
+    },
+    [presets, knob, lastI],
+  );
+  const tapCommit = useCallback(
+    (i) => {
+      if (i !== sel || isCustom) haptic();
+      commit(i);
+    },
+    [commit, sel, isCustom],
+  );
+
+  // x is the rail's own (GestureDetector) space: the old PanResponder read
+  // locationX of whatever child was touched (a 4pt tick, the knob), so a tap
+  // on a tick landed on 1D
+  const last = presets.length - 1;
+  const gesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .activeOffsetX([-3, 3])
+      .failOffsetY([-12, 12])
+      .onStart(() => {
+        dragging.value = true;
+      })
+      .onUpdate((e) => {
+        const x = Math.min(railW, Math.max(0, e.x));
+        knob.value = x - KNOB / 2;
+        const i = Math.min(last, Math.max(0, Math.round((x - TICK_W / 2) / PITCH)));
+        if (i !== lastI.value) {
+          lastI.value = i;
+          runOnJS(preview)(i);
+        }
+      })
+      .onEnd(() => {
+        knob.value = withSpring(knobAt(lastI.value), KNOB_SPRING);
+        runOnJS(commit)(lastI.value, { fromKnob: true });
+      })
+      .onFinalize(() => {
+        dragging.value = false;
+      });
+    const tap = Gesture.Tap()
+      .maxDistance(12)
+      .onEnd((e, ok) => {
+        if (!ok) return;
+        const x = Math.min(railW, Math.max(0, e.x));
+        const i = Math.min(last, Math.max(0, Math.round((x - TICK_W / 2) / PITCH)));
+        runOnJS(tapCommit)(i);
+      });
+    return Gesture.Exclusive(pan, tap);
+  }, [railW, last, knob, lastI, dragging, preview, commit, tapCommit]);
+
+  const index = sel;
+  const shownValue = isCustom ? "custom" : presets[sel];
+  const knobStyle = useAnimatedStyle(() => ({ transform: [{ translateX: knob.value }] }));
 
   const chipItems = useMemo(() => chips.map((k) => ({ key: k, label: k })), [chips]);
   // a knob step between two chips (2W) keeps the pill on the chip before it
   const chipKey = useMemo(() => {
     if (isCustom) return null;
-    if (chips.includes(value)) return value;
+    if (chips.includes(shownValue)) return shownValue;
     for (let i = index; i >= 0; i--) if (chips.includes(presets[i])) return presets[i];
     return chips[0];
-  }, [chips, value, index, presets, isCustom]);
-  const title = isCustom ? customLabel || labels.custom : labels[value] || value;
+  }, [chips, shownValue, index, presets, isCustom]);
+  const title = isCustom ? customLabel || labels.custom : labels[shownValue] || shownValue;
 
   return (
     <View style={[styles.wrap, style]}>
-      <View style={styles.heading}>
+      <View style={[styles.heading, align === "left" && styles.headingLeft]}>
         <CustomText
           label="SELECTED TIME RANGE"
           fontSize={12}
           color={W64}
-          textAlign="center"
+          textAlign={align}
           marginTop={-X(12)}
           marginBottom={-X(12)}
         />
@@ -133,8 +194,9 @@ const TimeRangeSelector = ({
           label={title}
           fontSize={18}
           fontFamily={fonts.medium}
-          letterSpacing={-0.5}
-          textAlign="center"
+          // Figma: −0.5 % (of 18)
+          letterSpacing={-0.09}
+          textAlign={align}
           marginTop={-X(18)}
           marginBottom={-X(18)}
         />
@@ -145,7 +207,7 @@ const TimeRangeSelector = ({
           <SlidingSegmentControl
             items={chipItems}
             selectedKey={chipKey}
-            onChange={(k) => onChange?.(k, { preview: false })}
+            onChange={(k) => tapCommit(Math.max(0, presets.indexOf(k)))}
             trackColor={W4}
             pillColor={W8}
             activeLabelColor="#FFFFFF"
@@ -156,28 +218,17 @@ const TimeRangeSelector = ({
             labelStyle={styles.segLabel}
             activeLabelStyle={styles.segLabelActive}
           />
-          <View style={[styles.rail, { width: railW }]} {...pan.panHandlers}>
-            {presets.map((k, i) => (
-              <View
-                key={k}
-                style={[
-                  styles.tick,
-                  {
-                    left: i * PITCH,
-                    height: i % 2 === 0 ? 32 : 24,
-                    top: i % 2 === 0 ? 0 : (RAIL_H - 24) / 2,
-                    backgroundColor: !isCustom && i <= index ? GOLD : W4,
-                  },
-                ]}
+          <GestureDetector gesture={gesture}>
+            <View style={[styles.rail, { width: railW }]} hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}>
+              {presets.map((k, i) => (
+                <Tick key={k} i={i} knob={knob} off={isCustom} />
+              ))}
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.knob, { opacity: isCustom ? 0.48 : 1 }, knobStyle]}
               />
-            ))}
-            <Animated.View
-              style={[
-                styles.knob,
-                { opacity: isCustom ? 0.48 : 1, transform: [{ translateX: knobX }] },
-              ]}
-            />
-          </View>
+            </View>
+          </GestureDetector>
         </View>
         {onCalendar ? (
           <TouchableOpacity
@@ -198,6 +249,7 @@ export default memo(TimeRangeSelector);
 const styles = StyleSheet.create({
   wrap: { gap: 12, alignSelf: "stretch" },
   heading: { gap: 4, alignItems: "center" },
+  headingLeft: { alignItems: "flex-start" },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   chipsCol: { flex: 1, gap: 8, alignItems: "center" },
   segLabel: { fontSize: 12, lineHeight: 14, letterSpacing: 0, fontFamily: fonts.regular },

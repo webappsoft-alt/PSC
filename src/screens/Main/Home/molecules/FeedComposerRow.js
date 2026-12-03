@@ -13,6 +13,7 @@ import { setNewFollower } from "../../../../store/reducer/NotiSlice";
 import { COLORS } from "../../../../utils/COLORS";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import UserBadge from "../../../../components/UserBadge";
+import GlassBackButton from "../../../../components/GlassBackButton";
 
 /**
  * Figma `Home-Feed` (moments state), section under the header:
@@ -127,7 +128,8 @@ const NewFollowerToast = ({ follower, onDismiss }) => {
           iconSize={18}
           onPress={followBack}
         />
-        <CircleButton name="close" size={32} iconSize={18} onPress={onDismiss} />
+        {/* Close-Small-Button: 32 glass (same as every close button) */}
+        <GlassBackButton icon="close" size={32} iconSize={18} onPress={onDismiss} accessibilityLabel="Close" />
       </View>
     </View>
   );

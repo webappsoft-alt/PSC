@@ -1,4 +1,5 @@
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
+import PscLoader from "../../../components/PscLoader";
 import {
   useFocusEffect,
   useIsFocused,
@@ -7,7 +8,6 @@ import {
 import moment from "moment/moment";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   AppState,
   Animated,
   DeviceEventEmitter,
@@ -77,6 +77,8 @@ const areTopicListsEqual = (current = [], next = []) => {
 
 // native-driven scroll offset (Animated.event useNativeDriver) needs an Animated list
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
+const PULL_TRIGGER = 70; // pull this far (pt) and let go to refresh
+const PULL_HOLD = 56; // held gap while refreshing: 12 · loader 32 · 12 (Figma)
 
 const Home = ({
   route,
@@ -103,6 +105,16 @@ const Home = ({
   // upcoming events mixed into the feed (Figma Home-Feed event card)
   const [feedEvents, setFeedEvents] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+  // iOS pull-to-refresh is our own (the native RefreshControl left its
+  // ~60pt inset stuck under the floating header on Fabric): a pull past
+  // PULL_TRIGGER holds the list at PULL_HOLD while the feed reloads, then
+  // the list is scrolled back to the top and the hold removed.
+  const [pullInset, setPullInset] = useState(0);
+  const pullInsetRef = useRef(0);
+  const rawYRef = useRef(0);
+  const refreshingRef = useRef(false);
+  refreshingRef.current = refreshing;
+  const onRefreshRef = useRef(null);
   const [skeletonLoading, setSkeletonLoading] = useState(true);
   const [isFirstLoad, setIsFirstLoad] = useState(true);
   const [storiesData, setStoriesData] = useState([]);
@@ -136,6 +148,19 @@ const Home = ({
   // directly (JS-driven, same frame as the list)
   const localScrollY = useRef(new Animated.Value(0)).current;
   const scrollY = feedScrollY || localScrollY;
+  // pull indicator (Figma Home-Feed: 32pt PSC loader 12 above the content
+  // while held). It rides 12pt above the list's top edge — inside the gap the
+  // pull opens — so it can never sit on the posts (client recording: it was
+  // fixed under the header and showed over the list when the gap closed).
+  // Built once: an interpolation re-created per render froze on Fabric.
+  const pullOpacity = useMemo(
+    () => scrollY.interpolate({ inputRange: [-56, -44], outputRange: [1, 0], extrapolate: "clamp" }),
+    [scrollY],
+  );
+  const pullShift = useMemo(
+    () => scrollY.interpolate({ inputRange: [-200, 0], outputRange: [200 - 44, -44], extrapolate: "clamp" }),
+    [scrollY],
+  );
   // feed header / bottom-nav blur only while posts sit under them
   const edge = useScrollEdgeBlur({
     onChange: (edges) => reportPageEdges?.("Home", edges),
@@ -171,6 +196,7 @@ const Home = ({
   // the feed's native scroll offset (utils/navBarMotion) and react at once.
   const handleScrollValue = useCallback((value) => {
     // adaptive tab bar: re-check the media under the bar (once per frame)
+    rawYRef.current = value;
     evaluateNavTone();
     trackHomeNavScroll(value);
     if (value < 0) return;
@@ -179,7 +205,18 @@ const Home = ({
 
   // a scroll that ends half-way finishes the bar/"+" motion (hidden or shown)
   const navSnapTimer = useRef(null);
-  const onScrollEndDragSnap = useCallback(() => {
+  const onScrollEndDragSnap = useCallback((e) => {
+    const y = e?.nativeEvent?.contentOffset?.y ?? 0;
+    if (Platform.OS === "ios" && y <= -PULL_TRIGGER && !refreshingRef.current && !pullInsetRef.current) {
+      pullInsetRef.current = PULL_HOLD;
+      setPullInset(PULL_HOLD);
+      // the bounce already heading for 0 ignores the new inset — send the
+      // list to the hold position explicitly
+      requestAnimationFrame(() =>
+        scrollRef.current?.scrollToOffset?.({ offset: -PULL_HOLD, animated: true }),
+      );
+      onRefreshRef.current?.();
+    }
     // momentum may follow the drag — only snap if it does not
     if (navSnapTimer.current) clearTimeout(navSnapTimer.current);
     navSnapTimer.current = setTimeout(() => {
@@ -341,6 +378,38 @@ const Home = ({
     }
   }, [dispatch, fetchHashtags, getMyStories, getStories, fetchRadios]);
 
+  // Pull-to-refresh (Dec 2 recording: the list stayed pulled down for
+  // seconds and froze): the spinner is released and the list allowed to
+  // settle back BEFORE the new posts render — rendering 20 post cards in the
+  // same commit held the JS thread, so the bounce-back waited for it.
+  // a refresh that brings back the same posts keeps the arrays already on
+  // screen (setState with the previous value = no re-render of every card)
+  const keepIfSame = (next) => (prev) => {
+    if (!Array.isArray(prev) || prev.length !== next.length) return next;
+    const sig = (p) =>
+      `${p?._id}|${p?.updatedAt || ""}|${p?.stats?.upvotes || 0}|${p?.stats?.comments || 0}|${p?.stats?.reposts || 0}|${p?.isLiked ? 1 : 0}|${p?.isSaved ? 1 : 0}`;
+    for (let i = 0; i < next.length; i++) if (sig(prev[i]) !== sig(next[i])) return next;
+    return prev;
+  };
+  // iOS: scroll back up out of the hold, then drop the hold
+  const settlePull = useCallback(() => {
+    if (Platform.OS !== "ios" || !pullInsetRef.current) return;
+    pullInsetRef.current = 0;
+    if (rawYRef.current < 0) scrollRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+    setTimeout(() => setPullInset(0), 350);
+  }, []);
+  const releasePull = useCallback(
+    async (fromPull) => {
+      if (!fromPull) return;
+      setRefreshing(false);
+      settlePull();
+      // the new posts render after the list is back up (rendering 20 cards
+      // in the same frame as the release made it stutter)
+      await new Promise((r) => setTimeout(r, 380));
+    },
+    [settlePull],
+  );
+
   const fetchPosts = useCallback(
     async (isManualRefresh = false, fromPull = false) => {
       try {
@@ -416,18 +485,19 @@ const Home = ({
             get(followingEndpoint),
             get(unfollowEndpoint),
           ]);
+          await releasePull(fromPull);
 
           if (
             followingResponse?.data?.success &&
             followingResponse?.data?.data
           ) {
-            setPosts(followingResponse.data.data);
+            setPosts(keepIfSame(followingResponse.data.data));
           } else {
             setPosts([]);
           }
 
           if (unfollowResponse?.data?.success && unfollowResponse?.data?.data) {
-            setUnfollowedPosts(unfollowResponse.data.data);
+            setUnfollowedPosts(keepIfSame(unfollowResponse.data.data));
           } else {
             setUnfollowedPosts([]);
           }
@@ -440,6 +510,7 @@ const Home = ({
           }
         } else {
           const response = await get(endpoint);
+          await releasePull(fromPull);
           if (response?.data?.success && response?.data?.data) {
             setPosts(response.data.data);
             setUnfollowedPosts([]);
@@ -454,6 +525,7 @@ const Home = ({
         setError(err?.message || "Something went wrong");
       } finally {
         setRefreshing(false);
+        if (fromPull) settlePull();
         setSkeletonLoading(false);
         setIsFirstLoad(false);
         isFirstLoadRef.current = false;
@@ -470,6 +542,8 @@ const Home = ({
       sharedTag,
       feedFilters,
       feedLocation,
+      releasePull,
+      settlePull,
     ],
   );
 
@@ -481,6 +555,7 @@ const Home = ({
     fetchPosts(true, true);
     fetchMetaData();
   }, [fetchMetaData, fetchPosts]);
+  onRefreshRef.current = onRefresh;
 
   useEffect(() => {
     fetchPosts(!isFocus);
@@ -1049,16 +1124,13 @@ const Home = ({
             })}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
+            // iOS: own pull-to-refresh (see pullInset); Android keeps the
+            // native control
+            contentInset={Platform.OS === "ios" ? { top: pullInset } : undefined}
             refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                // iOS draws its spinner at the very top of the list — under
-                // the floating feed header — so it's hidden there and our own
-                // indicator below the header is shown instead.
-                tintColor={Platform.OS === "ios" ? "transparent" : undefined}
-                progressViewOffset={listTopPadding}
-              />
+              Platform.OS === "android" ? (
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={listTopPadding} />
+              ) : undefined
             }
             removeClippedSubviews={true}
             // a fast flick outran the old window (5 screens, 5 posts a batch)
@@ -1080,18 +1152,15 @@ const Home = ({
               style={[
                 styles.pullIndicator,
                 {
-                  top: listTopPadding + 18,
-                  opacity: refreshing
-                    ? 1
-                    : scrollY.interpolate({
-                        inputRange: [-70, -20],
-                        outputRange: [1, 0],
-                        extrapolate: "clamp",
-                      }),
+                  // Figma Home-Feed (7331:1408): 32pt PSC loader, 12 above
+                  // the content (follows the pull, see pullShift)
+                  top: listTopPadding,
+                  opacity: pullOpacity,
+                  transform: [{ translateY: pullShift }],
                 },
               ]}
             >
-              <ActivityIndicator size="small" color={colors.text} />
+              <PscLoader color={colors.text} />
             </Animated.View>
           ) : null}
           {/* Figma: centred, 12 below the 171pt header; follows the header

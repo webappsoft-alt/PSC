@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, LayoutAnimation, StyleSheet, View } from "react-native";
+import { LayoutAnimation, StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import GlassBackButton from "../../../components/GlassBackButton";
@@ -130,15 +131,16 @@ const SearchScreen = ({ route }) => {
   // grows from the 40 search circle of the header it came from to the full
   // row while the close button and the chips settle in; explore ↔ typing
   // reshapes the pill smoothly instead of snapping
-  const open = useRef(new Animated.Value(0)).current;
-  const [rowW, setRowW] = useState(0);
+  // Reanimated (UI thread): the RN Animated width sometimes stayed at its
+  // first frame on the new architecture after a re-render — the "circle"
+  // the pill got stuck as (Dec 2)
+  const open = useSharedValue(0);
+  // the row is the screen minus the header's 12 + 12 padding (it used to be
+  // measured with onLayout; a too-narrow first measure kept the circle)
+  const { width: winW } = useWindowDimensions();
+  const fullW = Math.max(44, winW - 24 - 48);
   useEffect(() => {
-    Animated.timing(open, {
-      toValue: 1,
-      duration: 420,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: false,
-    }).start();
+    open.value = withTiming(1, { duration: 420, easing: Easing.bezier(0.22, 1, 0.36, 1) });
   }, [open]);
   const firstShape = useRef(true);
   useEffect(() => {
@@ -153,13 +155,12 @@ const SearchScreen = ({ route }) => {
       delete: { type: "easeInEaseOut", property: "opacity" },
     });
   }, [explore]);
-  const pillWidth = rowW
-    ? open.interpolate({ inputRange: [0, 1], outputRange: [44, Math.max(44, rowW - 48)] })
-    : undefined;
-  const settle = {
-    opacity: open,
-    transform: [{ translateY: open.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
-  };
+  const pillStyle = useAnimatedStyle(() => ({ width: 44 + (fullW - 44) * open.value }));
+  const closeStyle = useAnimatedStyle(() => ({ opacity: open.value, transform: [{ scale: open.value }] }));
+  const settle = useAnimatedStyle(() => ({
+    opacity: open.value,
+    transform: [{ translateY: 8 * (1 - open.value) }],
+  }));
 
   return (
     <ScreenWrapper
@@ -174,8 +175,8 @@ const SearchScreen = ({ route }) => {
         // pill 40 (padding L16 R10, gap 4, no icon, Medium 14 −4%, `cancel`
         // 20 white 64%) · close (white 64%) · Posts / People
         <View style={[styles.header, { gap: explore ? 12 : 8 }]}>
-          <View style={styles.fieldRow} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
-            <Animated.View style={[styles.grow, pillWidth ? { width: pillWidth, flex: 0 } : null]}>
+          <View style={styles.fieldRow}>
+            <Animated.View style={[styles.pill, pillStyle]}>
               {/* one element for both states: swapping it would remount
                   the TextInput and drop the keyboard on the first letter */}
               <SearchPill
@@ -198,7 +199,7 @@ const SearchScreen = ({ route }) => {
                 clearColor={explore ? W48 : W64}
               />
             </Animated.View>
-            <Animated.View style={{ opacity: open, transform: [{ scale: open }] }}>
+            <Animated.View style={closeStyle}>
             <GlassBackButton
               icon="close"
               iconSize={20}
@@ -287,6 +288,7 @@ const styles = StyleSheet.create({
   header: { paddingTop: 8, paddingHorizontal: 12, paddingBottom: 8 },
   fieldRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 40 },
   grow: { flex: 1 },
+  pill: { flexShrink: 0 },
   // chips scroll edge to edge; the first one starts at the 12pt header inset
   chipsBleed: { marginHorizontal: -12, flexGrow: 0 },
 });
