@@ -1,3 +1,4 @@
+import PscLoader from "../../../../components/PscLoader";
 import { useNavigation } from "@react-navigation/native";
 import moment from "moment";
 import { useEffect, useRef, useState } from "react";
@@ -243,7 +244,8 @@ const CompanyAboutTab = ({ user }) => {
         {!!data.bio && <T fs={12} color={W64} label={translated || data.bio} trim={false} />}
         {canTranslate && (
           <TouchableOpacity activeOpacity={0.7} onPress={translate} style={styles.translate} disabled={translating}>
-            {translating ? <ActivityIndicator size="small" color={BLUE} /> : <AboutIcon name="translate" size={12} color={BLUE} />}
+            {/* loading: the PSC loader in the icon's 12pt slot, in the text blue (client) */}
+            {translating ? <PscLoader size={12} color={BLUE} /> : <AboutIcon name="translate" size={12} color={BLUE} />}
             <T fs={12} color={BLUE} label={translated ? "Show original" : `Translate in ${appLang.name}`} />
           </TouchableOpacity>
         )}

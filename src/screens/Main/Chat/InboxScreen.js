@@ -860,26 +860,73 @@ const InboxScreen = ({ route }) => {
     }
   };
 
-  // long-press › Delete message: gone for everyone (smoothly), back on error
-  const deleteMessage = async (msg) => {
-    const index = messages.findIndex((m) => m._id === msg._id);
-    smoothLayout();
-    setMessages((prev) => prev.filter((m) => m._id !== msg._id));
-    if (editingMessage?._id === msg._id) cancelEdit();
+  // long-press › Delete message (client, Dec 7): gone at once, with a
+  // "Message deleted · Undo" alert where the typing chip sits; one tap on
+  // Undo puts it back. The server delete only runs once the alert is gone
+  // (or another message is deleted / the chat is left), so Undo never needs
+  // a second request.
+  const UNDO_MS = 5000;
+  const pendingDeleteRef = useRef(null); // { msg, index, timer }
+  const [undoNotice, setUndoNotice] = useState(null);
+
+  const commitDelete = useCallback(async (pending) => {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    if (pendingDeleteRef.current === pending) {
+      pendingDeleteRef.current = null;
+      setUndoNotice(null);
+    }
     try {
-      const res = await deleteChatMessage(msg._id);
+      const res = await deleteChatMessage(pending.msg._id);
       if (!res?.data?.success) throw new Error("failed");
     } catch (e) {
       smoothLayout();
       setMessages((prev) => {
-        if (prev.some((m) => m._id === msg._id)) return prev;
+        if (prev.some((m) => m._id === pending.msg._id)) return prev;
         const next = [...prev];
-        next.splice(Math.max(0, Math.min(index, next.length)), 0, msg);
+        next.splice(Math.max(0, Math.min(pending.index, next.length)), 0, pending.msg);
         return next;
       });
       ToastMessage("Could not delete the message", "error");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const deleteMessage = (msg) => {
+    // a previous delete still waiting → it goes through now
+    if (pendingDeleteRef.current) commitDelete(pendingDeleteRef.current);
+    const index = messages.findIndex((m) => m._id === msg._id);
+    smoothLayout();
+    setMessages((prev) => prev.filter((m) => m._id !== msg._id));
+    if (editingMessage?._id === msg._id) cancelEdit();
+    const pending = { msg, index };
+    pending.timer = setTimeout(() => commitDelete(pending), UNDO_MS);
+    pendingDeleteRef.current = pending;
+    setUndoNotice("Message deleted");
   };
+
+  const undoDelete = () => {
+    const pending = pendingDeleteRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingDeleteRef.current = null;
+    setUndoNotice(null);
+    smoothLayout();
+    setMessages((prev) => {
+      if (prev.some((m) => m._id === pending.msg._id)) return prev;
+      const next = [...prev];
+      next.splice(Math.max(0, Math.min(pending.index, next.length)), 0, pending.msg);
+      return next;
+    });
+  };
+
+  // leaving the chat: a waiting delete still goes through
+  useEffect(
+    () => () => {
+      if (pendingDeleteRef.current) commitDelete(pendingDeleteRef.current);
+    },
+    [commitDelete],
+  );
 
   const handleReaction = (messageId, emoji) => {
     if (!socket) return;
@@ -974,6 +1021,8 @@ const InboxScreen = ({ route }) => {
           onCancelEdit={cancelEdit}
           recipientName={recipientName}
           otherUserTyping={otherUserTyping}
+          undoNotice={undoNotice}
+          onUndo={undoDelete}
           onCameraPress={takePhoto}
           recentMedia={recentMedia}
           onRecentMediaPress={openRecentMedia}
@@ -1157,10 +1206,23 @@ const InboxScreen = ({ route }) => {
                   ? msg.senderId._id
                   : msg.senderId;
               if (senderId === userId) return "You";
-              if (isGroup && typeof msg.senderId === "object") {
-                return msg.senderId.firstName || "Member";
+              // the replied-to message's AUTHOR, never the conversation title
+              // (client, Dec 7: a reply to Usama showed "Careem Discussion")
+              const named = (u) =>
+                u && typeof u === "object"
+                  ? u.firstName || u.displayName || u.username || ""
+                  : "";
+              if (named(msg.senderId)) return named(msg.senderId);
+              // replyTo often carries only the sender id: find that sender
+              // on any loaded message of theirs
+              const known = messages.find(
+                (m) => typeof m?.senderId === "object" && m.senderId?._id === senderId,
+              );
+              if (named(known?.senderId)) return named(known.senderId);
+              if (otherUser && (!senderId || otherUser._id === senderId)) {
+                return otherUser.firstName || recipientName;
               }
-              return recipientName;
+              return isGroup ? "Member" : recipientName;
             };
             // Name chip above the first received message of a run (list is
             // inverted → the older message is index + 1); date pill when the

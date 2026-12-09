@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useNavigation } from "@react-navigation/native";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -393,7 +394,7 @@ const EpisodePlayerView = ({
           ) : null}
           {loading && !locked && videoUrl ? (
             <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-              <ActivityIndicator color={SHOWS.white} />
+              <PscSpinner color={SHOWS.white} />
             </View>
           ) : null}
         </Pressable>
@@ -548,7 +549,7 @@ const EpisodePlayerView = ({
             >
               <View style={styles.unlockInner}>
                 {buying ? (
-                  <ActivityIndicator color={SHOWS.section} />
+                  <PscSpinner color={SHOWS.section} />
                 ) : (
                   <CustomText
                     label={needsPurchase ? `Buy Now · ${price}` : "Watch the full season now"}

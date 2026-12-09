@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import React, { useCallback, useState } from "react";
 import {
   StyleSheet,
@@ -353,7 +354,7 @@ const ConnectedAccounts = () => {
 
                   <View style={styles.rightAction}>
                     {isThisLoading ? (
-                      <ActivityIndicator size="small" color={COLORS.buttonColor} />
+                      <PscSpinner size="small" color={COLORS.buttonColor} />
                     ) : (
                       <>
                         <Icons

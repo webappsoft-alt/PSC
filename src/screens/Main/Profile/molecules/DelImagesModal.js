@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import moment from "moment";
 import {
@@ -132,7 +133,7 @@ const DelImagesModal = ({
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color={COLORS.white} />
+              <PscSpinner color={COLORS.white} />
             ) : (
               <CustomText
                 label="Delete These Media"

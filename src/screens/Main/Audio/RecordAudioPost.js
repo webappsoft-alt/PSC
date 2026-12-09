@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { pick, types } from "@react-native-documents/picker";
 import {
@@ -1038,7 +1039,7 @@ const RecordAudioPost = () => {
                   ]}
                 >
                   {phase === "uploading" ? (
-                    <ActivityIndicator color={AUDIO.dark} />
+                    <PscSpinner color={AUDIO.dark} />
                   ) : null}
                 </View>
               </Pressable>
@@ -1104,7 +1105,7 @@ const RingButton = ({ icon, onPress, busy, disabled }) => (
   >
     <View style={styles.ringInner}>
       {busy ? (
-        <ActivityIndicator color={AUDIO.white} />
+        <PscSpinner color={AUDIO.white} />
       ) : (
         <FrameIcon
           frame={24}

@@ -2,7 +2,9 @@ import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Reanimated, { LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated";
 
+import ScreenFooter from "../../../../components/ScreenFooter";
 import fonts from "../../../../assets/fonts";
 import CustomSwitch from "../../../../components/CustomSwitch";
 import CustomText from "../../../../components/CustomText";
@@ -91,7 +93,8 @@ export const SearchPill = ({
   gap = 8,
   clearSize,
   clearAlways = false,
-  clearFamily = MS,
+  // no outline icons anywhere (client): the clear button is the filled cancel
+  clearFamily = MSF,
   clearColor = WHITE_64,
   onClear,
   showIcon = true,
@@ -109,8 +112,20 @@ export const SearchPill = ({
     shown.setValue(t ? 0 : 1);
     onChangeText(t);
   };
+  // Every reshape of the pill moves, like the chat composer's field
+  // (client, Dec 7/9: "transform, not instant"): the search icon and the
+  // clear button pop in / out and the field eases to its new height,
+  // padding and width. Not on the first render — a screen must not open
+  // with its search icon popping.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+  }, []);
+  const popIn = mounted.current ? ZoomIn.duration(PILL_MS).withInitialValues({ transform: [{ scale: 0.6 }] }) : undefined;
+  const popOut = ZoomOut.duration(PILL_MS - 40);
   return (
-    <View
+    <Reanimated.View
+      layout={pillLayout}
       style={[
         styles.searchPill,
         { height, paddingHorizontal, gap },
@@ -120,8 +135,12 @@ export const SearchPill = ({
     >
       <GlassFill borderRadius={100} glass />
       {outline ? <GradientBorder colors={outline} borderRadius={100} strokeWidth={1} fill={null} /> : null}
-      {showIcon && <Icons family={MS} name="search" size={iconSize} color={iconColor} />}
-      <View style={styles.inputWrap}>
+      {showIcon ? (
+        <Reanimated.View key="icon" entering={popIn} exiting={popOut} layout={pillLayout}>
+          <Icons family={MS} name="search" size={iconSize} color={iconColor} />
+        </Reanimated.View>
+      ) : null}
+      <Reanimated.View layout={pillLayout} style={styles.inputWrap}>
         {rotating ? (
           <RotatingPlaceholder
             shown={shown}
@@ -138,27 +157,35 @@ export const SearchPill = ({
           placeholderTextColor={placeholderColor}
           autoFocus={autoFocus}
           autoCorrect={false}
+          // app caret colour (same gold as SearchInput / the chat composer)
+          selectionColor={GOLD}
+          cursorColor={GOLD}
           returnKeyType={onSubmitEditing ? "done" : "search"}
           onSubmitEditing={onSubmitEditing}
           blurOnSubmit={!onSubmitEditing}
           style={[styles.searchInput, { fontSize, letterSpacing }]}
         />
-      </View>
-      {(!!value || clearAlways) && (
-        <TouchableOpacity
-          onPress={() => {
-            handleChange("");
-            onClear?.();
-          }}
-          hitSlop={8}
-          activeOpacity={0.6}
-        >
-          <Icons family={clearFamily} name="cancel" size={clearSize || iconSize} color={clearColor} />
-        </TouchableOpacity>
-      )}
-    </View>
+      </Reanimated.View>
+      {!!value || clearAlways ? (
+        <Reanimated.View key="clear" entering={popIn} exiting={popOut} layout={pillLayout}>
+          <TouchableOpacity
+            onPress={() => {
+              handleChange("");
+              onClear?.();
+            }}
+            hitSlop={8}
+            activeOpacity={0.6}
+          >
+            <Icons family={clearFamily} name="cancel" size={clearSize || iconSize} color={clearColor} />
+          </TouchableOpacity>
+        </Reanimated.View>
+      ) : null}
+    </Reanimated.View>
   );
 };
+// same timing as the chat composer's bar (ChatFooter BAR_MS)
+const PILL_MS = 200;
+const pillLayout = LinearTransition.duration(PILL_MS);
 
 /**
  * Placeholder that cycles through suggestions ("Michael Jordan..." in
@@ -228,9 +255,13 @@ const RotatingPlaceholder = ({ items, shown, fontSize, letterSpacing, color }) =
 
 /** Section title — Medium 18 −0.5% */
 export const SectionTitle = ({ label, letterSpacing = -0.09 }) => (
-  // trimmed to the Figma 13pt text box, so section padding / gaps are exact
+  // trimmed to the Figma 13pt text box, so section padding / gaps are exact.
+  // Client rule (Dec 7): section titles always take a capital first letter
+  // on every word — done here, never typed by hand ("capitalize" in
+  // CustomText raises first letters only, so "TOS" / "iPhone" survive)
   <CustomText
     label={label}
+    textTransform="capitalize"
     fontSize={18}
     letterSpacing={letterSpacing}
     fontFamily={fonts.medium}
@@ -300,33 +331,62 @@ export const FieldBox = ({
 };
 
 /** Field box with a typed value (same box as FieldBox; label + TextInput Medium 16 −0.5) */
-export const TextFieldBox = ({ label, value, onChangeText, placeholder, keyboardType, maxLength, autoCapitalize, valueLetterSpacing }) => (
-  <View style={styles.field}>
-    <View style={styles.fieldColumn}>
-      <CustomText
-        label={label}
-        fontSize={12}
-        fontFamily={fonts.medium}
-        textTransform="uppercase"
-        color={WHITE_64}
-        numberOfLines={1}
-        marginTop={(8 - 12 * 1.4) / 2}
-        marginBottom={(8 - 12 * 1.4) / 2}
-      />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={WHITE_48}
-        keyboardType={keyboardType}
-        maxLength={maxLength}
-        autoCapitalize={autoCapitalize}
-        autoCorrect={false}
-        style={[styles.fieldInput, valueLetterSpacing != null && { letterSpacing: valueLetterSpacing }]}
-      />
+/**
+ * Figma 56 input box: UPPERCASE label Medium 12 white 64 % · 10 · value
+ * Medium 16. `prefix` (e.g. a currency symbol, Figma Add-A-Product price:
+ * Regular 16 white 48 %, 2 before the value) sits on the value line.
+ */
+export const TextFieldBox = ({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  maxLength,
+  autoCapitalize,
+  valueLetterSpacing,
+  prefix,
+}) => {
+  const input = (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor={WHITE_48}
+      keyboardType={keyboardType}
+      maxLength={maxLength}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={false}
+      selectionColor={GOLD}
+      cursorColor={GOLD}
+      style={[styles.fieldInput, prefix != null && styles.fieldInputInRow, valueLetterSpacing != null && { letterSpacing: valueLetterSpacing }]}
+    />
+  );
+  return (
+    <View style={styles.field}>
+      <View style={styles.fieldColumn}>
+        <CustomText
+          label={label}
+          fontSize={12}
+          fontFamily={fonts.medium}
+          textTransform="uppercase"
+          color={WHITE_64}
+          numberOfLines={1}
+          marginTop={(8 - 12 * 1.4) / 2}
+          marginBottom={(8 - 12 * 1.4) / 2}
+        />
+        {prefix != null ? (
+          <View style={styles.fieldPrefixRow}>
+            <Text style={styles.fieldPrefix}>{String(prefix).trim()}</Text>
+            {input}
+          </View>
+        ) : (
+          input
+        )}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 /**
  * Material Symbols glyph centred in an exact size × size box (same technique
@@ -444,9 +504,10 @@ export const SelectChip = ({ label, selected, onPress, disabled, flex }) => (
 /** Figma footer 94h padding 12 / 12 / 34: Continue 48h r100 gold, Medium 18 */
 // `glass`: Figma Job-Apply footer (8336:5704) — white 1% over the blur, no top rule
 export const FooterButton = ({ label = "Continue", onPress, disabled, loading, loadingLabel = "Saving…", glass }) => {
-  const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.footer, glass && styles.footerGlass, { paddingBottom: Math.max(insets.bottom, 12) + 0 }]}>
+    // the shared footer box (components/ScreenFooter) — same padding and
+    // blur height as every other screen footer
+    <ScreenFooter style={glass && styles.footerGlass}>
       <TouchableOpacity
         activeOpacity={0.8}
         disabled={disabled || loading}
@@ -455,7 +516,7 @@ export const FooterButton = ({ label = "Continue", onPress, disabled, loading, l
       >
         <CustomText label={loading ? loadingLabel : label} fontSize={18} fontFamily={fonts.medium} color={INK} />
       </TouchableOpacity>
-    </View>
+    </ScreenFooter>
   );
 };
 
@@ -505,6 +566,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   fieldColumn: { flex: 1, gap: 10 },
+  // value line (11 box) with a prefix: the same 22 / −5.5 trick for both
+  fieldPrefixRow: { flexDirection: "row", alignItems: "center", gap: 2, height: 22, marginTop: -5.5, marginBottom: -5.5 },
+  fieldInputInRow: { flex: 1, marginTop: 0, marginBottom: 0 },
+  fieldPrefix: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, letterSpacing: 0, color: WHITE_48, includeFontPadding: false },
   fieldInput: {
     // 22 tall so iOS doesn't clip descenders; −3 margins keep the 11 box
     height: 22,

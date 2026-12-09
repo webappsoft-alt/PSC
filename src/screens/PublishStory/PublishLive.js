@@ -16,6 +16,7 @@ import { setIsTabBarVisible } from "../../store/reducer/playerSlice";
 
 // Components
 import CustomButton from "../../components/CustomButton";
+import ScreenFooter from "../../components/ScreenFooter";
 import CustomInput from "../../components/CustomInput";
 import CustomInputTextOnly from "../../components/CustomInputTextOnly";
 import CustomModalGooglePlaces from "../../components/CustomModalGooglePlaces";
@@ -261,21 +262,20 @@ const PublishLive = () => {
       footerBlur
       headerUnScrollable={() => <Header title="Launch A Live" />}
       footerUnScrollable={() => (
-        <View
-          style={{
-            paddingHorizontal: 12,
-            marginBottom: 20,
-            paddingTop: 6,
-            gap: 8,
-          }}
-        >
+        // the shared footer box: Figma pad 12 / 12 / safe-area, so the
+        // button and the footer blur match every other screen
+        <ScreenFooter>
           <CustomButton
+            // Figma footer button: 48 tall, Medium 18
+            height={48}
+            fontSize={18}
+            fontFamily={fonts.medium}
             title="Launch Live"
             onPress={handleLaunchLive}
             disabled={!isFormValid || loading}
             loading={loading}
           />
-        </View>
+        </ScreenFooter>
       )}
     >
       <ScreenScrollView showsVerticalScrollIndicator={false}>

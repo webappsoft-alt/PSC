@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
@@ -250,7 +251,7 @@ const AddItems = () => {
             disabled={imgLoading}
           >
             {imgLoading ? (
-              <ActivityIndicator size="large" color={COLORS.btnColor} />
+              <PscSpinner size="large" color={COLORS.btnColor} />
             ) : images.length === 1 ? (
               <Image
                 source={{ uri: images[0] }}

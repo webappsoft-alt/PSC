@@ -1,269 +1,172 @@
-import GlassBackButton from "../../../../components/GlassBackButton";
-import { BlurView } from "@react-native-community/blur";
 import { useEffect, useState } from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
-import fonts from "../../../../assets/fonts";
-import { Images } from "../../../../assets/images";
-import Blur from "../../../../components/Blur";
-import CustomButton from "../../../../components/CustomButton";
-import CustomModal from "../../../../components/CustomModal";
-import CustomText from "../../../../components/CustomText";
-import Icons from "../../../../components/Icons";
-import { COLORS } from "../../../../utils/COLORS";
-import { useTheme } from "../../../../contexts/ThemeContext";
-import FilterCategoryModal from "./FilterCategoryModal";
+import { View } from "react-native";
 
-const SORT_LABELS = {
-  latest: "Latest",
-  priceLowToHigh: "Lowest to Highest",
-  priceHighToLow: "Highest to Lowest",
+import FloatingSheet from "../../../../components/FloatingSheet";
+import MultiRangeSlider from "../../../../components/RangeSliderTwoWay";
+import {
+  OptionList,
+  SheetFooter,
+  SheetListRow,
+} from "../../Jobs/molecules/JobOptionSheet";
+
+/**
+ * Events header filter (tune button). Client (Dec 3): the old CustomModal
+ * card was not the latest modal and swapped its steps instantly. Now the
+ * latest filter sheet — the same FloatingSheet as Figma Matching/Jobs ›
+ * "Filters-Job-Marketplace" (8265:4684): "Filters" / "Find the perfect fit
+ * for you!", 48pt rows with chevron_right (picked value on the right),
+ * footer Clear All + Confirm. A row swaps the same card to its step (Sort By
+ * / Distance / Date) through `stepKey`, so the card springs to the new
+ * height and fades the step in instead of jumping.
+ *
+ * Filter values / props are unchanged (sortBy, distanceRange [min, max] km,
+ * date label), so Event/index.js and the events API stay as they were.
+ */
+const SORT_OPTIONS = [
+  { label: "Latest", value: "latest" },
+  { label: "Lowest To Highest Price", value: "priceLowToHigh" },
+  { label: "Highest To Lowest Price", value: "priceHighToLow" },
+];
+const DATE_OPTIONS = [
+  "Within A Day",
+  "Within 3 Days",
+  "Within 7 Days",
+  "Within 2 Weeks",
+  "Within A Month",
+];
+const DEFAULT_DISTANCE = [0, 100];
+
+const STEPS = {
+  sort: { title: "Sort By", subtitle: "Find all options below:" },
+  distance: { title: "Distance", subtitle: "Find the perfect fit for you!" },
+  date: { title: "Date", subtitle: "Find all options below:" },
 };
 
-const FilterModal = ({
-  isVisible,
-  onModalClose,
-  onApplyFilters,
-  activeFilters,
-}) => {
-  const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
-  const [activeFilter, setActiveFilter] = useState(null);
-  // All filter states persisted at this level
-  const [sortBy, setSortBy] = useState(null); // null = not set
-  const [distanceRange, setDistanceRange] = useState(null); // null = not set
-  const [selectedDate, setSelectedDate] = useState(null); // null = not set
+const sortLabel = (v) => SORT_OPTIONS.find((o) => o.value === v)?.label || "";
 
-  // Sync internal state whenever the parent clears a filter via chip
+const FilterModal = ({ isVisible, onModalClose, onApplyFilters, activeFilters }) => {
+  const [step, setStep] = useState(null); // null = main list
+  const [sortBy, setSortBy] = useState(null);
+  const [distanceRange, setDistanceRange] = useState(null);
+  const [date, setDate] = useState(null);
+  // the slider's working value while the Distance step is open
+  const [distanceDraft, setDistanceDraft] = useState(DEFAULT_DISTANCE);
+
+  // every opening starts from the applied filters, on the main list
+  useEffect(() => {
+    if (!isVisible) return;
+    setStep(null);
+    setSortBy(activeFilters?.sortBy ?? null);
+    setDistanceRange(activeFilters?.distanceRange ?? null);
+    setDate(activeFilters?.date ?? null);
+  }, [isVisible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the parent clears a filter from its chips
   useEffect(() => {
     if (!activeFilters) return;
     setSortBy(activeFilters.sortBy ?? null);
     setDistanceRange(activeFilters.distanceRange ?? null);
-    setSelectedDate(activeFilters.date ?? null);
+    setDate(activeFilters.date ?? null);
   }, [activeFilters]);
 
-  const isSortActive = sortBy !== null;
-  const isDistanceActive = distanceRange !== null;
-  const isDateActive = selectedDate !== null;
-
-  const handleCategoryConfirm = (data) => {
-    if (data?.sortBy !== undefined) setSortBy(data.sortBy);
-    if (data?.distanceRange) setDistanceRange(data.distanceRange);
-    if (data?.date) setSelectedDate(data.date);
+  const apply = (next) => {
+    onApplyFilters?.(next);
+    onModalClose?.();
   };
 
-  const handleCategoryClear = (type) => {
-    if (type === "sortBy") setSortBy(null);
-    if (type === "distance") setDistanceRange(null);
-    if (type === "date") setSelectedDate(null);
+  const openStep = (key) => {
+    if (key === "distance") setDistanceDraft(distanceRange || DEFAULT_DISTANCE);
+    setStep(key);
   };
 
-  const handleMainConfirm = () => {
-    onApplyFilters &&
-      onApplyFilters({
-        sortBy: isSortActive ? sortBy : null,
-        distanceRange: isDistanceActive ? distanceRange : null,
-        date: isDateActive ? selectedDate : null,
-      });
-    onModalClose();
-  };
+  const current = step ? STEPS[step] : null;
 
-  const handleMainClear = () => {
-    setSortBy(null);
-    setDistanceRange(null);
-    setSelectedDate(null);
-    onApplyFilters &&
-      onApplyFilters({ sortBy: null, distanceRange: null, date: null });
-    onModalClose();
-  };
-
-  const filterRows = [
-    {
-      name: "Sort By",
-      isActive: isSortActive,
-      preview: isSortActive ? SORT_LABELS[sortBy] : null,
-    },
-    {
-      name: "Distance",
-      isActive: isDistanceActive,
-      preview: isDistanceActive
-        ? `${distanceRange[0]}-${distanceRange[1]} km`
-        : null,
-    },
-    {
-      name: "Date",
-      isActive: isDateActive,
-      preview: isDateActive ? selectedDate : null,
-    },
-  ];
-
-  const renderContent = () => {
-    if (activeFilter) {
+  const renderStep = () => {
+    if (step === "sort") {
       return (
-        <FilterCategoryModal
-          filterType={activeFilter}
-          onBack={() => setActiveFilter(null)}
-          onConfirm={handleCategoryConfirm}
-          onClear={handleCategoryClear}
-          initialDistance={distanceRange || [0, 100]}
-          initialSort={sortBy}
-          initialDate={selectedDate}
-        />
+        <>
+          <OptionList
+            options={SORT_OPTIONS}
+            selected={sortBy}
+            // radio list: tapping the picked option clears it
+            onToggle={(v) => setSortBy((cur) => (cur === v ? null : v))}
+          />
+          <SheetFooter onClear={() => setSortBy(null)} onConfirm={() => setStep(null)} />
+        </>
       );
     }
-
+    if (step === "date") {
+      return (
+        <>
+          <OptionList
+            options={DATE_OPTIONS}
+            selected={date}
+            onToggle={(v) => setDate((cur) => (cur === v ? null : v))}
+          />
+          <SheetFooter onClear={() => setDate(null)} onConfirm={() => setStep(null)} />
+        </>
+      );
+    }
+    // distance
     return (
       <>
-        <View style={styles.header}>
-          <CustomText
-            label={"Filters"}
-            fontFamily={fonts.semiBold}
-            fontSize={24}
+        <View>
+          <MultiRangeSlider
+            min={0}
+            max={100}
+            unit="km"
+            initialValues={distanceDraft}
+            onValuesChange={(vals) => setDistanceDraft(vals)}
           />
-          <GlassBackButton onPress={onModalClose} icon="close" iconSize={20} accessibilityLabel="Close" />
         </View>
-
-        <CustomText
-          label={"Find the perfect fit for you!"}
-          color={colors.iconMuted}
-          fontSize={14}
-          fontFamily={fonts.medium}
-          marginBottom={8}
+        <SheetFooter
+          onClear={() => {
+            setDistanceRange(null);
+            setStep(null);
+          }}
+          onConfirm={() => {
+            setDistanceRange(distanceDraft);
+            setStep(null);
+          }}
         />
-
-        {filterRows.map((item, index) => (
-          <TouchableOpacity
-            key={index}
-            activeOpacity={0.8}
-            onPress={() => setActiveFilter(item.name)}
-            style={styles.optionsStyle}
-          >
-            <View style={styles.optionLabelRow}>
-              <CustomText
-                label={item.name}
-                fontSize={16}
-                fontFamily={fonts.medium}
-              />
-              {item.isActive && <View style={styles.activeDot} />}
-            </View>
-            <View style={styles.optionRight}>
-              {item.preview && (
-                <CustomText
-                  label={item.preview}
-                  fontSize={12}
-                  fontFamily={fonts.medium}
-                  color={COLORS.buttonColor}
-                  numberOfLines={1}
-                />
-              )}
-              <Icons
-                family={"Ionicons"}
-                name={"chevron-forward"}
-                color={colors.iconMuted}
-                size={18}
-              />
-            </View>
-          </TouchableOpacity>
-        ))}
-
-        <View style={styles.row}>
-          <CustomButton
-            title={"Clear All"}
-            width="48%"
-            height={48}
-            backgroundColor={colors.surfaceAlt}
-            color={colors.text}
-            onPress={handleMainClear}
-          />
-          <CustomButton
-            title={"Confirm"}
-            width="48%"
-            height={48}
-            onPress={handleMainConfirm}
-          />
-        </View>
       </>
     );
   };
 
   return (
-    <CustomModal isBlur isChange isVisible={isVisible} onDisable={onModalClose}>
-      <View
-        style={{
-          margin: 10,
-          padding: 4,
-          borderRadius: 32,
-          borderWidth: 1,
-          borderColor: colors.border,
-          overflow: "hidden",
-        }}
-      >
-        {/* Blur Background */}
-        <BlurView
-          blurType={isDark ? "light" : "xlight"}
-          blurAmount={4}
-          reducedTransparencyFallbackColor="#FFFFFF29"
-          style={[StyleSheet.absoluteFillObject, { borderRadius: 26 }]}
-        />
-
-        {/* Inner spacing (THIS creates your 6px gap) */}
-        <View>
-          <View style={styles.modalContainer}>{renderContent()}</View>
-        </View>
-      </View>
-    </CustomModal>
+    <FloatingSheet
+      visible={isVisible}
+      // close on a step goes back to the main list (as the Jobs filters)
+      onDismiss={step ? () => setStep(null) : onModalClose}
+      title={current ? current.title : "Filters"}
+      subtitle={current ? current.subtitle : "Find the perfect fit for you!"}
+      closeIconSize={16}
+      closeIconColor="muted"
+      subtitleTrim={-4.9}
+      stepKey={step || "main"}
+    >
+      {current ? (
+        renderStep()
+      ) : (
+        <>
+          <View>
+            <SheetListRow label="Sort By" trailing="chevron" value={sortLabel(sortBy)} onPress={() => openStep("sort")} />
+            <SheetListRow
+              label="Distance"
+              trailing="chevron"
+              value={distanceRange ? `${distanceRange[0]}–${distanceRange[1]} km` : ""}
+              onPress={() => openStep("distance")}
+            />
+            <SheetListRow label="Date" trailing="chevron" value={date || ""} onPress={() => openStep("date")} />
+          </View>
+          <SheetFooter
+            onClear={() => apply({ sortBy: null, distanceRange: null, date: null })}
+            onConfirm={() => apply({ sortBy, distanceRange, date })}
+          />
+        </>
+      )}
+    </FloatingSheet>
   );
 };
 
 export default FilterModal;
-
-const createStyles = (colors, isDark) => StyleSheet.create({
-  modalContainer: {
-    padding: 12,
-    borderRadius: 26,
-    maxHeight: "100%",
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  iconContainer: {
-    borderRadius: 99,
-    height: 35,
-    width: 35,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    justifyContent: "center",
-    marginTop: 16,
-  },
-  optionsStyle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 12,
-  },
-  optionLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  activeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.buttonColor,
-  },
-  optionRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    maxWidth: "55%",
-  },
-});

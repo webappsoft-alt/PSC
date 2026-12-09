@@ -1,3 +1,4 @@
+import PscSpinner from "../PscSpinner";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -169,7 +170,7 @@ const VerificationCode = forwardRef(
             ]}
           >
             {resending ? (
-              <ActivityIndicator size="small" color={p.text} />
+              <PscSpinner size="small" color={p.text} />
             ) : (
               <>
                 <CustomText

@@ -29,6 +29,7 @@ import {
 import { LanguageRow } from "../../Jobs/JobDetail";
 import LanguageSheet from "../../Jobs/molecules/LanguageSheet";
 import { CareerSkeleton } from "../../Jobs/molecules/JobSkeletons";
+import TabEmptyState from "./TabEmptyState";
 
 /**
  * Profile › "Career" tab (Figma Profile-Premium+ 8030:10693 own / edit view,
@@ -245,9 +246,11 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
   const load = useCallback(async () => {
     try {
       const res = await get(isOwner ? "career/me" : `career/user/${userId}`);
-      if (res?.data?.success) setCareer(res.data.data);
+      setCareer(res?.data?.success && res.data.data ? res.data.data : {});
     } catch (e) {
       console.log("career load error", e);
+      // never a skeleton forever: an unanswered load shows the empty state
+      setCareer((c) => c || {});
     }
   }, [isOwner, userId]);
 
@@ -306,6 +309,19 @@ const CareerTab = ({ userId, isOwner, viewerId }) => {
   );
 
   if (!career) return <View style={styles.container}><CareerSkeleton /></View>;
+
+  // a visitor on a profile with no career info at all: every section hides,
+  // so the tab was blank (client, Dec 7) — the profile tabs' empty state
+  if (
+    !isOwner &&
+    !current.length &&
+    !experiences.length &&
+    !education.length &&
+    !languages.length &&
+    !skills.length
+  ) {
+    return <TabEmptyState tabKey="Career" />;
+  }
 
   return (
     <View style={styles.container}>

@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {ActivityIndicator,
@@ -384,7 +385,7 @@ const Home = () => {
     if (loading) {
       return (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.buttonColor} />
+          <PscSpinner size="large" color={COLORS.buttonColor} />
         </View>
       );
     }

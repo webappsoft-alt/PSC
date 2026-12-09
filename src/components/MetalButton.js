@@ -19,50 +19,47 @@ const RAMP = [
   { o: 0.67, c: "#111111" },
   { o: 1, c: "#F5F5F5" },
 ];
-const LOOP_MS = 6000;
-// 21st.dev "Liquid Metal Button" (client reference, Dec 2): the chrome rim
-// isn't one sheen turning — light streaks slide round it at different
-// speeds, so the edge looks like flowing metal. Two extra rims, each a
-// sharp white streak on transparent, turn the opposite ways over the
-// Figma ring.
-// Matched frame by frame to the client's recording of the 21st.dev demo:
-// a ~2pt chrome rim, always whole (silver with darker bands flowing round),
-// sharp white glints with a warm (amber) leading edge and a cool (blue)
-// trailing edge sliding round at different speeds, and a soft drop shadow.
+// Client references (Dec 7 / Dec 9 — QClay "send" button and Google "AI
+// Mode", studied frame by frame): the rim is a thin DARK chrome ring, lit
+// from the upper left — one broad soft silver highlight that stays put —
+// and small prismatic glints (cool blue → white → warm amber) drift round
+// it slowly. It is not a bright silver ring turning: the earlier rotating
+// chrome bands made the whole outline glow ("glow is not correct").
+const RIM = 1.5;
+// the still ring: bright at the upper-left, dark at the lower-right
 const CHROME = [
-  { o: 0, c: "#F4F4F6" },
-  { o: 0.18, c: "#9A9AA2" },
-  { o: 0.34, c: "#E6E6EA" },
-  { o: 0.52, c: "#55555C" },
-  { o: 0.7, c: "#D2D2D8" },
-  { o: 0.86, c: "#6E6E76" },
-  { o: 1, c: "#F4F4F6" },
+  { o: 0, c: "#ECECF0" },
+  { o: 0.22, c: "#B8B8C0" },
+  { o: 0.5, c: "#5A5A62" },
+  { o: 0.78, c: "#34343A" },
+  { o: 1, c: "#2A2A30" },
 ];
+// thin, sharp glint with a cool / warm fringe
 const STREAK = [
   { o: 0, c: "#FFFFFF", a: 0 },
-  { o: 0.4, c: "#9EC5FF", a: 0 },
-  { o: 0.46, c: "#9EC5FF", a: 0.9 },
+  { o: 0.44, c: "#8FBBFF", a: 0 },
+  { o: 0.47, c: "#8FBBFF", a: 0.9 },
   { o: 0.5, c: "#FFFFFF", a: 1 },
-  { o: 0.54, c: "#FFC27A", a: 0.9 },
-  { o: 0.6, c: "#FFC27A", a: 0 },
+  { o: 0.53, c: "#FFB869", a: 0.9 },
+  { o: 0.56, c: "#FFB869", a: 0 },
   { o: 1, c: "#FFFFFF", a: 0 },
 ];
-const RIM = 2;
-const STREAK_A_MS = 2300;
-const STREAK_B_MS = 3700;
+// client (Dec 7, Dec 9): slower — one lap takes well over ten seconds
+const STREAK_A_MS = 12000;
+const STREAK_B_MS = 19000;
 
 const MetalButton = ({ size = 40, onPress, disabled, children, style, accessibilityLabel = "Send" }) => {
-  const spin = useRef(new Animated.Value(0)).current;
   const sa = useRef(new Animated.Value(0)).current;
   const sb = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const run = (v, ms) =>
-      Animated.loop(Animated.timing(v, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }));
-    const loops = [run(spin, LOOP_MS), run(sa, STREAK_A_MS), run(sb, STREAK_B_MS)];
+      Animated.loop(
+        Animated.timing(v, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true, isInteraction: false }),
+      );
+    const loops = [run(sa, STREAK_A_MS), run(sb, STREAK_B_MS)];
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [spin, sa, sb]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["15deg", "375deg"] });
+  }, [sa, sb]);
   const rotA = sa.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
   const rotB = sb.interpolate({ inputRange: [0, 1], outputRange: ["200deg", "-160deg"] });
   const streak = STREAK.map((s) => <Stop key={s.o} offset={s.o} stopColor={s.c} stopOpacity={s.a} />);
@@ -90,29 +87,21 @@ const MetalButton = ({ size = 40, onPress, disabled, children, style, accessibil
         </Defs>
         <Circle cx={r} cy={r} r={r} fill="url(#metalFill)" fillOpacity={0.32} />
       </Svg>
-      {/* the ring itself is always whole: a constant white 32% 1pt stroke.
-          (Alone, the shader ramp's #111111 stop vanished on the dark bar,
-          so a gap travelled round the circle — client: "it looks cut") */}
+      {/* the rim: dark chrome, lit from the upper left (still) */}
       <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Circle cx={r} cy={r} r={r - RIM / 2} fill="none" stroke="rgba(255, 255, 255, 0.4)" strokeWidth={RIM} />
+        <Defs>
+          <LinearGradient id="metalRim" x1="0.1" y1="0" x2="0.9" y2="1">
+            {CHROME.map((c) => (
+              <Stop key={c.o} offset={c.o} stopColor={c.c} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Circle cx={r} cy={r} r={r - RIM / 2} fill="none" stroke="url(#metalRim)" strokeWidth={RIM} />
       </Svg>
-      {/* animated outline: the metal sheen moving round the ring */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate }] }]}>
-        <Svg width={size} height={size}>
-          <Defs>
-            <LinearGradient id="metalStroke" x1="0" y1="0" x2="1" y2="1">
-              {CHROME.map((c) => (
-                <Stop key={c.o} offset={c.o} stopColor={c.c} />
-              ))}
-            </LinearGradient>
-          </Defs>
-          <Circle cx={r} cy={r} r={r - RIM / 2} fill="none" stroke="url(#metalStroke)" strokeWidth={RIM} />
-        </Svg>
-      </Animated.View>
-      {/* flowing highlights (liquid metal): two streaks, opposite ways */}
+      {/* prismatic glints drifting round the rim, opposite ways */}
       {[
-        { id: "metalStreakA", r: rotA, w: RIM, o: 1 },
-        { id: "metalStreakB", r: rotB, w: RIM, o: 0.75 },
+        { id: "metalStreakA", r: rotA, o: 1 },
+        { id: "metalStreakB", r: rotB, o: 0.7 },
       ].map((k) => (
         <Animated.View key={k.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: k.o, transform: [{ rotate: k.r }] }]}>
           <Svg width={size} height={size}>
@@ -121,7 +110,7 @@ const MetalButton = ({ size = 40, onPress, disabled, children, style, accessibil
                 {streak}
               </LinearGradient>
             </Defs>
-            <Circle cx={r} cy={r} r={r - k.w / 2} fill="none" stroke={`url(#${k.id})`} strokeWidth={k.w} />
+            <Circle cx={r} cy={r} r={r - RIM / 2} fill="none" stroke={`url(#${k.id})`} strokeWidth={RIM} />
           </Svg>
         </Animated.View>
       ))}

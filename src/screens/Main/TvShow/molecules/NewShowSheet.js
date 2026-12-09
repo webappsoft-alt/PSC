@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -185,7 +186,7 @@ const NewShowSheet = ({
                   />
                 )}
                 {logoUploading ? (
-                  <ActivityIndicator
+                  <PscSpinner
                     size="small"
                     color={SHOWS.white}
                     style={StyleSheet.absoluteFill}

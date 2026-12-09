@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { CommonActions, useNavigation, useRoute } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
 
 import fonts from "../../../../assets/fonts";
@@ -53,14 +54,25 @@ const COUNTRIES = [
   { name: "South Africa", code: "ZA", currency: "ZAR", symbol: "R" },
 ];
 
+/**
+ * Also the app's full-screen currency picker (client, Dec 7: "We use the full
+ * screen for preferred country currencies … it's the same"):
+ *   navigate("PreferredCountry", { pick: { options: [{ value, label, flag,
+ *     symbol }], value, title, info, returnKey, param } })
+ * picking a row sets `{ [param]: value }` on the screen whose key is
+ * `returnKey` and goes back to it; nothing is saved to the profile in this mode.
+ */
 const PreferredCountry = () => {
   const dispatch = useDispatch();
+  const navigation = useNavigation();
+  const pick = useRoute()?.params?.pick || null;
   const accent = useSettingsAccent();
   const { userData } = useSelector((state) => state.users);
-  const [selected, setSelected] = useState("United States of America");
+  const [selected, setSelected] = useState(pick ? pick.value : "United States of America");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (pick) return;
     if (userData?.profile?.prefferedCountry) {
       setSelected(userData.profile.prefferedCountry);
     } else if (userData?.profile?.country) {
@@ -68,7 +80,29 @@ const PreferredCountry = () => {
     }
   }, [userData]);
 
+  const rows = pick
+    ? (pick.options || []).map((o) => ({
+        key: o.value,
+        name: o.label,
+        code: String(o.flag || "").toUpperCase(),
+        sub: `${o.value} (${String(o.symbol || "").trim()})`,
+      }))
+    : COUNTRIES.map((c) => ({ key: c.name, name: c.name, code: c.code, sub: `${c.currency} (${c.symbol})` }));
+
   const choose = async (name) => {
+    if (pick) {
+      setSelected(name);
+      // hand the value to the screen that opened the list, then go back to
+      // it (navigate() pushed a second copy when it sits in another stack)
+      if (pick.returnKey) {
+        navigation.dispatch({
+          ...CommonActions.setParams({ [pick.param || "picked"]: name }),
+          source: pick.returnKey,
+        });
+      }
+      navigation.goBack();
+      return;
+    }
     if (loading || selected === name) return;
     setSelected(name);
     setLoading(true);
@@ -83,7 +117,7 @@ const PreferredCountry = () => {
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title="Preferred Currency" textTransform="none" />}
+      headerUnScrollable={() => <Header title={pick?.title || "Preferred Currency"} textTransform="none" />}
       scrollEnabled
       paddingHorizontal={12}
     >
@@ -96,7 +130,7 @@ const PreferredCountry = () => {
             color={WHITE_48}
           />
           <CustomText
-            label="Select your preferred app currency"
+            label={pick?.info || "Select your preferred app currency"}
             fontSize={14}
             letterSpacing={-0.42}
             color={WHITE_48}
@@ -105,14 +139,14 @@ const PreferredCountry = () => {
           />
         </View>
         <View style={styles.list}>
-          {COUNTRIES.map((country, index) => {
-            const on = selected === country.name;
+          {rows.map((country, index) => {
+            const on = selected === country.key;
             return (
-              <View key={country.code} style={styles.item}>
+              <View key={country.key} style={styles.item}>
                 {index > 0 ? <View style={styles.separator} /> : null}
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={() => choose(country.name)}
+                  onPress={() => choose(country.key)}
                   style={styles.row}
                 >
                   <View style={styles.column}>
@@ -130,7 +164,7 @@ const PreferredCountry = () => {
                       />
                     </View>
                     <CustomText
-                      label={`${country.currency} (${country.symbol})`}
+                      label={country.sub}
                       fontSize={12}
                       color={WHITE_48}
                       numberOfLines={1}

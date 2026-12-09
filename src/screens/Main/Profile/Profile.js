@@ -17,16 +17,15 @@ import {
 } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
-import { Images } from "../../../assets/images";
 import CustomText from "../../../components/CustomText";
 import Divider from "../../../components/Divider";
-import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import TopTab from "../../../components/TopTab";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { useTabBarActions } from "../../../navigation/TabStack";
 import { del, get } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
+import Icons from "../../../components/Icons";
 import { resetPageNavHide, trackPageNavScroll } from "../../../utils/navBarMotion";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import FeedPostItem from "../Home/molecules/FeedPostItem";
@@ -66,6 +65,22 @@ const LIST_TABS = [0, 2, 3, 5, 6, 7];
 
 const Profile = ({ isFocusedPage }) => {
   const isFocus = useIsFocused();
+  // pending follow requests (client, Dec 7): the row only shows when there
+  // are some, with the count in a red badge in front, like the chat cards
+  const [requestCount, setRequestCount] = useState(0);
+  useEffect(() => {
+    if (!isFocus) return;
+    let alive = true;
+    get("relationships/requests")
+      .then((res) => {
+        const users = res?.data?.data?.users;
+        if (alive) setRequestCount(Array.isArray(users) ? users.length : 0);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isFocus]);
   // The Profile is one page of the always-mounted tab pager, so the tab
   // screen is "focused" even while the Feed page is shown — a profile video
   // used to keep playing (with sound) under the Feed. Play only while this
@@ -628,30 +643,40 @@ const Profile = ({ isFocusedPage }) => {
         <GestureDetector gesture={pager.panGesture}>
         <View style={{ minHeight: Dimensions.get("window").height }}>
         <View style={styles.sectionGap} />
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => navigation.navigate("RequestsScreen")}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: 12,
-            paddingVertical: 12,
-            height: 50,
-          }}
-        >
-          <CustomText
-            label="Follow Requests"
-            color={colors.textSecondary}
-            fontFamily={fonts.medium}
-            fontSize={16}
-          />
-          <ImageFast
-            source={Images.forwardIcon}
-            style={[styles.forwardIcon, { tintColor: colors.iconMuted }]}
-          />
-        </TouchableOpacity>
-        <View style={styles.sectionGap} />
+        {requestCount > 0 ? (
+          <>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("RequestsScreen")}
+              style={styles.requestsRow}
+            >
+              <View style={styles.requestsBadge}>
+                <CustomText
+                  label={requestCount > 99 ? "99+" : String(requestCount)}
+                  fontSize={12}
+                  letterSpacing={-0.5}
+                  numberOfLines={1}
+                  color={COLORS.white}
+                  fontFamily={fonts.semiBold}
+                />
+              </View>
+              <CustomText
+                label="Follow Requests"
+                color={colors.textSecondary}
+                fontFamily={fonts.medium}
+                fontSize={16}
+                containerStyle={{ flex: 1 }}
+              />
+              <Icons
+                family="MaterialSymbolsRounded"
+                name="chevron_right"
+                size={24}
+                color="rgba(255, 255, 255, 0.64)"
+              />
+            </TouchableOpacity>
+            <View style={styles.sectionGap} />
+          </>
+        ) : null}
 
         <FinalizeProfile />
 
@@ -763,6 +788,23 @@ const styles = StyleSheet.create({
   },
   forwardIcon: { width: 20, height: 20 },
   sectionGap: { height: 2, backgroundColor: COLORS.authHeader },
+  requestsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 50,
+  },
+  // same badge as the conversation cards' unread count
+  requestsBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 100,
+    paddingHorizontal: 4,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: COLORS.red1,
+  },
   // the swiped pages slide side by side; the neighbour is clipped here
   pagerFrame: { overflow: "hidden" },
 });

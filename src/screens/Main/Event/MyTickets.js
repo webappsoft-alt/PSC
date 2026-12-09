@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -278,7 +279,7 @@ const SwipeToActivate = ({ active, expiresAt, busy, onActivate }) => {
       </View>
       <Animated.View {...pan.panHandlers} style={[styles.knob, { transform: [{ translateX: x }] }]}>
         {busy ? (
-          <ActivityIndicator color="#121212" />
+          <PscSpinner color="#121212" />
         ) : (
           <Icons family="MaterialSymbolsRounded" name={active ? "check" : "chevron_right"} size={32} color="#121212" />
         )}
@@ -293,7 +294,7 @@ const ActionTile = ({ icon, label, onPress, busy, iconColor = "#FFFFFF" }) => (
   <TouchableOpacity activeOpacity={0.8} onPress={onPress} disabled={busy} style={styles.tile} accessibilityLabel={label}>
     <BlurView style={StyleSheet.absoluteFill} blurType="dark" blurAmount={16} tintFree overlayColor="transparent" />
     <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(255, 255, 255, 0.16)" }]} />
-    {busy ? <ActivityIndicator color="#FFFFFF" style={{ alignSelf: "flex-start" }} /> : icon(iconColor)}
+    {busy ? <PscSpinner color="#FFFFFF" style={{ alignSelf: "flex-start" }} /> : icon(iconColor)}
     <TrimText label={label} fontSize={16} fontFamily={fonts.medium} color="#FFFFFF" />
   </TouchableOpacity>
 );
@@ -434,7 +435,7 @@ const MyTickets = () => {
 
         {bookings === null ? (
           <View style={[styles.flexCenter]}>
-            <ActivityIndicator color="#FFFFFF" />
+            <PscSpinner color="#FFFFFF" />
           </View>
         ) : bookings.length === 0 ? (
           <View style={styles.flexCenter}>

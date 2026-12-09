@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
 import { BlurView } from "@react-native-community/blur";
 import {
@@ -874,7 +875,7 @@ const ShortWithId = () => {
 
           {isLoading && isCurrentVideo && (
             <View style={styles.loaderContainer}>
-              <ActivityIndicator size="large" color={COLORS.white} />
+              <PscSpinner size="large" color={COLORS.white} />
             </View>
           )}
         </View>
@@ -916,7 +917,7 @@ const ShortWithId = () => {
           { justifyContent: "center", alignItems: "center" },
         ]}
       >
-        <ActivityIndicator size="large" color={COLORS.white} />
+        <PscSpinner size="large" color={COLORS.white} />
       </View>
     );
   }
@@ -1115,7 +1116,7 @@ const ShortWithId = () => {
                   ) : (
                     <TouchableOpacity onPress={handleImagePick} disabled={isUploadingImage}>
                       {isUploadingImage ? (
-                        <ActivityIndicator size="small" color={COLORS.white} style={{ marginLeft: 8 }} />
+                        <PscSpinner size="small" color={COLORS.white} style={{ marginLeft: 8 }} />
                       ) : (
                         <Image
                           resizeMode="contain"
@@ -1139,7 +1140,7 @@ const ShortWithId = () => {
                   }
                 >
                   {isSubmittingComment ? (
-                    <ActivityIndicator size="small" color={COLORS.white} />
+                    <PscSpinner size="small" color={COLORS.white} />
                   ) : (
                     <Icons
                       name={"arrow-right"}

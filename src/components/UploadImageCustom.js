@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { CameraRoll } from "@react-native-camera-roll/camera-roll";
 import {
   useFocusEffect,
@@ -295,7 +296,7 @@ const UploadImageCustom = ({
                 >
                   {imgLoading && (
                     <View style={styles.loader}>
-                      <ActivityIndicator color={colors.text} size={"small"} />
+                      <PscSpinner color={colors.text} size={"small"} />
                     </View>
                   )}
                   <Reanimated.View style={[styles.cameraBox]}>

@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import React, { useState, useRef, useEffect } from "react";
 import {View,
   StyleSheet,
@@ -115,7 +116,7 @@ export function CameraRecorder({ onVideoRecorded, onClose }) {
     return (
       <View style={styles.container}>
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#fff" />
+          <PscSpinner size="large" color="#fff" />
           <Text style={styles.permissionText}>Loading camera...</Text>
         </View>
       </View>

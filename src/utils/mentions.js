@@ -53,6 +53,34 @@ export const mentionSegments = (text, ranges = []) => {
   return out;
 };
 
+/**
+ * Backspace inside an inline "@Name" removes the whole mention, like X /
+ * Instagram (client, Dec 9: a Respond's auto-mention is removed with one
+ * backspace — not mandatory to keep). `prev` → `next` must be a one-character
+ * deletion; `names` are the picked mentions. Any other edit passes through.
+ */
+export const backspaceMention = (prev, next, names = []) => {
+  const a = prev || "";
+  const b = next || "";
+  if (!a || b.length !== a.length - 1) return b;
+  let i = 0;
+  while (i < b.length && a[i] === b[i]) i += 1;
+  for (const name of names) {
+    if (!name) continue;
+    const tag = `@${name}`;
+    let at = a.indexOf(tag);
+    while (at >= 0) {
+      const end = at + tag.length;
+      if (i >= at && i < end) {
+        const trailing = a[end] === " " ? 1 : 0;
+        return a.slice(0, at) + a.slice(end + trailing);
+      }
+      at = a.indexOf(tag, end);
+    }
+  }
+  return b;
+};
+
 /** post text (Figma "@Airbnb"): replace the trailing "@query" with "@Name " */
 export const insertMentionTag = (text, user) =>
   (text || "").replace(/(^|\s)@[\w.]*$/, `$1@${mentionName(user)} `);

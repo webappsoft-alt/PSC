@@ -821,8 +821,10 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
     const isVerified = !!profile?.profile?.isVerified;
     const roleLabel = profile?.role === "company" ? "COMPANY" : "INDIVIDUAL";
 
-    const city = profile?.location?.city;
-    const country = profile?.location?.country;
+    // the location the person saved in Account information (client, Dec 3:
+    // never a live / device location on someone's card)
+    const city = profile?.profile?.city || profile?.location?.city;
+    const country = profile?.profile?.country || profile?.location?.country;
     // Figma: "Austin, US" — city + ISO country code
     const countryCode = countryToCode(country);
     const placeLabel = city

@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -156,7 +157,18 @@ const CustomModalGooglePlaces = ({
   onLocationSelect,
   initialValue = "",
   debounceDelay = 300,
+  // ISO-2 code (e.g. "FR"): only cities of that country are searched,
+  // suggested and accepted (Account information › CITY follows COUNTRY OF
+  // RESIDENCE — client, Dec 3: "France" + "Geneva" was possible)
+  restrictCountry,
 }) => {
+  const countryParam = restrictCountry
+    ? `&components=country:${String(restrictCountry).toLowerCase()}`
+    : "";
+  const inCountry = (code) =>
+    !restrictCountry ||
+    !code ||
+    String(code).toUpperCase() === String(restrictCountry).toUpperCase();
   const { colors, isDark } = useTheme();
   const styles = createStyles(colors, isDark);
 
@@ -252,7 +264,7 @@ const CustomModalGooglePlaces = ({
     try {
       let url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?key=${API_KEY}&input=${encodeURIComponent(
         text,
-      )}&types=(cities)`;
+      )}&types=(cities)${countryParam}`;
 
       if (currentUserLocation) {
         url += `&location=${currentUserLocation.latitude},${currentUserLocation.longitude}&radius=50000`;
@@ -573,7 +585,7 @@ const CustomModalGooglePlaces = ({
         (p) => p.city && p.city !== null,
       );
 
-      setPredictionsWithDistance(cityPredictions);
+      setPredictionsWithDistance(cityPredictions.filter((p) => inCountry(p.countryCode)));
     } catch (error) {
       console.error("Error calculating prediction distances:", error);
       setPredictionsWithDistance(
@@ -858,7 +870,7 @@ const CustomModalGooglePlaces = ({
 
     try {
       // Use a generic input to get city suggestions around the location
-      let url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?key=${API_KEY}&input=a&types=(cities)&location=${latitude},${longitude}&radius=50000`;
+      let url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?key=${API_KEY}&input=a&types=(cities)&location=${latitude},${longitude}&radius=50000${countryParam}`;
 
       const response = await fetch(url);
       if (!response?.ok) {
@@ -937,6 +949,7 @@ const CustomModalGooglePlaces = ({
 
       const cities = resolved
         .filter(Boolean)
+        .filter((c) => inCountry(c.countryCode))
         .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
 
       setNearbyCities(cities);
@@ -968,6 +981,9 @@ const CustomModalGooglePlaces = ({
             />
           </View>
         </View>
+        {/* restricted to a country: "current location" only when the
+            device is in that country */}
+        {inCountry(currentUserLocation?.countryCode) ? (
         <TouchableOpacity
           activeOpacity={0.6}
           style={[styles.selectMap]}
@@ -1007,7 +1023,7 @@ const CustomModalGooglePlaces = ({
             </View>
           </View>
           {isLoadingCurrentLocation ? (
-            <ActivityIndicator size="small" color={colors.textSecondary} />
+            <PscSpinner size="small" color={colors.textSecondary} />
           ) : (
             <TrimText
               label={currentUserLocation ? "Currently here" : "Get location"}
@@ -1018,6 +1034,7 @@ const CustomModalGooglePlaces = ({
             />
           )}
         </TouchableOpacity>
+        ) : null}
 
         <ScrollView>
           {predictionsWithDistance.length && predictions.length ? null : (

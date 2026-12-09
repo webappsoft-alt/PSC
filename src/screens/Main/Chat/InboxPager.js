@@ -156,7 +156,18 @@ const InboxPager = () => {
         ref={scrollRef}
         horizontal
         pagingEnabled
-        bounces={false}
+        // client (Dec 7): swiping right past the first page (1 on 1) goes
+        // back to the Feed — the first page may be pulled past its edge,
+        // and a pull of 56pt+ on release navigates back
+        bounces={page === 0}
+        alwaysBounceHorizontal={false}
+        onScrollEndDrag={(e) => {
+          const x = e.nativeEvent.contentOffset.x;
+          const vx = e.nativeEvent.velocity?.x ?? 0;
+          if (pageRef.current === 0 && (x < -56 || (x < -16 && vx < -0.6))) {
+            if (navigation.canGoBack()) navigation.goBack();
+          }
+        }}
         overScrollMode="never"
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}

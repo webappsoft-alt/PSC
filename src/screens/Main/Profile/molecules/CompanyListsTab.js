@@ -4,7 +4,6 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
-import { GlassFill } from "../../BandMateMatching/molecules/matchLayout";
 import Icons from "../../../../components/Icons";
 import { get } from "../../../../services/ApiRequest";
 import { useTheme } from "../../../../contexts/ThemeContext";
@@ -73,12 +72,12 @@ const CompanyListsTab = ({ kind, userId, viewingSelf = false }) => {
         {viewingSelf && (
           <TouchableOpacity
             activeOpacity={0.8}
-            style={styles.ctaBtn}
+            // empty-state CTA: white pill, black text (client, Dec 7)
+            style={[styles.ctaBtn, styles.ctaWhite]}
             onPress={() => navigation.navigate(jobs ? "CreateJob" : "CreateEvent")}
           >
-            <GlassFill borderRadius={100} />
-            <Icons family="MaterialSymbolsRounded" name="add" size={20} color="#FFFFFF" />
-            <CustomText label={jobs ? "Create A Job Offer" : "Create An Event"} fontSize={16} fontFamily={fonts.medium} color="#FFFFFF" />
+            <Icons family="MaterialSymbolsRounded" name="add" size={20} color="#121212" />
+            <CustomText label={jobs ? "Create A Job Offer" : "Create An Event"} fontSize={16} fontFamily={fonts.medium} color="#121212" />
           </TouchableOpacity>
         )}
       </View>
@@ -119,5 +118,6 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: "rgba(255, 255, 255, 0.04)", marginBottom: 12 },
   // same top as every profile tab empty state (client, Dec 2)
   empty: PROFILE_EMPTY_STYLE,
+  ctaWhite: { backgroundColor: "#FFFFFF" },
   ctaBtn: { height: 48, paddingHorizontal: 24, borderRadius: 100, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden", marginTop: 20 },
 });

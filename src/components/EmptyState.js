@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
-import { BlurView } from "@react-native-community/blur";
 import fonts from "../assets/fonts";
 import CustomText from "./CustomText";
 import Icons from "./Icons";
@@ -12,7 +11,7 @@ const WHITE_48 = "rgba(255, 255, 255, 0.48)";
  * empty state, we show it with an icon, see other screens") — the Jobs
  * marketplace / profile-tab pattern: 80 filled Material icon · 32
  * BoldItalic title · Medium 48% subtitle · optional pill call-to-action
- * ("Create A Job Offer"). `compact` is the same thing scaled for a sheet or
+ * ("Create A Job Offer") — white pill, #121212 text (client, Dec 7). `compact` is the same thing scaled for a sheet or
  * a list that only has a small area (mention list, pickers): 40 icon,
  * 18 title, 14 subtitle.
  */
@@ -69,27 +68,11 @@ const EmptyState = ({
           onPress={action.onPress}
           style={[styles.action, compact && styles.actionCompact]}
         >
-          {/* opacity = blur (client rule): translucent pill on a blur */}
-          <View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { borderRadius: 100, overflow: "hidden" }]}
-          >
-            <BlurView
-              style={StyleSheet.absoluteFill}
-              blurType="dark"
-              blurAmount={16}
-              overlayColor="transparent"
-              reducedTransparencyFallbackColor="rgba(18, 18, 18, 0.64)"
-            />
-            <View
-              style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(255, 255, 255, 0.04)" }]}
-            />
-          </View>
           <CustomText
             label={action.label}
             fontSize={compact ? 14 : 16}
             fontFamily={fonts.medium}
-            color="#FFFFFF"
+            color="#121212"
           />
         </TouchableOpacity>
       ) : null}
@@ -116,6 +99,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
     marginTop: 20,
+    // client (Dec 7): empty-state call-to-action = white pill, black text
+    backgroundColor: "#FFFFFF",
   },
   actionCompact: { height: 40, paddingHorizontal: 20, marginTop: 12 },
 });

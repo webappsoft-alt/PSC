@@ -1,3 +1,4 @@
+import PscLoader from "../../../../components/PscLoader";
 import moment from "moment";
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -214,14 +215,16 @@ export const SISummary = ({
         onPress={onTranslate}
         style={[styles.row, { gap: 2, alignSelf: "flex-start" }]}
       >
-        {showTranslateIcon ? (
+        {translating ? (
+          <PscLoader size={12} color={EL.blue} />
+        ) : showTranslateIcon ? (
           <Glyph family={MS} name="translate" size={12} color={EL.blue} />
         ) : null}
         <Fit
           size={12}
           box={8}
           label={
-            translating ? "Translating…" : translated ? "Show original" : "Translate to French"
+            translated ? "Show original" : "Translate to French"
           }
           color={EL.blue}
         />

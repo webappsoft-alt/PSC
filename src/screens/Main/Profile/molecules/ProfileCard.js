@@ -79,7 +79,6 @@ export default function ProfileCard({
   const { colors, isDark } = useTheme();
   const navigation = useNavigation();
   const userDataRedux = useSelector((state) => state.users.userData);
-  const locationRedux = useSelector((state) => state.users.location);
   const user = data || userDataRedux;
   const isOtherUser = !!isUser;
 
@@ -109,22 +108,18 @@ export default function ProfileCard({
   const isFollowState = followText === "Follow";
   const canMessage = followText === "Following" || followText === "Friend";
 
-  // Location: own profile follows the device location (as before), other
-  // profiles show the user's saved location.
-  const ownCity = locationRedux?.city;
-  const cityLabel = !isOtherUser && ownCity
-    ? `${ownCity}, ${locationRedux?.countryCode || ""}`.replace(/, $/, "")
-    : (() => {
-        const city = user?.location?.city;
-        const code = getCountryCode(user?.location?.country);
-        if (city) return [city, code || user?.location?.country].filter(Boolean).join(", ");
-        return location || "";
-      })();
-  const flagCode = (
-    !isOtherUser && ownCity
-      ? locationRedux?.countryCode
-      : getCountryCode(user?.location?.country)
-  )?.toLowerCase();
+  // Location: always the location the account saved under Profile › Account
+  // information (profile.city / profile.country), for my own profile and for
+  // others. Client (Dec 3): my own profile used to show the device / Feed
+  // header area location — anyone visiting could track where I am (privacy,
+  // liability). The Feed's area filter never reaches the profile now.
+  const savedCity = user?.profile?.city || user?.location?.city;
+  const savedCountry = user?.profile?.country || user?.location?.country;
+  const savedCode = getCountryCode(savedCountry);
+  const cityLabel = savedCity
+    ? [savedCity, savedCode || savedCountry].filter(Boolean).join(", ")
+    : location || "";
+  const flagCode = (savedCity ? savedCode : null)?.toLowerCase();
 
   const followers = Math.max(
     user?.stats?.followers?.length ?? followersCount ?? 0,

@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -296,7 +297,7 @@ const HashtagModal: React.FC<HashtagModalProps> = ({
 
         {isLoading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.text} />
+            <PscSpinner size="large" color={theme.text} />
           </View>
         ) : (
           <FlatList
@@ -351,7 +352,7 @@ const HashtagModal: React.FC<HashtagModalProps> = ({
                   style={[styles.createTag, isCreating && { opacity: 0.5 }]}
                 >
                   {isCreating ? (
-                    <ActivityIndicator size="small" color={accentColor} />
+                    <PscSpinner size="small" color={accentColor} />
                   ) : (
                     <CustomText
                       color={accentColor}

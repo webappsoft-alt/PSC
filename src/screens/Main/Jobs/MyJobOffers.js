@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Dimensions, RefreshControl, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -5,7 +6,7 @@ import { ActivityIndicator, Dimensions, RefreshControl, StyleSheet, TouchableOpa
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
 import Icons from "../../../components/Icons";
-import PullRefreshIndicator, { PULL_TINT, usePullScroll } from "../../../components/PullRefreshIndicator";
+import { PULL_TINT } from "../../../components/PullRefreshIndicator";
 import ScreenWrapper, {
   ScreenFlatList,
   ScreenHeaderInsetConsumer,
@@ -41,7 +42,6 @@ const MyJobOffers = () => {
   // shows the skeleton at once (no old rows, no "No …" flash, no debounce gap)
   const [loadedKey, setLoadedKey] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const pull = usePullScroll();
   const loadedFilter = useRef(null);
   const reqRef = useRef(0);
 
@@ -77,6 +77,7 @@ const MyJobOffers = () => {
     },
     [filter],
   );
+  const onPullRefresh = useCallback(() => load(1, "refresh"), [load]);
 
   // a new chip → skeleton; coming back to the screen → quiet reload
   useFocusEffect(
@@ -143,9 +144,9 @@ const MyJobOffers = () => {
               style={styles.listBg}
               contentContainerStyle={styles.list}
               ListFooterComponent={
-                loading && jobs.length ? <ActivityIndicator color={WHITE_64} style={styles.footer} /> : <View style={styles.footer} />
+                loading && jobs.length ? <PscSpinner color={WHITE_64} style={styles.footer} /> : <View style={styles.footer} />
               }
-              onScroll={pull.onScroll}
+              
               ListEmptyComponent={
                 loading || stale ? (
                   <JobListSkeleton mine />
@@ -168,8 +169,10 @@ const MyJobOffers = () => {
                   </View>
                 )
               }
+              // iOS: ScreenFlatList turns this into the PSC pull-to-refresh
+              // (56pt pull, traced loader in the gap — PullRefreshIndicator)
               refreshControl={
-                <RefreshControl refreshing={refreshing} progressViewOffset={headerInset} onRefresh={() => load(1, "refresh")} tintColor={PULL_TINT || WHITE_64} />
+                <RefreshControl refreshing={refreshing} progressViewOffset={headerInset} onRefresh={onPullRefresh} tintColor={PULL_TINT || WHITE_64} />
               }
               onEndReachedThreshold={0.4}
               onEndReached={() => {
@@ -177,7 +180,6 @@ const MyJobOffers = () => {
               }}
               showsVerticalScrollIndicator={false}
             />
-            <PullRefreshIndicator scrollY={pull.scrollY} refreshing={refreshing} top={headerInset} color={WHITE_64} />
             </>
           )}
         </ScreenHeaderInsetConsumer>

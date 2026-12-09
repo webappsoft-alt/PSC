@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Formik } from "formik";
 import moment from "moment";
@@ -38,6 +39,7 @@ import { setUserData } from "../../../store/reducer/usersSlice";
 import { COLORS } from "../../../utils/COLORS";
 import { getProfile, uploadAndGetUrl } from "../../../utils/constants";
 import { COUNTRIES } from "../../../utils/COUNTRIES";
+import { getCountryCode } from "../../../utils/profileTier";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { blockedMessage } from "../../../utils/moderation";
 import { isProAccount } from "../../../utils/political";
@@ -125,6 +127,9 @@ const AccountInfoForm = ({
   useEffect(() => {
     const picked = route?.params?.pickedCountry;
     if (picked) {
+      // a new country empties CITY: the city must be one of that country
+      // (client, Dec 3 — "France" with "Geneva" was possible)
+      if (picked !== values.country) setFieldValue("city", "");
       setFieldValue("country", picked);
       navigation.setParams({ pickedCountry: undefined });
     }
@@ -505,30 +510,38 @@ const AccountInfoForm = ({
               activeOpacity={0.6}
               onPress={() => navigation.navigate("Monetization")}
             >
-              <View>
+              {/* Figma 2264:777: same field as USER TYPE / CATEGORY
+                  (label Medium 12 @64 % → 10 → value Medium 16), with a
+                  chevron_right 24 @64 % — client (Dec 3): the three looked
+                  like three different components */}
+              <View style={{ flex: 1, gap: 10 }}>
                 <CustomText
                   label={item.label}
                   fontSize={12}
                   fontFamily={fonts.medium}
                   color={colors.textSecondary}
                   textTransform="uppercase"
-                  marginBottom={4}
+                  marginTop={(8 - 12 * 1.4) / 2}
+                  marginBottom={(8 - 12 * 1.4) / 2}
                 />
                 <CustomText
                   label={item.value}
                   fontSize={16}
-                  fontFamily={fonts.regular}
+                  fontFamily={fonts.medium}
+                  color={colors.text}
+                  marginTop={(11 - 16 * 1.4) / 2}
+                  marginBottom={(11 - 16 * 1.4) / 2}
                 />
               </View>
               <Icons
-                family="Feather"
-                name="chevron-right"
-                size={20}
-                color={colors.textSecondary}
+                family="MaterialSymbolsRounded"
+                name="chevron_right"
+                size={24}
+                color={colors.iconMuted}
               />
             </TouchableOpacity>
             <ErrorComponent
-              marginTop={1}
+              marginBottom={12}
               errorTitle={
                 "Offer original & exclusive content to your beloved fans in exchange of financial support."
               }
@@ -790,9 +803,16 @@ const AccountInfoForm = ({
       <CustomModalGooglePlaces
         isVisible={cityPickerVisible}
         onClose={() => setCityPickerVisible(false)}
+        // only cities of the COUNTRY OF RESIDENCE are searched / suggested
+        restrictCountry={getCountryCode(values.country) || undefined}
         onLocationSelect={(loc) => {
-          if (loc?.city) setFieldValue("city", loc.city);
-          if (loc?.country) setFieldValue("country", loc.country);
+          if (!loc?.city) return;
+          const code = getCountryCode(values.country);
+          if (code && loc.countryCode && loc.countryCode.toUpperCase() !== code) {
+            ToastMessage(`Pick a city in ${values.country}`, "error");
+            return;
+          }
+          setFieldValue("city", loc.city);
         }}
       />
     )}
@@ -1059,7 +1079,7 @@ const AccountInfo = () => {
               />
               {uploadingUserImage && (
                 <View style={styles.loaderOverlay}>
-                  <ActivityIndicator color={COLORS.white} />
+                  <PscSpinner color={COLORS.white} />
                 </View>
               )}
             </View>
@@ -1105,7 +1125,7 @@ const AccountInfo = () => {
               />
               {uploadingFriendImage && (
                 <View style={styles.loaderOverlay}>
-                  <ActivityIndicator color={COLORS.white} />
+                  <PscSpinner color={COLORS.white} />
                 </View>
               )}
             </View>
@@ -1239,12 +1259,12 @@ const styles = StyleSheet.create({
   membershipRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 10,
     backgroundColor: COLORS.inputBg,
     padding: 12,
     borderRadius: 12,
     marginBottom: 6,
-    height: 56,
+    minHeight: 56,
   },
   datePickerContainer: {
     flexDirection: "row",

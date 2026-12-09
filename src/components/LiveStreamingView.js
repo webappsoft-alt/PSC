@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import React, {
   useCallback,
   useEffect,
@@ -1505,7 +1506,7 @@ const MeetingView = ({
               />
             ) : (
               <View style={styles.loading}>
-                <ActivityIndicator size="large" color={isDark ? "#fff" : COLORS.red1} />
+                <PscSpinner size="large" color={isDark ? "#fff" : COLORS.red1} />
                 <PulsingConnectingText />
               </View>
             )}
@@ -1953,7 +1954,7 @@ export const LiveStreamingView = ({
   if (!meetingId || !token) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: isDark ? "#000" : colors.background }]}>
-        <ActivityIndicator size="large" color="#EE1045" />
+        <PscSpinner size="large" color="#EE1045" />
         <Text style={[styles.initializingText, { color: isDark ? "#fff" : colors.text }]}>Initializing...</Text>
       </View>
     );

@@ -1,3 +1,4 @@
+import PscSpinner from "../PscSpinner";
 /**
  * Auth kit — the building blocks of the "NEW on-boarding" Figma page
  * (login, registration, PIN, post-registration screens), built from the
@@ -220,7 +221,7 @@ export const AuthStepFooter = ({
           ]}
         >
           {loading ? (
-            <ActivityIndicator size="small" color={indicatorColorFor(off ? p.t04 : p.gold, p.isDark)} />
+            <PscSpinner size="small" color={indicatorColorFor(off ? p.t04 : p.gold, p.isDark)} />
           ) : (
             <CustomText
               label={title}
@@ -804,7 +805,7 @@ export const RingButton = ({
         style={[styles.ringPill, { backgroundColor: fill }]}
       >
         {loading ? (
-          <ActivityIndicator size="small" color={COLORS.primaryColor} />
+          <PscSpinner size="small" color={COLORS.primaryColor} />
         ) : (
           <View style={styles.rowCenter}>
             <CustomText
@@ -839,7 +840,7 @@ export const SoftButton = ({ title, onPress, loading, disabled }) => {
       style={[styles.softBtn, { backgroundColor: p.t16 }]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={p.text} />
+        <PscSpinner size="small" color={p.text} />
       ) : (
         <CustomText
           label={title}
@@ -972,7 +973,7 @@ export const ModalButton = ({ title, onPress, variant = "gold", loading }) => {
       style={[styles.modalBtn, { backgroundColor: gold ? p.gold : p.t16 }]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={gold ? p.onGold : p.text} />
+        <PscSpinner size="small" color={gold ? p.onGold : p.text} />
       ) : (
         <CustomText
           label={title}

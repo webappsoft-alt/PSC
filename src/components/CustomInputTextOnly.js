@@ -74,12 +74,9 @@ const CustomInputTextOnly = ({
             : showSuccessColor
             ? "#64CD750A"
             : colors.surfaceAlt,
-          borderColor: error
-            ? "#EE1045CC"
-            : showSuccessColor
-            ? "#64CD75"
-            : colors.surfaceAlt,
-          borderWidth: error ? 1 : 0,
+          // border only for an error: a translucent border over the
+          // translucent fill drew an outline / corner glitch (client, Dec 3)
+          ...(error ? { borderColor: "#EE1045CC", borderWidth: 1 } : null),
         }}
       >
         {withLabel && (

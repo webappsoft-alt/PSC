@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
 import { CommonActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
 import FilterModal from "../../../components/CarFilterModal";
 import CustomButton from "../../../components/CustomButton";
+import ScreenFooter from "../../../components/ScreenFooter";
 import CustomDatePicker from "../../../components/CustomDatePicker";
 import CustomDropdown from "../../../components/CustomDropdown";
 import CustomInput from "../../../components/CustomInput";
@@ -853,18 +855,15 @@ const PublishShort = ({ route }) => {
         />
       )}
       footerUnScrollable={() => (
-        <View
-          style={{
-            paddingHorizontal: 12,
-            marginBottom: 20,
-            paddingTop: 6,
-            gap: 8,
-          }}
-        >
+        // the shared footer box: Figma pad 12 / 12 / safe-area, so the
+        // button and the footer blur match every other screen
+        <ScreenFooter>
           <CustomButton
+            // Figma footer button: 48 tall, Medium 18
+            height={48}
             title={editMode ? "Update Post" : "Publish"}
             color={COLORS.primaryColor}
-            fontSize={16}
+            fontSize={18}
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting || imgLoading}
@@ -881,7 +880,7 @@ const PublishShort = ({ route }) => {
                 navigation.goBack();
               }}
             /> */}
-        </View>
+        </ScreenFooter>
       )}
     >
       <ScreenScrollView showsVerticalScrollIndicator={false}>
@@ -1105,7 +1104,7 @@ const PublishShort = ({ route }) => {
                   {imgLoading ? (
                     <>
                       <View style={styles.uploadingIndicator}>
-                        <ActivityIndicator
+                        <PscSpinner
                           size="small"
                           color={COLORS.white}
                         />

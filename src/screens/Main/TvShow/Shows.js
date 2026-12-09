@@ -36,7 +36,7 @@ import ShowsFeedSkeleton from "./molecules/ShowsFeedSkeleton";
 import { HowItWorks, SeeMore } from "./molecules/ShowsPromoBlocks";
 import ShowsHeader, { SHOWS_HEADER_GAP, SHOWS_HEADER_ROW1, showsHeaderHeight } from "./molecules/ShowsHeader";
 import GlassBackButton from "../../../components/GlassBackButton";
-import PullRefreshIndicator, { PULL_TINT } from "../../../components/PullRefreshIndicator";
+import { PULL_TINT, PullRefreshSlot, usePscPullRefresh } from "../../../components/PullRefreshIndicator";
 
 const FLOAT_COLLAPSE = SHOWS_HEADER_ROW1 + SHOWS_HEADER_GAP;
 import ShowsSectionHeader, { PlayAll } from "./molecules/ShowsSectionHeader";
@@ -324,6 +324,19 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
   const clampY = useRef(0);
   const [floatShown, setFloatShown] = useState(false);
   const scrollRef = useRef(null);
+  // iOS: PSC pull-to-refresh (Figma 56pt pull, traced loader)
+  const pullRefresh = useCallback(() => {
+    setRefreshing(true);
+    load({ silent: true });
+  }, [load]);
+  const pr = usePscPullRefresh({ refreshing, onRefresh: pullRefresh });
+  const setScrollRef = useCallback(
+    (r) => {
+      scrollRef.current = r;
+      pr.setScroller(r);
+    },
+    [pr.setScroller],
+  );
   const onScroll = useCallback(
     (e) => {
       if (!isFocusedPage) return;
@@ -408,6 +421,7 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
             listener: (e) => {
               edge.onScroll(e);
               onScroll(e);
+              pr.track(e);
             },
           },
         )}
@@ -420,8 +434,12 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
           gap: SECTION_SEPARATOR,
           flexGrow: 1,
         }}
-        ref={scrollRef}
+        ref={setScrollRef}
+        {...pr.insetProps}
+        onScrollBeginDrag={pr.onBeginDrag}
+        onScrollEndDrag={pr.onEndDrag}
         refreshControl={
+          pr.active ? undefined : (
           <RefreshControl
             refreshing={refreshing}
             // iOS: the PSC loader below the header instead of the spinner
@@ -432,6 +450,7 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
               load({ silent: true });
             }}
           />
+          )
         }
       >
         {loading ? (
@@ -493,7 +512,8 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
         )}
       </Animated.ScrollView>
 
-      <PullRefreshIndicator scrollY={scrollY} refreshing={refreshing} top={headerHeight} />
+      {/* shared PSC pull loader, on the screen's own native offset */}
+      <PullRefreshSlot pull={{ ...pr, pullY: scrollY }} top={headerHeight + SECTION_SEPARATOR} />
 
       {/* floating search + tune (see floatShown) */}
       <Animated.View

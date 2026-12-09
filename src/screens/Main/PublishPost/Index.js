@@ -1,3 +1,5 @@
+import QuotedPostCard from "../../../components/QuotedPostCard";
+import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
 import { normalizeTag } from "../../../utils/feedTags";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
@@ -22,6 +24,7 @@ import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
 import FilterModal from "../../../components/CarFilterModal";
 import CustomButton from "../../../components/CustomButton";
+import ScreenFooter from "../../../components/ScreenFooter";
 import CustomDatePicker from "../../../components/CustomDatePicker";
 import CustomDropdown from "../../../components/CustomDropdown";
 import CustomInput from "../../../components/CustomInput";
@@ -34,6 +37,7 @@ import ErrorComponent from "../../../components/ErrorComponent";
 import Header from "../../../components/Header";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
+import AnimatedDashedBorder from "../../../components/Auth/AnimatedDashedBorder";
 import Svg, { Path } from "react-native-svg";
 import ImageFast from "../../../components/ImageFast";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
@@ -52,7 +56,7 @@ import { uploadAndGetUrl, uploadFileGetUrl } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { HELD_MESSAGE, blockedMessage, isHeld } from "../../../utils/moderation";
 import MentionCard from "../../../components/MentionCard";
-import { insertMentionTag, mentionName, readMentionQuery } from "../../../utils/mentions";
+import { backspaceMention, insertMentionTag, mentionName, readMentionQuery } from "../../../utils/mentions";
 import PeopleSelection from "./molecules/PeopleSelection";
 import useDictation from "../../../hooks/useDictation";
 import PollOptionsEditor, {
@@ -241,11 +245,12 @@ const Rating = [
 ];
 
 // Permission fields array for rendering
+// Figma Publish-A-Post (2257:2684) labels
 const permissionFields = [
-  { key: "canUpvote", label: "CAN VOTE?" },
+  { key: "canUpvote", label: "CAN UPVOTE?" },
   { key: "canComment", label: "CAN COMMENT?" },
   { key: "canRepost", label: "CAN REPOST?" },
-  { key: "canShare", label: "CAN SHARE" },
+  { key: "canShare", label: "CAN SHARE?" },
   { key: "canSave", label: "CAN SAVE?" },
 ];
 
@@ -335,6 +340,9 @@ const CreatePost = ({ route }) => {
   const editMode = route?.params?.editMode || false;
   const existingPost = route?.params?.postData || null;
   const parentPostId = route?.params?.parentPostId || null;
+  // Repost › Respond (client, Dec 7): a new post of your own that @mentions
+  // the author and carries the original as a quote under the caption
+  const respondTo = route?.params?.respondTo || null;
   // Audio Post recorder → "Continue": the edited draft (a Radio, kind "audio")
   const audioPost = route?.params?.audioPost || null;
   const isAudioPost = !!audioPost?._id;
@@ -434,7 +442,7 @@ const CreatePost = ({ route }) => {
   };
 
   const transformedPost =
-    editMode || parentPostId
+    editMode || (parentPostId && !respondTo)
       ? transformPostDataForEdit(existingPost)
       : existingPost;
 
@@ -797,6 +805,7 @@ const CreatePost = ({ route }) => {
             },
             makeItContinuous: makeItContinuous,
             ...(parentPostId && { parentPostId }),
+            ...(parentPostId && respondTo && { isResponse: true }),
           };
 
           if (isPoll) {
@@ -1383,7 +1392,7 @@ const CreatePost = ({ route }) => {
           // Figma Publish-A-Poll footer (7572:11759): Publish (48 tall, FILL);
           // the draft and schedule buttons are removed (client, Nov 2026 —
           // the starting date / hour fields schedule the poll)
-          <View style={styles.pollFooter}>
+          <ScreenFooter>
             <CustomButton
               title={"Publish"}
               color={COLORS.primaryColor}
@@ -1394,20 +1403,17 @@ const CreatePost = ({ route }) => {
               loading={isSubmitting || imgLoading}
               disabled={isSubmitting || imgLoading}
             />
-          </View>
+          </ScreenFooter>
         ) : (
-        <View
-          style={{
-            paddingHorizontal: 12,
-            marginBottom: 20,
-            paddingTop: 6,
-            gap: 8,
-          }}
-        >
+        // the shared footer box: Figma pad 12 / 12 / safe-area, so the
+        // button and the footer blur match every other screen
+        <ScreenFooter>
           <CustomButton
+            // Figma footer button: 48 tall, Medium 18
+            height={48}
             title={editMode ? "Update Post" : "Publish"}
             color={COLORS.primaryColor}
-            fontSize={16}
+            fontSize={18}
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting || imgLoading}
@@ -1424,7 +1430,7 @@ const CreatePost = ({ route }) => {
                 navigation.goBack();
               }}
             /> */}
-        </View>
+        </ScreenFooter>
         )
       }
     >
@@ -1495,7 +1501,9 @@ const CreatePost = ({ route }) => {
                 }
                 expanded={descExpanded}
                 value={description}
-                onChangeText={(t) => {
+                onChangeText={(raw) => {
+                  // one backspace inside "@Name" drops the whole mention
+                  const t = backspaceMention(description, raw, textMentions.map((m) => m.name));
                   setDescription(t);
                   if (readMentionQuery(t) === null) setMentionClosed(false);
                 }}
@@ -1533,6 +1541,8 @@ const CreatePost = ({ route }) => {
                   description?.length > POST_TEXT_MAX ? "#EE1045" : colors.textSecondary
                 }
               />
+              {/* the post being responded to, quoted under the caption */}
+              {respondTo ? <QuotedPostCard post={respondTo} style={{ marginTop: 12 }} /> : null}
 
               {threads.map((thread, index) => (
                 <View
@@ -1820,48 +1830,47 @@ const CreatePost = ({ route }) => {
         {/* Image Upload Section */}
         <View style={styles.itemCard}>
           <View style={styles.imagesRow}>
+            {/* Figma Publish-A-Post (2257:2527, client removed the outer
+                frame on Dec 3): one 64 box, r12, 1pt white 4% dashed border
+                (2 / 2) with the app's travelling-dash animation, add_a_photo
+                20 @64% + "Add more" Medium 8 −3% @64% */}
             <TouchableOpacity
+              activeOpacity={0.8}
               style={[
                 styles.addPic,
-                {
-                  width: 60,
-                  height: 60,
-                  marginTop: uploadedImages?.length === 0 ? 8 : 0,
-                },
+                { marginTop: uploadedImages?.length === 0 ? 8 : 0 },
               ]}
               onPress={() => setImageModal(true)}
               disabled={imgLoading}
             >
-              <View style={styles.innerborder}>
-                {imgLoading ? (
-                  <>
-                    <View style={styles.uploadingIndicator}>
-                      <ActivityIndicator
-                        size="small"
-                        color={COLORS.white}
-                      />
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Image
-                      source={Images.camera1}
-                      style={{
-                        height: 20,
-                        width: 20,
-                        tintColor: colors.iconMuted,
-                        alignSelf: "center",
-                      }}
-                    />
-                    <CustomText
-                      label="Add more"
-                      fontSize={8}
-                      color={colors.iconMuted}
-                      marginTop={4}
-                    />
-                  </>
-                )}
-              </View>
+              <AnimatedDashedBorder
+                color={colors.white04}
+                borderRadius={12}
+                dashLength={2}
+                gapLength={2}
+              />
+              {imgLoading ? (
+                <View style={styles.uploadingIndicator}>
+                  <PscSpinner size="small" color={COLORS.white} />
+                </View>
+              ) : (
+                <>
+                  <Icons
+                    family="MaterialSymbolsRoundedFilled"
+                    name="add_a_photo"
+                    size={20}
+                    color={colors.iconMuted}
+                  />
+                  <CustomText
+                    label="Add more"
+                    fontSize={8}
+                    letterSpacing={-0.24}
+                    fontFamily={fonts.medium}
+                    color={colors.iconMuted}
+                    marginTop={4}
+                  />
+                </>
+              )}
             </TouchableOpacity>
 
             {uploadedImages?.length > 0 && (
@@ -1873,11 +1882,11 @@ const CreatePost = ({ route }) => {
                 renderItem={({ item, index }) => (
                   <TouchableOpacity
                     onPress={() => setSelectedImageIndex(index)}
+                    // Figma thumb: 64 frame, r12, 1pt stroke (white when
+                    // picked, white 4% otherwise), pad 4, media 56 r8
                     style={[
+                      styles.thumb,
                       {
-                        marginRight: 6,
-                        borderRadius: 12,
-                        borderWidth: 2,
                         borderColor:
                           selectedImageIndex === index
                             ? colors.text
@@ -1888,10 +1897,10 @@ const CreatePost = ({ route }) => {
                     {uploadedMediaTypes[index] === "video" ? (
                       // a video URL in an Image draws black: show its first
                       // frame (paused, muted player) instead
-                      <View style={{ height: 64, width: 64, borderRadius: 12, overflow: "hidden" }}>
+                      <View style={{ height: 56, width: 56, borderRadius: 8, overflow: "hidden" }}>
                         <Video
                           source={{ uri: item }}
-                          style={{ height: 64, width: 64 }}
+                          style={{ height: 56, width: 56 }}
                           resizeMode="cover"
                           paused
                           muted
@@ -1902,9 +1911,9 @@ const CreatePost = ({ route }) => {
                       <ImageFast
                         source={{ uri: item }}
                         style={{
-                          height: 64,
-                          width: 64,
-                          borderRadius: 12,
+                          height: 56,
+                          width: 56,
+                          borderRadius: 8,
                         }}
                       />
                     )}
@@ -1948,29 +1957,21 @@ const CreatePost = ({ route }) => {
           </>
         ) : (
           <>
-          <View style={[styles.row, { marginTop: 16 }]}>
-            <View style={{ width: "80%" }}>
-              <CustomText
-                fontSize={12}
+          {/* Figma Publish-A-Post (3339:2371): the shared boxed toggle row
+              + info line. Client (Dec 3): only shown when the post is a
+              carousel (2+ media) — a single picture has nothing to link. */}
+          {uploadedImages?.length > 1 ? (
+            <View style={{ marginTop: 16, gap: 6 }}>
+              <FieldToggleRow
                 label={"MAKE IT CONTINUOUS"}
-                fontFamily={fonts.medium}
-                color={colors.textSecondary}
+                value={makeItContinuous}
+                setValue={setMakeItContinuous}
               />
-              <CustomText
-                label={makeItContinuous ? "Yes" : "No"}
-                fontSize={16}
-                color={colors.text}
+              <ErrorComponent
+                errorTitle={"One single collage that links all media together."}
               />
             </View>
-            <CustomSwitch
-              value={makeItContinuous}
-              setValue={setMakeItContinuous}
-            />
-          </View>
-          <ErrorComponent
-            errorTitle={"One single collage that links all media together."}
-            marginTop={6}
-          />
+          ) : null}
           <Divider marginVertical={18} color={colors.white04} thickness={1} />
 
           <CustomInputTextOnly
@@ -2256,65 +2257,34 @@ const CreatePost = ({ route }) => {
             ))}
           </View>
         ) : (
-          <>
-          {permissionFields.map((field, idx) => (
-            <View
-              style={[styles.row, idx > 0 && { marginTop: 8 }]}
-              key={field.key}
-            >
-              <View style={{ width: "80%" }}>
-                <CustomText
-                  fontSize={12}
-                  label={field.label}
-                  lineHeight={16 * 1.4}
-                  fontFamily={fonts.medium}
-                  color={colors.textSecondary}
-                />
-                <CustomText
-                  label={permissions[field.key] ? "Yes" : "No"}
-                  fontSize={16}
-                  lineHeight={12 * 1.4}
-                />
-              </View>
-              <CustomSwitch
+          // Figma Publish-A-Post (2257:2684): the same boxed toggle rows as
+          // the poll, 8 apart. Client (Dec 3): the old rows had a fixed-width
+          // (80 %) text group centred in the box, so labels sat off the 12pt
+          // padding and differed from every other toggle field.
+          <View style={{ gap: 8 }}>
+            {permissionFields.map((field) => (
+              <FieldToggleRow
+                key={field.key}
+                label={field.label}
                 value={permissions[field.key]}
                 setValue={(value) =>
                   setPermissions((prev) => ({ ...prev, [field.key]: value }))
                 }
               />
-            </View>
-          ))}
-          </>
+            ))}
+          </View>
         )}
 
         <Divider marginVertical={16} thickness={1} color={colors.white04} />
 
-        {isPoll ? (
-          <View style={{ marginBottom: 40 }}>
-            <FieldToggleRow
-              label={"I HEREBY CONFIRM THE POST IS WITHIN TOS"}
-              value={tosConfirmation}
-              setValue={setTosConfirmation}
-            />
-          </View>
-        ) : (
-          <View style={[styles.row, { marginBottom: 40 }]}>
-            <View style={{ width: "80%" }}>
-              <CustomText
-                fontSize={12}
-                label={"I HEREBY CONFIRM THE POST IS WITHIN TOS"}
-                fontFamily={fonts.medium}
-                color={colors.textSecondary}
-              />
-              <CustomText
-                label={tosConfirmation ? "Yes" : "No"}
-                fontSize={16}
-                color={colors.text}
-              />
-            </View>
-            <CustomSwitch value={tosConfirmation} setValue={setTosConfirmation} />
-          </View>
-        )}
+        {/* Figma: the TOS confirmation is the same boxed toggle row */}
+        <View style={{ marginBottom: 40 }}>
+          <FieldToggleRow
+            label={"I HEREBY CONFIRM THE POST IS WITHIN TOS"}
+            value={tosConfirmation}
+            setValue={setTosConfirmation}
+          />
+        </View>
         {errors.tosConfirmation && (
           <ErrorComponent
             errorTitle={errors.tosConfirmation}
@@ -2532,12 +2502,20 @@ const createStyles = (colors, isDark) =>
       overflow: "hidden",
     },
     addPic: {
+      width: 64,
+      height: 64,
       borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
-      borderColor: colors.white04,
+      marginRight: 6,
+    },
+    thumb: {
+      width: 64,
+      height: 64,
+      padding: 3, // 4 inside the 1pt stroke
+      borderRadius: 12,
       borderWidth: 1,
-      marginRight: 5,
+      marginRight: 6,
     },
 
     blurViewend: {

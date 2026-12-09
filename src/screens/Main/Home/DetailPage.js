@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import {
   useIsFocused,
@@ -1055,7 +1056,7 @@ const DetailPage = () => {
             letterSpacing={-0.72}
             color={colors.text}
           />
-          {loading && <ActivityIndicator size="small" color={colors.text} />}
+          {loading && <PscSpinner size="small" color={colors.text} />}
         </View>
 
         {/* Comments list (CommentModal functionality) */}

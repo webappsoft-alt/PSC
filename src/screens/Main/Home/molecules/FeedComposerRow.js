@@ -13,7 +13,7 @@ import { setNewFollower } from "../../../../store/reducer/NotiSlice";
 import { COLORS } from "../../../../utils/COLORS";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import UserBadge from "../../../../components/UserBadge";
-import GlassBackButton from "../../../../components/GlassBackButton";
+import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 
 /**
  * Figma `Home-Feed` (moments state), section under the header:
@@ -26,30 +26,21 @@ import GlassBackButton from "../../../../components/GlassBackButton";
  */
 const CIRCLE = 40;
 
-const CircleButton = ({ name, onPress, size = CIRCLE, iconSize = 20, filled }) => {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={onPress}
-      style={{
-        height: size,
-        width: size,
-        borderRadius: 99,
-        backgroundColor: colors.surfaceAlt,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Icons
-        family={filled ? "MaterialSymbolsRoundedFilled" : "MaterialSymbolsRounded"}
-        name={name}
-        size={iconSize}
-        color={COLORS.white}
-      />
-    </TouchableOpacity>
-  );
-};
+// Client (Dec 3): the composer row is Liquid Glass — the same glass circle
+// as every back / close button (GlassBackButton: white 4 % + GLASS), glyph
+// white at full strength as in the Figma
+const CircleButton = ({ name, onPress, size = CIRCLE, iconSize = 20, filled }) => (
+  <GlassBackButton
+    icon={name}
+    iconFamily={filled ? "MaterialSymbolsRoundedFilled" : "MaterialSymbolsRounded"}
+    size={size}
+    iconSize={iconSize}
+    color={COLORS.white}
+    fullOpacity
+    onPress={onPress}
+    accessibilityLabel={name}
+  />
+);
 
 const NewFollowerToast = ({ follower, onDismiss }) => {
   const dispatch = useDispatch();
@@ -154,8 +145,10 @@ const FeedComposerRow = () => {
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => navigation.navigate("CreatePost")}
-          style={[styles.composer, { backgroundColor: colors.surfaceAlt }]}
+          style={styles.composer}
         >
+          {/* Liquid Glass pill (client, Dec 3) */}
+          <GlassSurface borderRadius={100} />
           <View style={styles.wave}>
             <Icons
               family="MaterialSymbolsRoundedFilled"
@@ -231,6 +224,7 @@ const styles = StyleSheet.create({
   },
   composer: {
     flex: 1,
+    overflow: "hidden",
     height: CIRCLE,
     borderRadius: 100,
     flexDirection: "row",

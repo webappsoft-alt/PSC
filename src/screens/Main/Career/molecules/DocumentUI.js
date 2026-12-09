@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { keepLocalCopy, pick, types } from "@react-native-documents/picker";
 import moment from "moment";
 import { ActivityIndicator, Linking, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -111,7 +112,7 @@ export const DocumentRow = ({ doc, onPress, onDelete, deleting }) => (
     {!!onDelete && (
       <TouchableOpacity activeOpacity={0.7} disabled={deleting} onPress={onDelete} hitSlop={6} style={styles.circle}>
         {deleting ? (
-          <ActivityIndicator size="small" color={WHITE_64} />
+          <PscSpinner size="small" color={WHITE_64} />
         ) : (
           <Icons family={MSF} name="delete_forever" size={16} color={WHITE_64} />
         )}
@@ -137,7 +138,7 @@ export const AddDocumentRow = ({ label, onPress, busy }) => (
   <View style={styles.addBlock}>
     <TouchableOpacity activeOpacity={0.7} disabled={busy} onPress={onPress} style={styles.addRow}>
       <View style={styles.fileBox}>
-        {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icons family={MS} name="add" size={16} color="#FFFFFF" />}
+        {busy ? <PscSpinner size="small" color="#FFFFFF" /> : <Icons family={MS} name="add" size={16} color="#FFFFFF" />}
       </View>
       <CustomText label={label} fontSize={14} letterSpacing={-0.56} fontFamily={fonts.medium} color="#FFFFFF" />
     </TouchableOpacity>
@@ -170,7 +171,7 @@ export const UploadDropZone = ({ onPress, busy }) => (
       {/* Figma stroke: 1pt white 8%, dash 8 / gap 8, round caps — animated
           like the Add-account card on the profile selector */}
       <AnimatedDashedBorder color={WHITE_8} borderRadius={12} dashLength={8} gapLength={8} lineCap="round" />
-      {busy ? <ActivityIndicator color={WHITE_48} /> : <Icons family={MS} name="add" size={40} color={WHITE_48} />}
+      {busy ? <PscSpinner color={WHITE_48} /> : <Icons family={MS} name="add" size={40} color={WHITE_48} />}
     </TouchableOpacity>
     <HelperRow label="PDF format only." color={WHITE_64} letterSpacing={-0.36} />
   </View>

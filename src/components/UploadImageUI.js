@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -35,7 +36,7 @@ const UploadImageUI = ({
         ]}
         activeOpacity={0.6}>
         {loading ? (
-          <ActivityIndicator color={COLORS.white} size={30} />
+          <PscSpinner color={COLORS.white} size={30} />
         ) : (
           <>
             {image ? (

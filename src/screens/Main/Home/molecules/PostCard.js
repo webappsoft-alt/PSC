@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import {
   RichCaptionText,
@@ -66,6 +67,8 @@ import {
   captionWords,
 } from "../../../../utils/subtitles";
 import UserBadge from "../../../../components/UserBadge";
+import QuotedPostCard from "../../../../components/QuotedPostCard";
+import { isPostEditable, useFeedLanguage, usePostTranslation } from "../../../../utils/feedLanguage";
 
 // Figma Detail fullscreen icon: 24 frame, 14×14 four-corner vector at 5,5,
 // white, bold rounded corners
@@ -105,7 +108,7 @@ const PostCard = ({
   onVoteUpdate,
   displayName = "Display Name",
   username = "username",
-  description = "",
+  description: rawDescription = "",
   images = [],
   hashtags = [],
   showFollowButton = true,
@@ -136,6 +139,16 @@ const PostCard = ({
   shouldPlay = true,
 }) => {
   const navigation = useNavigation();
+  // client (Dec 7): captions show in the feed language picked with the
+  // header globe — posts are translated once their 15-minute edit window
+  // is over; null keeps the post as written
+  const feedLang = useFeedLanguage();
+  const translatedDescription = usePostTranslation(item, feedLang);
+  const description = translatedDescription
+    ? typeof rawDescription === "string"
+      ? translatedDescription[0] || rawDescription
+      : translatedDescription
+    : rawDescription;
   const scrollViewRef = useRef(null);
   // media carousel position → expanding pagination dots
   const mediaScrollX = useRef(new Animated.Value(0)).current;
@@ -1350,13 +1363,15 @@ const PostCard = ({
                     20 arrow · Regular 12 / −0.5% @48% */}
                 <Icons
                   family="MaterialSymbolsRounded"
-                  name="subdirectory_arrow_right"
+                  name={item?.isResponse ? "reply" : "subdirectory_arrow_right"}
                   size={20}
                   color={colors.text}
                 />
                 <CustomText
                   label={
-                    item?.repostType === "share" || item?.type === "share"
+                    item?.isResponse
+                      ? "Responding to"
+                      : item?.repostType === "share" || item?.type === "share"
                       ? "Original post from"
                       : "Reposted from"
                   }
@@ -1384,7 +1399,8 @@ const PostCard = ({
                     style={{
                       height: 16,
                       width: 16,
-                      borderRadius: 99,
+                      // Figma "Responding to": 16 picture r4
+                      borderRadius: item?.isResponse ? 4 : 99,
                       backgroundColor:
                         !item?.parentPost?.author?.profile?.avatar &&
                         !item?.parentPost?.author?.avatar &&
@@ -1725,6 +1741,18 @@ const PostCard = ({
                     )}
                   </>
                 ) : null}
+                {/* Repost › Respond: the quoted original under the caption
+                    (Figma Home-Feed "Frame 48097404", block gap 10) */}
+                {item?.isResponse && item?.parentPost ? (
+                  <QuotedPostCard
+                    post={item.parentPost}
+                    style={styles.quotedCard}
+                    onPress={() =>
+                      item?.parentPost?._id &&
+                      navigation.navigate("DetailPageWithId", { postId: item.parentPost._id })
+                    }
+                  />
+                ) : null}
                 {!isDetail && item?.topic ? (
                   <TouchableOpacity
                     activeOpacity={0.7}
@@ -2036,7 +2064,7 @@ const PostCard = ({
                                       ]}
                                     >
                                       {shouldPlay ? (
-                                        <ActivityIndicator
+                                        <PscSpinner
                                           size="small"
                                           color={COLORS.white}
                                         />
@@ -2750,7 +2778,8 @@ const PostCard = ({
               />
             )}
             <CustomText
-              label={timeAgo}
+              // edited within its 15-minute window → "· Edited" (client, Dec 7)
+              label={item?.editedAt ? `${timeAgo} · Edited` : timeAgo}
               color={COLORS.gray48}
               // Detail (Figma): Regular 12 / −0.5% @48%; feed: 10
               fontSize={isDetail ? 12 : 10}
@@ -2782,6 +2811,8 @@ const PostCard = ({
           username={username}
           postCaption={description}
           isOwner={isOwner}
+          // editable for 15 minutes after publishing (client, Dec 7)
+          canEdit={isPostEditable(item)}
           user={item?.author}
           // report → the Submit Report form, then the Report-Sent screen
           onReport={
@@ -2944,6 +2975,8 @@ export default PostCard;
 
 const createStyles = (colors, themeMode) =>
   StyleSheet.create({
+    // quoted original of a response: 10 from the caption block (Figma gap 10)
+    quotedCard: { marginTop: 10 - 0.35 * 14, marginBottom: 8 },
     mainContainer: {
       paddingTop: 12,
       // Figma card pad B12 below the time cap; the 10pt time text's 1.4

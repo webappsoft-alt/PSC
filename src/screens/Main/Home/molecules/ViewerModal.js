@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -161,7 +162,7 @@ const ViewerModal = ({ isVisible, onDisable, viewersCount, postId }) => {
             <View style={{ flex: 1 }}>
               {loading ? (
                 <View style={styles.centerContainer}>
-                  <ActivityIndicator color={COLORS.buttonColor} size="large" />
+                  <PscSpinner color={COLORS.buttonColor} size="large" />
                 </View>
               ) : (
                 <FlatList

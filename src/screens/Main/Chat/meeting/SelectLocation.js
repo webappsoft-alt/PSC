@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
@@ -156,7 +157,7 @@ const SelectLocation = () => {
       {/* results */}
       <View style={[styles.block, styles.flex, { backgroundColor: colors.background, marginTop: 1 }]}>
         {searching ? (
-          <ActivityIndicator color={colors.text} style={{ marginTop: 24 }} />
+          <PscSpinner color={colors.text} style={{ marginTop: 24 }} />
         ) : (
           <FlatList
             data={results}

@@ -18,6 +18,8 @@ import FlagImage from "../../../../components/FlagImage";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
+import { awaitPick } from "../../../../utils/pickerBus";
+import { getFeedLanguage, setFeedLanguage } from "../../../../utils/feedLanguage";
 
 /**
  * Figma `Home-Feed` header (375×170 @ 44pt status bar):
@@ -470,7 +472,24 @@ const FeedHeader = ({
               ]}
               pointerEvents={isShort || isLive ? "none" : "auto"}
             >
-              <IconCircle name="language" size={20} onPress={() => {}} />
+              {/* client (Dec 7): the language translated posts are shown
+                  in — the app's language list, plus "Original Language" */}
+              <IconCircle
+                name="language"
+                size={20}
+                onPress={() => {
+                  awaitPick("language", (lang) =>
+                    setFeedLanguage(lang?.code && lang.code !== "__original" ? lang.code : null),
+                  );
+                  navigation.navigate("Language", {
+                    pick: true,
+                    allowOriginal: true,
+                    value: getFeedLanguage(),
+                    title: "Translate Posts",
+                    info: "Show posts in this language",
+                  });
+                }}
+              />
               <IconCircle name="tune" size={20} onPress={onFilterPress} />
             </Animated.View>
 

@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
 import CopyrightFooter from "./molecules/CopyRightFooter";
@@ -253,7 +254,7 @@ const PlansViral = () => {
               ]}
             >
               {purchaseLoading ? (
-                <ActivityIndicator size={25} color={COLORS.white} />
+                <PscSpinner size={25} color={COLORS.white} />
               ) : (
                 <>
                   <CustomText

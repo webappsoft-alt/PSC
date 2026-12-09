@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import {
   Image,
   StyleSheet,
@@ -27,7 +28,7 @@ const AddSponsorCard = ({
         disabled={uploading}
       >
         {uploading ? (
-          <ActivityIndicator size="small" color={COLORS.white} />
+          <PscSpinner size="small" color={COLORS.white} />
         ) : data.logo ? (
           <Image source={{ uri: data.logo }} style={styles.logoImage} />
         ) : (

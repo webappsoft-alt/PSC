@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { combineNavHide } from "../../../../utils/navBarMotion";
 import {
@@ -528,7 +529,7 @@ const PlayerCard = () => {
 
             {isLoading ? (
               <View style={styles.loaderContainer}>
-                <ActivityIndicator color={COLORS.buttonColor} size="small" />
+                <PscSpinner color={COLORS.buttonColor} size="small" />
               </View>
             ) : (
               <TouchableOpacity

@@ -1,3 +1,4 @@
+import PscSpinner from "../../components/PscSpinner";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -170,7 +171,7 @@ const CustomCameraScreen = ({ route }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <ActivityIndicator size="large" color={COLORS.buttonColor} />
+        <PscSpinner size="large" color={COLORS.buttonColor} />
         <CustomText
           label="Loading camera..."
           color={COLORS.white}
@@ -387,7 +388,7 @@ const CustomCameraScreen = ({ route }) => {
             disabled={isCapturing}
           >
             {isCapturing ? (
-              <ActivityIndicator size="small" color={COLORS.white} />
+              <PscSpinner size="small" color={COLORS.white} />
             ) : (
               <View style={styles.captureButtonInner} />
             )}

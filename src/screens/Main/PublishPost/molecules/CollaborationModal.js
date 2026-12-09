@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import React, { useEffect, useState } from "react";
@@ -228,7 +229,7 @@ const CollaborationModal = ({
                 />
 
                 {loading ? (
-                  <ActivityIndicator
+                  <PscSpinner
                     color={COLORS.buttonColor}
                     style={{ marginTop: 20 }}
                   />
@@ -244,7 +245,7 @@ const CollaborationModal = ({
                 />
 
                 {loading ? (
-                  <ActivityIndicator
+                  <PscSpinner
                     color={COLORS.buttonColor}
                     style={{ marginTop: 20 }}
                   />

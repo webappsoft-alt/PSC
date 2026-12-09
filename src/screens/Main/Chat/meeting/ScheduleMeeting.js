@@ -4,10 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Modal,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,7 +17,6 @@ import CustomButton from "../../../../components/CustomButton";
 import CustomSwitch from "../../../../components/CustomSwitch";
 import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
-import { FloatingBlurHeader, FooterProgressiveBlur } from "../../../../components/HeaderProgressiveBlur";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import { useSocket } from "../../../../components/SocketProvider";
@@ -27,7 +24,10 @@ import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 
-import useScrollEdgeBlur from "../../../../hooks/useScrollEdgeBlur";
+import CustomInput from "../../../../components/CustomInput";
+import ScreenWrapper from "../../../../components/ScreenWrapper";
+import ScreenFooter from "../../../../components/ScreenFooter";
+import { FieldBox, HEADER_TOP_GAP, TextFieldBox, WHITE_64 } from "../../Career/molecules/CareerUI";
 /**
  * Figma Chat page "Schedule-meeting-step-2" (2212:5753) → "step-3"
  * (2212:5942 in person · 2307:7913 online) → "Select-Platform" (2307:8067).
@@ -54,6 +54,26 @@ const PLATFORM_LOGOS = {
   "Google Meet": require("../../../../assets/images/platforms/googlemeet.png"),
 };
 
+// Client (Dec 3): a pasted link must really be a link of the picked platform
+// ("meeet.google.comshsh" was accepted) — WhatsApp-style detection. The
+// placeholder follows the platform too.
+const LINK_RULES = {
+  "Google Meet": {
+    re: /^https:\/\/meet\.google\.com\/(?:[a-z]{3}-[a-z]{4}-[a-z]{3}|lookup\/[a-z0-9_-]+)(?:[/?#]\S*)?$/i,
+    placeholder: "https://meet.google.com/abc-defg-hij",
+    error: "Paste a Google Meet link (https://meet.google.com/abc-defg-hij).",
+  },
+  Zoom: {
+    re: /^https:\/\/(?:[a-z0-9-]+\.)*zoom\.us\/(?:j|my|w|s|wc\/join)\/\S+$/i,
+    placeholder: "https://zoom.us/j/1234567890",
+    error: "Paste a Zoom meeting link (https://zoom.us/j/…).",
+  },
+};
+export const isValidMeetingLink = (platform, link) => {
+  const rule = LINK_RULES[platform];
+  return !!rule && rule.re.test(String(link || "").trim());
+};
+
 const weekend = (base, weeksAhead) => {
   const d = moment(base).add(weeksAhead, "weeks");
   const sat = d.clone().day(6);
@@ -63,8 +83,6 @@ const weekend = (base, weeksAhead) => {
 const ScheduleMeeting = ({ route }) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  // header blur only while content sits under it (client rule)
-  const edge = useScrollEdgeBlur();
   const { socket } = useSocket();
   const { colors, isDark } = useTheme();
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
@@ -73,8 +91,6 @@ const ScheduleMeeting = ({ route }) => {
   const recipientName = route?.params?.recipientName || "";
 
   const [step, setStep] = useState(2); // Figma numbering: 2 = date, 3 = details
-  // floating header height (status bar included), content starts below it
-  const [headerH, setHeaderH] = useState(null);
   const today = moment().startOf("day");
   const [date, setDate] = useState(today.clone());
   const [quick, setQuick] = useState("today");
@@ -127,12 +143,21 @@ const ScheduleMeeting = ({ route }) => {
     return date.clone().hour(t.hour()).minute(t.minute()).second(0);
   }, [date, time]);
 
-  const canShare = online ? !!link.trim() : !!location?.address;
+  const linkTyped = !!link.trim();
+  const linkValid = isValidMeetingLink(platform, link);
+  const canShare = online ? !!platform && linkValid : !!location?.address;
 
   const share = () => {
     if (!socket || sending) return;
     if (!canShare) {
-      ToastMessage(online ? "Paste the meeting link" : "Choose where you will meet", "error");
+      ToastMessage(
+        online
+          ? !platform
+            ? "Choose the meeting platform"
+            : LINK_RULES[platform]?.error || "Paste the meeting link"
+          : "Choose where you will meet",
+        "error",
+      );
       return;
     }
     if (startsAt.isBefore(moment())) {
@@ -194,10 +219,10 @@ const ScheduleMeeting = ({ route }) => {
     </TouchableOpacity>
   );
 
-  const Info = ({ label }) => (
+  const Info = ({ label, color }) => (
     <View style={styles.info}>
-      <Icons family="MaterialSymbolsRounded" name="info" size={12} color={tint(0.48)} />
-      <CustomText label={label} fontSize={12} letterSpacing={-0.36} color={tint(0.48)} containerStyle={styles.shrink} />
+      <Icons family="MaterialSymbolsRounded" name="info" size={12} color={color || tint(0.48)} />
+      <CustomText label={label} fontSize={12} letterSpacing={-0.36} color={color || tint(0.48)} containerStyle={styles.shrink} />
     </View>
   );
 
@@ -258,34 +283,34 @@ const ScheduleMeeting = ({ route }) => {
 
       {online ? (
         <>
-          <TouchableOpacity activeOpacity={0.8} onPress={() => setPlatformOpen(true)} style={[styles.field, { backgroundColor: tint(0.04) }]}>
-            <View style={styles.fieldText}>
-              <CustomText label="PLATFORM" fontSize={12} fontFamily={fonts.medium} color={tint(0.64)} />
-              {/* Figma: logo 11 r8 · 8 · name */}
-              <View style={styles.platformValue}>
-                {!!platform && <Image source={PLATFORM_LOGOS[platform]} style={styles.platformValueLogo} />}
-                <CustomText label={platform || "Select a platform"} fontSize={16} fontFamily={fonts.medium} color={platform ? colors.text : tint(0.48)} />
-              </View>
-            </View>
-            <Icons family="MaterialSymbolsRounded" name="chevron_right" size={24} color={tint(0.64)} />
-          </TouchableOpacity>
+          {/* Figma 2307:7962 — the shared field box (client, Dec 3: "use
+              the components here"): PLATFORM · logo 14 · 6 · name ·
+              chevron_right 24 @64 % */}
+          <FieldBox
+            label="PLATFORM"
+            value={platform}
+            placeholder="Select a platform"
+            valueLetterSpacing={0}
+            valueRowGap={6}
+            chevronColor={WHITE_64}
+            leading={platform ? <Image source={PLATFORM_LOGOS[platform]} style={styles.platformValueLogo} /> : null}
+            onPress={() => setPlatformOpen(true)}
+          />
           <View style={styles.block}>
-            <View style={[styles.field, { backgroundColor: tint(0.04) }]}>
-              <View style={styles.fieldText}>
-                <CustomText label="COPY AND PASTE THE LINK" fontSize={12} fontFamily={fonts.medium} color={tint(0.64)} />
-                <TextInput
-                  value={link}
-                  onChangeText={setLink}
-                  placeholder="https://meet.google.com/..."
-                  placeholderTextColor={tint(0.48)}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  style={[styles.input, { color: colors.text }]}
-                />
-              </View>
-            </View>
-            <Info label="You need to create the meeting prior." />
+            <TextFieldBox
+              label="COPY AND PASTE THE LINK"
+              value={link}
+              onChangeText={setLink}
+              placeholder={LINK_RULES[platform]?.placeholder || "Paste the meeting link"}
+              keyboardType="url"
+              autoCapitalize="none"
+              valueLetterSpacing={0}
+            />
+            {linkTyped && platform && !linkValid ? (
+              <Info label={LINK_RULES[platform].error} color="#EE1045" />
+            ) : (
+              <Info label="You need to create the meeting prior." />
+            )}
           </View>
         </>
       ) : (
@@ -307,98 +332,86 @@ const ScheduleMeeting = ({ route }) => {
       </View>
       <View style={[styles.line, { backgroundColor: tint(0.04) }]} />
 
-      <View style={styles.block}>
-        <View style={[styles.field, styles.noteField, { backgroundColor: tint(0.04) }]}>
-          <View style={styles.fieldText}>
-            <CustomText label="SHARE A NOTE" fontSize={12} fontFamily={fonts.medium} color={tint(0.64)} />
-            <TextInput
-              value={note}
-              onChangeText={(t) => setNote(t.slice(0, NOTE_MAX))}
-              placeholder="I will bring my guitar at the meeting!"
-              placeholderTextColor={tint(0.48)}
-              multiline
-              textAlignVertical="top"
-              maxLength={NOTE_MAX}
-              style={[styles.input, styles.noteInput, { color: colors.text }]}
-            />
-          </View>
-        </View>
-        <Info label={`${note.length}/${NOTE_MAX} characters.`} />
-      </View>
+      {/* Figma 2307:7995: the shared multi-line input (160, label → 10 →
+          text) + counter. Inside ScreenWrapper's keyboard-aware scroll, so
+          the field stays visible above the keyboard while typing (client,
+          Dec 3: the note was hidden under the keyboard). */}
+      <CustomInput
+        withLabel="SHARE A NOTE"
+        value={note}
+        onChangeText={(t) => setNote(t.slice(0, NOTE_MAX))}
+        placeholder="I will bring my guitar at the meeting!"
+        multiline
+        height={160}
+        maxLength={NOTE_MAX}
+        cardInfo={`${note.length}/${NOTE_MAX} characters.`}
+        marginBottom={0}
+      />
     </View>
   );
 
+  const back = () => (step === 3 ? setStep(2) : navigation.goBack());
+
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* ───────── header (floats; content scrolls under the progressive blur) ───────── */}
-      <FloatingBlurHeader visible={edge.headerVisible} onHeightChange={setHeaderH} includeStatusBar={false}>
-      {/* same top as every screen header (ScreenWrapper inset + Header 10) */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.headerRow}>
-          <GlassBackButton
-            onPress={() => (step === 3 ? setStep(2) : navigation.goBack())}
-            fill={tint(0.08)}
-            iconSize={20}
-          />
-          <CustomText label="Schedule A Meeting" fontSize={24} fontFamily={fonts.semiBold} letterSpacing={-0.5} color={colors.text} containerStyle={styles.shrink} />
-        </View>
-        <View style={styles.progress}>
-          {[1, 2, 3].map((n) => (
-            <View key={n} style={[styles.bar, { backgroundColor: n <= step ? colors.text : tint(0.08) }]} />
-          ))}
-        </View>
-      </View>
-      </FloatingBlurHeader>
-
-      <ScrollView
-
-        {...edge.scrollProps()}
-        style={{ opacity: headerH == null ? 0 : 1 }}
-        contentContainerStyle={[styles.content, { paddingTop: 12 + (headerH || 0), paddingBottom: 134 + insets.bottom }]}
-        scrollIndicatorInsets={{ top: headerH || 0 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {step === 2 ? renderDate() : renderDetails()}
-      </ScrollView>
-
-      {/* ───────── footer ───────── */}
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 34) }]}>
-        {/* Figma 2212:5941: background blur 32 under the #121212 0 → 100%
-            (16%) fill = the app's progressive footer blur, shown while the
-            calendar scrolls under it (client rule, as Matching Filters) */}
-        <FooterProgressiveBlur color={colors.background} visible={edge.footerVisible} />
-        <View style={styles.buttons}>
-          {/* Figma: white 8% on a 27 background blur */}
-          <GlassBackButton
-            onPress={() => (step === 3 ? setStep(2) : navigation.goBack())}
-            fill={tint(0.08)}
-            size={48}
-            iconSize={27}
-            backdrop={
-              <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={27} borderRadius={100} pointerEvents="none" />
-            }
-          />
-          <View style={{ flex: 1 }}>
-            <CustomButton
-              title={step === 2 ? "Confirm" : "Share"}
-              height={48}
-              fontSize={18}
-              loading={sending}
-              disabled={sending || (step === 3 && !canShare)}
-              onPress={step === 2 ? () => setStep(3) : share}
-            />
+    <>
+    {/* Client (Dec 3): the shared screen shell — ScreenWrapper's floating
+        progressive-blur header and footer and its keyboard-aware scroll
+        (inputs scroll above the keyboard) instead of a one-off layout */}
+    <ScreenWrapper
+      scrollEnabled
+      paddingHorizontal={0.1}
+      backgroundColor={colors.background}
+      headerUnScrollable={() => (
+        <View style={[styles.header, { paddingTop: HEADER_TOP_GAP }]}>
+          <View style={styles.headerRow}>
+            <GlassBackButton onPress={back} fill={tint(0.08)} iconSize={20} />
+            <CustomText label="Schedule A Meeting" fontSize={24} fontFamily={fonts.semiBold} letterSpacing={-0.5} color={colors.text} containerStyle={styles.shrink} />
+          </View>
+          <View style={styles.progress}>
+            {[1, 2, 3].map((n) => (
+              <View key={n} style={[styles.bar, { backgroundColor: n <= step ? colors.text : tint(0.08) }]} />
+            ))}
           </View>
         </View>
-        <View style={[styles.info, styles.infoCenter]}>
-          <Icons family="MaterialSymbolsRounded" name="info" size={12} color={tint(0.48)} />
-          <CustomText fontSize={12} letterSpacing={-0.36} color={tint(0.48)}>
-            {"By pressing “Continue” you agree with "}
-            <Text style={{ fontFamily: fonts.medium, color: colors.text }}>PSC</Text>
-            {" TOS."}
-          </CustomText>
-        </View>
-      </View>
+      )}
+      footerUnScrollable={() => (
+        // shared footer box (Figma pad 12 / 12 / safe-area), info 12 below
+        <ScreenFooter style={{ gap: 12 }}>
+          <View style={styles.buttons}>
+            {/* Figma: white 8% on a 27 background blur */}
+            <GlassBackButton
+              onPress={back}
+              fill={tint(0.08)}
+              size={48}
+              iconSize={27}
+              backdrop={
+                <Blur blurType={isDark ? "dark" : "xlight"} blurAmount={27} borderRadius={100} pointerEvents="none" />
+              }
+            />
+            <View style={{ flex: 1 }}>
+              <CustomButton
+                title={step === 2 ? "Confirm" : "Share"}
+                height={48}
+                fontSize={18}
+                loading={sending}
+                disabled={sending || (step === 3 && !canShare)}
+                onPress={step === 2 ? () => setStep(3) : share}
+              />
+            </View>
+          </View>
+          <View style={[styles.info, styles.infoCenter]}>
+            <Icons family="MaterialSymbolsRounded" name="info" size={12} color={tint(0.48)} />
+            <CustomText fontSize={12} letterSpacing={-0.36} color={tint(0.48)}>
+              {"By pressing “Continue” you agree with "}
+              <Text style={{ fontFamily: fonts.medium, color: colors.text }}>PSC</Text>
+              {" TOS."}
+            </CustomText>
+          </View>
+        </ScreenFooter>
+      )}
+    >
+      <View style={styles.content}>{step === 2 ? renderDate() : renderDetails()}</View>
+    </ScreenWrapper>
 
       {/* ───────── pickers ───────── */}
       <DatePicker
@@ -452,7 +465,7 @@ const ScheduleMeeting = ({ route }) => {
           </View>
         </View>
       </Modal>
-    </View>
+    </>
   );
 };
 
@@ -571,10 +584,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingTop: 12,
     paddingHorizontal: 12,
     gap: 12,
@@ -596,10 +605,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  // Figma 8876:8807: 14 logo, 6 before the name
   platformValueLogo: {
-    width: 11,
-    height: 11,
-    borderRadius: 8,
+    width: 14,
+    height: 14,
   },
   platformLogo: {
     width: 20,

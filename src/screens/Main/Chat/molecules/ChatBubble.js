@@ -1,3 +1,5 @@
+import PscSpinner from "../../../../components/PscSpinner";
+import PscLoader from "../../../../components/PscLoader";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import moment from "moment";
 import { useRef, useState } from "react";
@@ -186,7 +188,7 @@ const ChatBubble = ({
       )}
       {item.status === "sending" && (
         <View style={styles.mediaLoading}>
-          <ActivityIndicator color="#FFFFFF" size="small" />
+          <PscSpinner color="#FFFFFF" size="small" />
         </View>
       )}
     </View>
@@ -359,7 +361,7 @@ const ChatBubble = ({
                 >
                   {/* Figma vector (Material Icons Round record_voice_over) */}
                   {listenLoading ? (
-                    <ActivityIndicator size="small" color={colors.text} style={{ transform: [{ scale: 0.6 }] }} />
+                    <PscSpinner size="small" color={colors.text} style={{ transform: [{ scale: 0.6 }] }} />
                   ) : (
                     <Svg width={14} height={14} viewBox="0 0 14 14">
                       <Path d={VOICE_A} fill={listening ? colors.text : tint(0.64)} />
@@ -384,10 +386,11 @@ const ChatBubble = ({
 
         {!isSender && item?.type === "text" && (
           <TouchableOpacity activeOpacity={0.7} onPress={translate} disabled={translating} style={styles.translatedRow}>
+            {/* loading: the PSC loader at the text height, in the text blue */}
+            {translating && <PscLoader size={12} color="#007BFF" />}
             <CustomText label={translated ? "Show original" : "Translate"} fontSize={12} fontFamily={fonts.medium} letterSpacing={-0.24} color="#007BFF" />
             {!!translated && <CustomText label="translated by" fontSize={10} letterSpacing={-0.2} color={tint(0.48)} />}
             {!!translated && <CustomText label="Google" fontSize={12} letterSpacing={-0.24} color={tint(0.48)} />}
-            {translating && <ActivityIndicator size="small" color={tint(0.48)} />}
           </TouchableOpacity>
         )}
       </Animated.View>

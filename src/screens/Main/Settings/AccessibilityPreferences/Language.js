@@ -30,6 +30,8 @@ const WHITE_64 = "rgba(255, 255, 255, 0.64)";
  * (white 64%, white when picked) · 10 · native Regular 12 white 48% — 24
  * radio (white 32% / the account's plan accent when checked).
  */
+const ORIGINAL = { code: "__original", name: "Original Language", native: "As the post was written" };
+
 const Language = ({ route }) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -37,9 +39,13 @@ const Language = ({ route }) => {
   const pickMode = !!route?.params?.pick;
   // client (Nov 2026): the settings accent is the account's plan colour
   const accent = useSettingsAccent();
+  // feed globe (client, Dec 7): same screen with an "Original Language" row
+  // first — the post as written, no translation
+  const allowOriginal = pickMode && !!route?.params?.allowOriginal;
+  const rows = allowOriginal ? [ORIGINAL, ...LANGUAGES] : LANGUAGES;
   const [selected, setSelected] = useState(() =>
     pickMode
-      ? languageOf(route?.params?.value)?.code || null
+      ? languageOf(route?.params?.value)?.code || (allowOriginal ? ORIGINAL.code : null)
       : languageOf(userData?.profile?.language)?.code || "en",
   );
   const [loading, setLoading] = useState(false);
@@ -72,7 +78,7 @@ const Language = ({ route }) => {
 
   return (
     <ScreenWrapper
-      headerUnScrollable={() => <Header title="App Language" textTransform="none" />}
+      headerUnScrollable={() => <Header title={route?.params?.title || "App Language"} textTransform="none" />}
       scrollEnabled
       paddingHorizontal={12}
     >
@@ -85,7 +91,7 @@ const Language = ({ route }) => {
             color={WHITE_48}
           />
           <CustomText
-            label="Select your preferred app language"
+            label={route?.params?.info || "Select your preferred app language"}
             fontSize={14}
             letterSpacing={-0.42}
             color={WHITE_48}
@@ -94,7 +100,7 @@ const Language = ({ route }) => {
           />
         </View>
         <View style={styles.list}>
-          {LANGUAGES.map((lang, i) => {
+          {rows.map((lang, i) => {
             const on = selected === lang.code;
             return (
               <View key={lang.code} style={styles.item}>
@@ -106,7 +112,11 @@ const Language = ({ route }) => {
                 >
                   <View style={styles.column}>
                     <View style={styles.nameRow}>
-                      <FlagImage code={lang.flag} size={16} />
+                      {lang.code === ORIGINAL.code ? (
+                        <Icons family="MaterialSymbolsRounded" name="translate" size={16} color={WHITE_64} />
+                      ) : (
+                        <FlagImage code={lang.flag} size={16} />
+                      )}
                       <CustomText
                         label={lang.name}
                         fontSize={16}

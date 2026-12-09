@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -530,7 +531,7 @@ const CreateShort = () => {
   if (!isPermissionChecked)
     return (
       <View style={styles.container}>
-        <ActivityIndicator color={COLORS.buttonColor} />
+        <PscSpinner color={COLORS.buttonColor} />
       </View>
     );
 

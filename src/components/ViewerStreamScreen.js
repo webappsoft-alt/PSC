@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -2293,7 +2294,7 @@ const MeetingView = ({
           />
         ) : (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#fff" />
+            <PscSpinner size="large" color="#fff" />
             <PulsingConnectingText />
           </View>
         )}
@@ -2952,7 +2953,7 @@ const MeetingView = ({
                       disabled={isUploadingImage}
                     >
                       {isUploadingImage ? (
-                        <ActivityIndicator
+                        <PscSpinner
                           size="small"
                           color={COLORS.white}
                           style={styles.commentUploadLoader}
@@ -2982,7 +2983,7 @@ const MeetingView = ({
                   }
                 >
                   {isSubmittingComment ? (
-                    <ActivityIndicator size="small" color={COLORS.white} />
+                    <PscSpinner size="small" color={COLORS.white} />
                   ) : (
                     <Icons
                       name="arrow-right"
@@ -3123,7 +3124,7 @@ export const ViewerStreamScreen = ({
   if (isInitializing || !token) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#EE1045" />
+        <PscSpinner size="large" color="#EE1045" />
         <Text style={styles.initializingText}>Initializing...</Text>
       </View>
     );

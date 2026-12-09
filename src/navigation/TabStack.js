@@ -10,6 +10,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -301,6 +302,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     pagerProgressShared,
     pagerPositionNative,
     pagerOffsetNative,
+    headerPageGate,
     setChipFollow,
     feedScrollY,
     activePagerPage,
@@ -334,6 +336,36 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       return next || prev;
     });
   }, []);
+  // client (Dec 7): main tabs must feel instant — once the Feed is up and
+  // the app is idle, build the other pages one by one in the background so
+  // their data is already loaded when you swipe / tap to them (each page
+  // still refreshes itself when it becomes the shown page)
+  useEffect(() => {
+    const order = [
+      PAGER_PROFILE_INDEX,
+      PAGER_SHORTS_INDEX,
+      PAGER_MATCHING_INDEX,
+      PAGER_EVENTS_INDEX,
+      PAGER_JOBS_INDEX,
+      PAGER_SHOWS_INDEX,
+      PAGER_SHOWS_FROM_SHORTS_INDEX,
+    ];
+    let i = 0;
+    let timer = null;
+    const next = () => {
+      if (i >= order.length) return;
+      const page = order[i++];
+      ensurePagesMounted([page]);
+      // spaced out so a building page never competes with the user's
+      // swipes / taps for the JS thread. Plain timers: this used to wait on
+      // InteractionManager, which never clears while any Animated.loop runs
+      // (skeleton shimmers, glows) — the far tabs were still unbuilt when
+      // tapped, and opened on a black page seconds later (client, Dec 9)
+      timer = setTimeout(next, 2500);
+    };
+    timer = setTimeout(next, 6000);
+    return () => clearTimeout(timer);
+  }, [ensurePagesMounted]);
   const [tabState, setTabState] = useState(null);
   // Home feed election chips ("🇫🇷 PRÉSIDENTIELLE 2027"): picking one
   // filters the feed to that election; picking a topic / For You clears it
@@ -591,10 +623,17 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   const { requestedPagerPage, clearRequestedPagerPage } = useTabBarVisibility();
   useEffect(() => {
     if (requestedPagerPage !== null && pagerRef.current) {
+      // move the native page position WITH the jump: the Feed/Shorts header
+      // (and the other pager-driven chrome) follow pagerPositionNative, which
+      // otherwise only caught up in onPageSelected — seconds later while the
+      // JS thread was busy, so coming back to the Feed from Profile showed a
+      // blank header area (client recording, Dec 8)
+      pagerPositionNative.setValue(requestedPagerPage);
+      pagerOffsetNative.setValue(0);
       pagerRef.current.setPageWithoutAnimation(requestedPagerPage);
       clearRequestedPagerPage();
     }
-  }, [requestedPagerPage, clearRequestedPagerPage]);
+  }, [requestedPagerPage, clearRequestedPagerPage, pagerPositionNative, pagerOffsetNative]);
 
   const handlePageChange = useCallback(
     (e) => {
@@ -865,12 +904,22 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // The header opacity is native-driven: swapping that Animated style for a
   // plain number leaves the native node in charge (the header stayed on
   // every tab), so the page gate is an Animated value in the same chain.
-  const headerPageGate = useRef(
-    new Animated.Value(headerPageAllowed ? 1 : 0),
-  ).current;
-  useEffect(() => {
+  // owned by the provider: a bottom-bar tap sets it in the same instant it
+  // moves the pager (navigateToPagerPage); this keeps it right for swipes
+  // The Feed/Shorts header is driven by these native values. A bar tap
+  // sets activePagerPage; this effect moves the values right after that
+  // render's commit, so the native-driver update lands on the main thread
+  // AFTER the commit's mount — the same run-loop turn in which the pager's
+  // non-animated page swap is laid out. Set synchronously in the tap handler
+  // (Dec 9) the header vanished a run-loop turn earlier, and with a heavy
+  // mount in between the Feed sat headerless for seconds before the page
+  // changed (client recording, Dec 9); left to onPageSelected (Dec 8) it
+  // came back seconds late. Swipes keep feeding them from onPageScroll.
+  useLayoutEffect(() => {
     headerPageGate.setValue(headerPageAllowed ? 1 : 0);
-  }, [headerPageAllowed, headerPageGate]);
+    pagerPositionNative.setValue(activePagerPage);
+    pagerOffsetNative.setValue(0);
+  }, [headerPageAllowed, headerPageGate, activePagerPage, pagerPositionNative, pagerOffsetNative]);
   // the pager (re)mounts on its initial page — keep the shared active page in
   // step with it (a pending bar-tap jump still wins, see setActivePagerPage)
   useEffect(() => {
@@ -1263,6 +1312,7 @@ const TAB_BAR_CONTEXT_DEFAULTS = {
   pagerProgressShared: new Animated.Value(PAGER_HOME_INDEX),
   pagerPositionNative: new Animated.Value(PAGER_HOME_INDEX),
   pagerOffsetNative: new Animated.Value(0),
+  headerPageGate: new Animated.Value(1),
   chipFollow: new Animated.Value(0),
   setChipFollow: noop,
   requestedPagerPage: null,
@@ -1331,6 +1381,8 @@ export const TabBarVisibilityProvider = ({ children }) => {
     new Animated.Value(PAGER_HOME_INDEX),
   ).current;
   const pagerOffsetNative = useRef(new Animated.Value(0)).current;
+  // Feed/Shorts header page gate (1 on Feed / Shorts / their neighbour)
+  const headerPageGate = useRef(new Animated.Value(1)).current;
   const chipFollow = useRef(new Animated.Value(0)).current;
   const chipFollowRef = useRef(0);
   const setChipFollow = useCallback(
@@ -1488,6 +1540,10 @@ export const TabBarVisibilityProvider = ({ children }) => {
 
   const navigateToPagerPage = useCallback((pageIndex) => {
     pendingPagerPageRef.current = pageIndex;
+    // the Feed/Shorts header follows activePagerPage from TabStack's layout
+    // effect (see there): right after this render's commit, in step with the
+    // page swap — not here (a turn too early) and not in onPageSelected
+    // (seconds late while the JS thread is busy)
     setActivePagerPageState((prevPage) =>
       prevPage === pageIndex ? prevPage : pageIndex,
     );
@@ -1522,6 +1578,7 @@ export const TabBarVisibilityProvider = ({ children }) => {
       pagerProgressShared,
       pagerPositionNative,
       pagerOffsetNative,
+      headerPageGate,
       chipFollow,
       setChipFollow,
       requestedPagerPage,
@@ -1552,6 +1609,7 @@ export const TabBarVisibilityProvider = ({ children }) => {
       pagerProgressShared,
       pagerPositionNative,
       pagerOffsetNative,
+      headerPageGate,
       chipFollow,
       setChipFollow,
       requestedPagerPage,

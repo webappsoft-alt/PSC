@@ -123,10 +123,10 @@ const StoreTab = ({ userId, viewingSelf = false, onProducts }) => {
         <CustomText label="No Products" fontSize={32} fontFamily={fonts.BoldItalic} fontStyle="italic" color="#FFFFFF" marginTop={12} />
         <CustomText label="There are no products right now." fontFamily={fonts.medium} color="rgba(255, 255, 255, 0.48)" />
         {viewingSelf && (
-          <TouchableOpacity activeOpacity={0.8} style={styles.ctaBtn} onPress={() => navigation.navigate("AddProduct")}>
-            <GlassFill borderRadius={100} />
-            <Icons family="MaterialSymbolsRounded" name="add" size={20} color="#FFFFFF" />
-            <CustomText label="Add A Product" fontSize={16} fontFamily={fonts.medium} color="#FFFFFF" />
+          // empty-state CTA: white pill, black text (client, Dec 7)
+          <TouchableOpacity activeOpacity={0.8} style={[styles.ctaBtn, styles.ctaWhite]} onPress={() => navigation.navigate("AddProduct")}>
+            <Icons family="MaterialSymbolsRounded" name="add" size={20} color="#121212" />
+            <CustomText label="Add A Product" fontSize={16} fontFamily={fonts.medium} color="#121212" />
           </TouchableOpacity>
         )}
       </View>
@@ -213,6 +213,7 @@ const styles = StyleSheet.create({
   boneBig: { width: "100%", aspectRatio: 1, height: undefined },
   // same top as every profile tab empty state (client, Dec 2)
   empty: PROFILE_EMPTY_STYLE,
+  ctaWhite: { backgroundColor: "#FFFFFF" },
   ctaBtn: { height: 48, paddingHorizontal: 24, borderRadius: 100, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden", marginTop: 20 },
   ctaInline: { alignSelf: "center", marginTop: 8 },
   linkRow: { flexDirection: "row", justifyContent: "center", paddingVertical: 8 },

@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LayoutAnimation, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import GlassBackButton from "../../../components/GlassBackButton";
@@ -16,6 +24,9 @@ import { get } from "../../../services/ApiRequest";
 import { normalizeTag } from "../../../utils/feedTags";
 
 const W48 = "rgba(255, 255, 255, 0.48)";
+// the header reshape, same timing as the chat composer's bar
+const SHAPE_MS = 200;
+const shapeLayout = LinearTransition.duration(SHAPE_MS);
 const W64 = "rgba(255, 255, 255, 0.64)";
 // client: the election chip's travelling outline, in white 4% — a white
 // glint runs around the 4% line
@@ -142,19 +153,17 @@ const SearchScreen = ({ route }) => {
   useEffect(() => {
     open.value = withTiming(1, { duration: 420, easing: Easing.bezier(0.22, 1, 0.36, 1) });
   }, [open]);
-  const firstShape = useRef(true);
+  // explore ↔ typing: the pill reshapes itself (SearchPill — the icon and
+  // the clear button pop, the height eases, like the chat composer's
+  // field) and the chips / tabs row cross-fades while the header eases to
+  // its new gap (client, Dec 7/9: this used to snap; RN LayoutAnimation
+  // did nothing for it on the new architecture)
+  const mounted = useRef(false);
   useEffect(() => {
-    if (firstShape.current) {
-      firstShape.current = false;
-      return;
-    }
-    LayoutAnimation.configureNext({
-      duration: 260,
-      create: { type: "easeInEaseOut", property: "opacity" },
-      update: { type: "easeInEaseOut" },
-      delete: { type: "easeInEaseOut", property: "opacity" },
-    });
-  }, [explore]);
+    mounted.current = true;
+  }, []);
+  const rowIn = mounted.current ? FadeIn.duration(SHAPE_MS) : undefined;
+  const rowOut = FadeOut.duration(SHAPE_MS - 60);
   const pillStyle = useAnimatedStyle(() => ({ width: 44 + (fullW - 44) * open.value }));
   const closeStyle = useAnimatedStyle(() => ({ opacity: open.value, transform: [{ scale: open.value }] }));
   const settle = useAnimatedStyle(() => ({
@@ -174,8 +183,8 @@ const SearchScreen = ({ route }) => {
         // topic chips (gap 3). Typing (Search-People 8574:5589): gap 8 —
         // pill 40 (padding L16 R10, gap 4, no icon, Medium 14 −4%, `cancel`
         // 20 white 64%) · close (white 64%) · Posts / People
-        <View style={[styles.header, { gap: explore ? 12 : 8 }]}>
-          <View style={styles.fieldRow}>
+        <Animated.View layout={shapeLayout} style={[styles.header, { gap: explore ? 12 : 8 }]}>
+          <Animated.View layout={shapeLayout} style={styles.fieldRow}>
             <Animated.View style={[styles.pill, pillStyle]}>
               {/* one element for both states: swapping it would remount
                   the TextInput and drop the keyboard on the first letter */}
@@ -209,8 +218,9 @@ const SearchScreen = ({ route }) => {
               accessibilityLabel="Close"
             />
             </Animated.View>
-          </View>
+          </Animated.View>
           {explore ? (
+            <Animated.View key="chips" entering={rowIn} exiting={rowOut} layout={shapeLayout}>
             <Animated.View style={settle}>
             <TopicChips
               topics={TAB_NAMES}
@@ -222,8 +232,10 @@ const SearchScreen = ({ route }) => {
               style={styles.chipsBleed}
             />
             </Animated.View>
+            </Animated.View>
           ) : (
             !targetUserId && (
+              <Animated.View key="tabs" entering={rowIn} exiting={rowOut} layout={shapeLayout}>
               <TopTab
                 rounded
                 oval
@@ -238,9 +250,10 @@ const SearchScreen = ({ route }) => {
                 borderColor="#A193750A"
                 paddingHorizontal={14}
               />
+              </Animated.View>
             )
           )}
-        </View>
+        </Animated.View>
       )}
     >
       {explore ? (

@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -151,7 +152,7 @@ const CustomButton = ({
         null}
 
         {loading && (
-          <ActivityIndicator
+          <PscSpinner
             size={loadingSize || 25}
             // client (Nov 30): the spinner follows the button fill — white
             // on the disabled grey / dark fills, #121212 on gold / white

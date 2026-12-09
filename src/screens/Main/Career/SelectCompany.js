@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -196,7 +197,14 @@ const SelectCompany = ({ route }) => {
               value={query}
               onChangeText={setQuery}
               placeholder={kind === "school" ? "Search a school..." : "Search a business..."}
-              autoFocus
+              // Figma Search-bar (8574:5835): padding 10 / 10, gap 4, 20pt
+              // icons — the filled clear icon sits 10 from the top, bottom
+              // and right edges. No autofocus (client, Dec 7: the keyboard
+              // opened on its own and there was no way to close it).
+              paddingHorizontal={10}
+              gap={4}
+              clearSize={20}
+              clearColor={WHITE_48}
             />
             <CloseCircle onPress={() => navigation.goBack()} />
           </View>
@@ -208,7 +216,8 @@ const SelectCompany = ({ route }) => {
                   key={r}
                   activeOpacity={0.7}
                   onPress={() => setRange(active ? null : r)}
-                  style={[styles.letterChip, active && { backgroundColor: WHITE_8 }]}
+                  // selected range: white chip, black text (client, Dec 7)
+                  style={[styles.letterChip, active && { backgroundColor: "#FFFFFF" }]}
                 >
                   {!active && <GlassFill borderRadius={8} />}
                   <CustomText
@@ -217,7 +226,7 @@ const SelectCompany = ({ route }) => {
                     letterSpacing={-0.56}
                     fontFamily={fonts.BoldItalic}
                     textTransform="uppercase"
-                    color={active ? "#FFFFFF" : WHITE_64}
+                    color={active ? "#121212" : WHITE_64}
                   />
                 </TouchableOpacity>
               );
@@ -227,6 +236,7 @@ const SelectCompany = ({ route }) => {
       )}
     >
       <ScreenFlatList
+        keyboardDismissMode="on-drag"
         data={stale ? [] : items}
         keyExtractor={(item) => String(item._id || item.pscUser || `typed:${item.nameLower || item.name}`)}
         renderItem={renderItem}
@@ -269,7 +279,7 @@ const SelectCompany = ({ route }) => {
         }
         ListFooterComponent={
           loading && items.length ? (
-            <ActivityIndicator color={WHITE_48} style={styles.loader} />
+            <PscSpinner color={WHITE_48} style={styles.loader} />
           ) : (
             <View style={styles.loader} />
           )

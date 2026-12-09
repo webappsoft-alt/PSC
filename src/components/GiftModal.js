@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import { indicatorColorFor } from "../utils/indicatorColor";
 import {
@@ -652,7 +653,7 @@ export default function GiftModal({
           activeOpacity={0.85}
         >
           {isSending ? (
-            <ActivityIndicator color={indicatorColorFor(!selectedGift || isSending ? themeColors.surfaceAlt : themeColors.buttonColor)} />
+            <PscSpinner color={indicatorColorFor(!selectedGift || isSending ? themeColors.surfaceAlt : themeColors.buttonColor)} />
           ) : (
             <Text
               style={[

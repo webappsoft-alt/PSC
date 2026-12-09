@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused } from "@react-navigation/native";
 import { Image } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -106,7 +107,7 @@ const ImageCamera = ({ onCapture, onClose }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <PscSpinner size="large" color={COLORS.primary} />
         <CustomText
           label="Loading camera..."
           color={theme?.text || COLORS.white}
@@ -125,7 +126,7 @@ const ImageCamera = ({ onCapture, onClose }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <PscSpinner size="large" color={COLORS.primary} />
         <CustomText
           label="No camera available..."
           color={COLORS.white}

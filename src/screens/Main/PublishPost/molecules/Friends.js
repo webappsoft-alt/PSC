@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import SearchCard from "../../SearchScreen/molecules/SearchCard";
@@ -229,7 +230,7 @@ const Friends = () => {
 
             {loading && (
               <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color={COLORS.buttonColor} />
+                <PscSpinner size="small" color={COLORS.buttonColor} />
               </View>
             )}
 

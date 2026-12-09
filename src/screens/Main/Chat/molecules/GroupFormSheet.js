@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -146,7 +147,7 @@ const GroupFormSheet = ({ visible, type = "group", onDismiss, onContinue, saving
             <Icons family="MaterialSymbolsRounded" name="add" size={40} color={colors.text} />
           )}
           {uploading && (
-            <ActivityIndicator size="small" color="#FFFFFF" style={StyleSheet.absoluteFill} />
+            <PscSpinner size="small" color="#FFFFFF" style={StyleSheet.absoluteFill} />
           )}
         </TouchableOpacity>
         <InfoLine label="JPG, PNG, GIF." />

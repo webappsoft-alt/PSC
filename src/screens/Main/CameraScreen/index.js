@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 // import MultiSlider from "@ptomasroos/react-native-multi-slider";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -622,7 +623,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <ActivityIndicator size="large" color={COLORS.buttonColor} />
+        <PscSpinner size="large" color={COLORS.buttonColor} />
         <CustomText
           label="Loading camera..."
           color={COLORS.white}
@@ -852,7 +853,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
         {isUploadingStory && (
           <View style={styles.uploadOverlay}>
             <View style={styles.uploadCard}>
-              <ActivityIndicator size="small" color={COLORS.white} />
+              <PscSpinner size="small" color={COLORS.white} />
               <CustomText
                 label="Uploading your story..."
                 color={COLORS.white}
@@ -907,7 +908,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
         {isUploadingStory && (
           <View style={styles.uploadOverlay}>
             <View style={styles.uploadCard}>
-              <ActivityIndicator size="small" color={COLORS.white} />
+              <PscSpinner size="small" color={COLORS.white} />
               <CustomText
                 label="Uploading your story..."
                 color={COLORS.white}
@@ -1048,7 +1049,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
                 disabled={isCapturing}
               >
                 {isCapturing ? (
-                  <ActivityIndicator size="small" color={COLORS.white} />
+                  <PscSpinner size="small" color={COLORS.white} />
                 ) : (
                   <View
                     style={[
@@ -1084,7 +1085,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
       {isUploadingStory && (
         <View style={styles.uploadOverlay}>
           <View style={styles.uploadCard}>
-            <ActivityIndicator size="small" color={COLORS.white} />
+            <PscSpinner size="small" color={COLORS.white} />
             <CustomText
               label="Uploading your story..."
               color={COLORS.white}

@@ -116,6 +116,9 @@ const FeedFilterSheet = ({
       onDismiss={onDismiss}
       title="Filters"
       subtitle="Search according to you taste."
+      // tab switch = one card that springs to the new height + fades the
+      // new tab in (client, Dec 3: "transform, not instant")
+      stepKey={tab}
     >
       <Segment tab={tab} setTab={setTab} />
 

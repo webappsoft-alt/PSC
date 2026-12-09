@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import BottomSheet, { BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useMemo, useState } from "react";
@@ -201,7 +202,7 @@ const PeopleSheet = ({
 
         {loading ? (
           <View style={styles.loader}>
-            <ActivityIndicator size="small" color={isDark ? COLORS.white : COLORS.red1} />
+            <PscSpinner size="small" color={isDark ? COLORS.white : COLORS.red1} />
           </View>
         ) : (
           <FlashList

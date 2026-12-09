@@ -1,3 +1,4 @@
+import PscSpinner from "../../components/PscSpinner";
 import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
@@ -34,7 +35,7 @@ export default function LiveStreamingScreen({ navigation: navProp }) {
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator color="#EE1045" size="large" />
+        <PscSpinner color="#EE1045" size="large" />
       </View>
     );
   }

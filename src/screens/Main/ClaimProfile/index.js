@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
@@ -229,7 +230,7 @@ const ClaimProfile = () => {
     >
       {step === 0 && (
         <View style={{ paddingTop: 40 }}>
-          <ActivityIndicator color={p.text} />
+          <PscSpinner color={p.text} />
         </View>
       )}
 

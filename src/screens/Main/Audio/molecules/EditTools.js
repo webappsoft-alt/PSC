@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from "react-native";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
@@ -53,7 +54,7 @@ export const ToolChip = ({ icon, label, cost, onPress, busy, disabled }) => (
   >
     <GlassFill fill={AUDIO.white04} />
     {busy ? (
-      <ActivityIndicator size="small" color={AUDIO.white} style={styles.busy} />
+      <PscSpinner size="small" color={AUDIO.white} style={styles.busy} />
     ) : (
       <Glyph family={MSF} name={icon} size={12} color={AUDIO.white} />
     )}

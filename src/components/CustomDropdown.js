@@ -168,100 +168,98 @@ const CustomDropdown = ({
 
   return (
     <View>
-      <View
+      {/* Figma "Bar-de-recherche" select field (Publish-A-Post 2257:2685,
+          Profile 2264:762): 56 tall, r12, white 4 %, pad 12 · label Medium 12
+          @64 % uppercase → 10 → value Medium 16 · expand_more 24 @64 %.
+          Client (Dec 3): the old field drew a 1pt translucent border over a
+          translucent fill (an outline + a glitch at the corners) and was 50
+          tall — not the same box as the other fields. One fill, no border
+          (a red border only for an error). */}
+      <TouchableOpacity
+        activeOpacity={0.6}
         style={[
-          styles.dropdownMainContainer,
+          styles.field,
           {
-            marginBottom: error ? 5 : marginBottom || 15,
+            // Figma: the info line sits 6 under its field
+            marginBottom: error ? 5 : cardInfo ? 6 : marginBottom ?? 15,
             marginTop,
-            borderColor:
+            backgroundColor:
               error || isError
-                ? "#EE1045CC"
+                ? "#EE10450A"
                 : showSuccessColor
-                ? "#64CD75"
+                ? "#64CD750A"
                 : colors.surfaceAlt,
-            borderRadius: 12,
+          },
+          (error || isError || showSuccessColor) && {
+            borderWidth: 1,
+            borderColor: error || isError ? "#EE1045CC" : "#64CD75",
           },
         ]}
+        onPress={onPress ? onPress : openModal}
+        disabled={disabled}
       >
-        <TouchableOpacity
-          activeOpacity={0.6}
-          style={[
-            styles.container,
-            {
-              backgroundColor:
+        <View style={styles.fieldColumn}>
+          {withLabel && (
+            <CustomText
+              label={withLabel}
+              fontFamily={fonts.medium}
+              fontSize={12}
+              textTransform={"uppercase"}
+              numberOfLines={1}
+              color={
                 error || isError
-                  ? "#EE10450A"
+                  ? "#EE1045CC"
                   : showSuccessColor
-                  ? "#64CD750A"
-                  : colors.surfaceAlt,
-              flexDirection: "row",
-            },
-          ]}
-          onPress={onPress ? onPress : openModal}
-          disabled={disabled}
-        >
-          <View style={styles.labelAndValueContainer}>
-            {withLabel && (
-              <CustomText
-                label={withLabel}
-                fontFamily={fonts.medium}
-                fontSize={12}
-                lineHeight={12 * 1.4}
-                textTransform={"uppercase"}
-                color={
-                  error || isError
-                    ? "#EE1045CC"
-                    : showSuccessColor
-                    ? "#64CD75"
-                    : colors.textSecondary
-                }
-                style={styles.floatingLabel}
+                  ? "#64CD75"
+                  : colors.textSecondary
+              }
+              // cap-trimmed to the Figma 8pt text box
+              marginTop={(8 - 12 * 1.4) / 2}
+              marginBottom={(8 - 12 * 1.4) / 2}
+            />
+          )}
+
+          <View style={styles.valueRow}>
+            <CustomText
+              label={text || value?.title || value || placeholder || ""}
+              color={
+                error || isError
+                  ? "#EE1045"
+                  : showSuccessColor
+                  ? "#64CD75"
+                  : value
+                  ? colors.text
+                  : colors.iconMuted
+              }
+              fontFamily={fonts.medium}
+              fontSize={16}
+              numberOfLines={1}
+              containerStyle={styles.shrink}
+              // cap-trimmed to the Figma 11pt text box
+              marginTop={(11 - 16 * 1.4) / 2}
+              marginBottom={(11 - 16 * 1.4) / 2}
+            />
+
+            {isColor && (
+              <View
+                style={{
+                  padding: 6,
+                  backgroundColor: colorBg,
+                  marginLeft: 4,
+                }}
               />
             )}
-
-            <View
-              style={isColor && { flexDirection: "row", alignItems: "center" }}
-            >
-              <CustomText
-                label={text || value?.title || value || placeholder || ""}
-                color={
-                  error || isError
-                    ? "#EE1045"
-                    : showSuccessColor
-                    ? "#64CD75"
-                    : value
-                    ? colors.text
-                    : colors.iconMuted
-                }
-                fontFamily={fonts.regular}
-                fontSize={16}
-                lineHeight={16 * 1.4}
-                style={withLabel ? styles.valueWithLabel : {}}
-              />
-
-              {isColor && (
-                <View
-                  style={{
-                    padding: 6,
-                    backgroundColor: colorBg,
-                    marginLeft: 4,
-                  }}
-                />
-              )}
-            </View>
           </View>
-          {!showIcon ? (
-            <Icons
-              style={{ color: colors.textSecondary, fontSize: 20 }}
-              family="Entypo"
-              name="chevron-down"
-            />
-          ) : (
-            <View />
-          )}
-        </TouchableOpacity>
-      </View>
+        </View>
+        {!showIcon ? (
+          <Icons
+            family="MaterialSymbolsRounded"
+            name="expand_more"
+            size={24}
+            color={colors.iconMuted}
+          />
+        ) : null}
+      </TouchableOpacity>
 
       {/* Modal for options — the shared FloatingSheet glass card (app
           modal rule: blurred dim backdrop + blurred glass outline, like the
@@ -308,8 +306,8 @@ const CustomDropdown = ({
       {cardInfo && (
         <ErrorComponent
           errorTitle={cardInfo}
-          // marginTop={-12}
-          marginBottom={8}
+          // the group's spacing continues under the info line
+          marginBottom={marginBottom ?? 8}
         />
       )}
       {error && (
@@ -327,11 +325,24 @@ const CustomDropdown = ({
 export default CustomDropdown;
 
 const styles = StyleSheet.create({
-  dropdownMainContainer: {
+  field: {
     width: "100%",
-    borderWidth: 1,
-    overflow: "hidden",
+    minHeight: 56,
+    borderRadius: 12,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
+  fieldColumn: {
+    flex: 1,
+    gap: 10,
+  },
+  valueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  shrink: { flexShrink: 1 },
   container: {
     alignItems: "center",
     justifyContent: "space-between",

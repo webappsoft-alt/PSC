@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import React, { memo, useRef, useEffect, useState, useCallback } from "react";
 import {
   View,
@@ -311,7 +312,7 @@ const ShortsItem = ({
 
       {isLoading && isCurrentVideo && (
         <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={COLORS.white} />
+          <PscSpinner size="large" color={COLORS.white} />
         </View>
       )}
     </View>

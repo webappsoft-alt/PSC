@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -274,7 +275,7 @@ const PinVerification = () => {
         />
 
         {busy ? (
-          <ActivityIndicator
+          <PscSpinner
             size="small"
             color={p.text}
             style={styles.below}

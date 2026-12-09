@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { pick, types } from "@react-native-documents/picker";
 import fonts from "../../../assets/fonts";
 import { Images } from "../../../assets/images";
 import CustomButton from "../../../components/CustomButton";
+import ScreenFooter from "../../../components/ScreenFooter";
 import CustomInput from "../../../components/CustomInput";
 import CustomInputTextOnly from "../../../components/CustomInputTextOnly";
 import CustomSwitch from "../../../components/CustomSwitch";
@@ -300,18 +302,15 @@ const CreateAudio = () => {
       footerBlur
       headerUnScrollable={() => <Header title="Create Audio Post" />}
       footerUnScrollable={() => (
-        <View
-          style={{
-            paddingHorizontal: 12,
-            marginBottom: 20,
-            paddingTop: 6,
-            gap: 8,
-          }}
-        >
+        // the shared footer box: Figma pad 12 / 12 / safe-area, so the
+        // button and the footer blur match every other screen
+        <ScreenFooter>
           <CustomButton
+            // Figma footer button: 48 tall, Medium 18
+            height={48}
             title="Publish"
             color={COLORS.primaryColor}
-            fontSize={16}
+            fontSize={18}
             fontFamily={fonts.medium}
             onPress={handleSubmit}
             loading={isSubmitting}
@@ -323,7 +322,7 @@ const CreateAudio = () => {
               audioUploading
             }
           />
-        </View>
+        </ScreenFooter>
       )}
     >
       <ScreenScrollView showsVerticalScrollIndicator={false}>
@@ -364,7 +363,7 @@ const CreateAudio = () => {
             <View style={styles.audioPickerInner}>
               {audioUploading ? (
                 <>
-                  <ActivityIndicator size="small" color={COLORS.white} />
+                  <PscSpinner size="small" color={COLORS.white} />
                   <CustomText
                     label="Uploading audio..."
                     fontSize={14}
@@ -464,7 +463,7 @@ const CreateAudio = () => {
               <View style={[styles.innerborder, { borderColor: colors.surfaceAlt }]}>
                 {imgLoading ? (
                   <View style={styles.uploadingIndicator}>
-                    <ActivityIndicator
+                    <PscSpinner
                       size="small"
                       color={COLORS.white}
                     />

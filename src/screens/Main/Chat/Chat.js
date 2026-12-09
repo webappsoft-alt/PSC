@@ -9,10 +9,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Reanimated, { LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
 import AccountSwitchSheet from "../../../components/AccountSwitchSheet";
 import CustomButton from "../../../components/CustomButton";
+import EmptyState from "../../../components/EmptyState";
 import CustomText from "../../../components/CustomText";
 import Icons from "../../../components/Icons";
 import SearchInput from "../../../components/SearchInput";
@@ -40,6 +42,10 @@ import {
 import StatusAvatar from "./molecules/StatusAvatar";
 import AnimatedListItem from "../../../utils/AnimatedListItem";
 import { useTheme } from "../../../contexts/ThemeContext";
+
+// the header search pops in / out and the rows ease (ChatFooter BAR_MS)
+const SEARCH_MS = 200;
+const searchLayout = LinearTransition.duration(SEARCH_MS);
 
 /**
  * Figma `Main-Chat` (Chat page 2352:5157; Groups 7913:2507; Circles 7913:2696)
@@ -267,62 +273,53 @@ const Chat = ({
   // bar + the floating "+" (56 + 16) on every page
   const bottomSpace = INBOX_BAR_CONTENT_HEIGHT + Math.max(insets.bottom, 16) + 16 + 72;
 
-  const EmptyState = () => {
+  const InboxEmpty = () => {
     let icon = "forum";
-    let title = "No chats yet";
+    let title = "No Chats Yet";
     let desc = "Start a conversation with your friends and matches.";
-    let action = { label: "Start a chat", onPress: newChat };
+    let action = { label: "Start A Chat", onPress: newChat };
     if (isSearching) {
       icon = "search";
-      title = "No results";
+      title = "No Results";
       desc = `Nothing matches “${search.trim()}”. Try another name.`;
-      action = { label: "Clear search", onPress: () => setSearch("") };
+      action = { label: "Clear Search", onPress: () => setSearch("") };
     } else if (business && chatData.length > 0) {
       icon = "work";
-      title = "No business chats";
+      title = "No Business Chats";
       desc = "Chats with Pro users, or ones you mark as business, show up here.";
-      action = { label: "Show all chats", onPress: () => setBusiness(false) };
+      action = { label: "Show All Chats", onPress: () => setBusiness(false) };
     } else if (onlineOnly && chatData.length > 0) {
       icon = "filter_list";
-      title = "Nobody online";
+      title = "Nobody Online";
       desc = "None of these chats are online right now.";
-      action = { label: "Show everyone", onPress: () => setOnlineOnly(false) };
+      action = { label: "Show Everyone", onPress: () => setOnlineOnly(false) };
     } else if (kind === "group") {
       icon = "groups";
-      title = "No groups yet";
+      title = "No Groups Yet";
       desc = "Create a private group and invite your friends, or wait for an invite.";
       action = onCreate ? { label: "Create a Group", onPress: onCreate } : null;
     } else if (kind === "circle") {
       icon = "campaign";
-      title = "No circles yet";
+      title = "No Circles Yet";
       desc = "Join a Circle to talk about a topic, or create your own.";
       action = { label: "Discover Circles", onPress: () => navigation.navigate("SearchCircles") };
     } else if (tab === "matches") {
       icon = "favorite";
-      title = "No matches yet";
+      title = "No Matches Yet";
       desc = "When you and someone like each other, they show up here.";
       action = {
-        label: "Find matches",
+        label: "Find Matches",
         onPress: () => navigation.navigate("TabStack", { screen: "Matching" }),
       };
     } else if (tab === "requests") {
       icon = "mark_chat_unread";
-      title = "No requests";
+      title = "No Requests";
       desc = "Messages from people you don't know yet show up here.";
       action = null;
     }
-    return (
-      <View style={styles.empty}>
-        <View style={[styles.emptyIcon, { backgroundColor: tint(0.04) }]}>
-          <Icons family="MaterialSymbolsRoundedFilled" name={icon} size={32} color={icon64} />
-        </View>
-        <CustomText label={title} fontSize={20} fontFamily={fonts.semiBold} letterSpacing={-0.5} color={colors.text} textAlign="center" marginTop={16} />
-        <CustomText label={desc} fontSize={14} color={icon64} textAlign="center" marginTop={4} />
-        {action && (
-          <CustomButton title={action.label} onPress={action.onPress} width={180} marginTop={24} />
-        )}
-      </View>
-    );
+    // the app's one empty-state component (80 icon · 32 BoldItalic title ·
+    // Medium subtitle · white CTA) — client, Dec 7: "Incorrect Empty State"
+    return <EmptyState icon={icon} title={title} subtitle={desc} action={action} />;
   };
 
   const HeaderButton = ({ name, onPress }) => (
@@ -409,7 +406,10 @@ const Chat = ({
         />
       }
       headerUnScrollable={() => (
-        <View style={styles.header}>
+        // the search field pops in under the title and the rows below ease
+        // down (same motion as the chat composer's bar — client, Dec 7/9:
+        // the search used to appear instantly)
+        <Reanimated.View layout={searchLayout} style={styles.header}>
           {/* ───────── Row 1: avatar ⌄ · Inbox · search / calendar / camera ───────── */}
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
@@ -475,20 +475,27 @@ const Chat = ({
             </View>
           </View>
 
-          {isSearchVisible && (
-            <SearchInput
-              placeholder="Search by name..."
-              value={search}
-              onChangeText={setSearch}
-              autoFocus
-              height={48}
-              marginBottom={0}
-              marginTop={0}
-            />
-          )}
+          {isSearchVisible ? (
+            <Reanimated.View
+              key="inboxSearch"
+              entering={ZoomIn.duration(SEARCH_MS).withInitialValues({ transform: [{ scale: 0.92 }] })}
+              exiting={ZoomOut.duration(SEARCH_MS - 40)}
+              layout={searchLayout}
+            >
+              <SearchInput
+                placeholder="Search by name..."
+                value={search}
+                onChangeText={setSearch}
+                autoFocus
+                height={48}
+                marginBottom={0}
+                marginTop={0}
+              />
+            </Reanimated.View>
+          ) : null}
 
           {/* ───────── Row 2: bag · Chats · Matches · Requests | filter ───────── */}
-          <View style={styles.chipsRow}>
+          <Reanimated.View layout={searchLayout} style={styles.chipsRow}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -527,8 +534,8 @@ const Chat = ({
                 color={onlineOnly ? (isDark ? COLORS.primaryColor : COLORS.white) : colors.text}
               />
             </TouchableOpacity>
-          </View>
-        </View>
+          </Reanimated.View>
+        </Reanimated.View>
       )}
       footerUnScrollable={() => (embedded ? null : <InboxBottomBar active="chat" />)}
       onScrollEdgeChange={onScrollEdgeChange}
@@ -541,13 +548,11 @@ const Chat = ({
             {meetingsLoading ? (
               [1, 2, 3, 4].map((k) => <ConversationBoxSkeleton key={k} />)
             ) : meetings.length === 0 ? (
-              <View style={styles.empty}>
-                <View style={[styles.emptyIcon, { backgroundColor: tint(0.04) }]}>
-                  <Icons family="MaterialSymbolsRoundedFilled" name="calendar_month" size={32} color={icon64} />
-                </View>
-                <CustomText label="No meetings yet" fontSize={20} fontFamily={fonts.semiBold} letterSpacing={-0.5} color={colors.text} textAlign="center" marginTop={16} />
-                <CustomText label="Schedule one from the calendar button inside any chat." fontSize={14} color={icon64} textAlign="center" marginTop={4} />
-              </View>
+              <EmptyState
+                icon="calendar_month"
+                title="No Meetings Yet"
+                subtitle="Schedule one from the calendar button inside any chat."
+              />
             ) : (
               (() => {
                 const groupsM = [];
@@ -589,7 +594,7 @@ const Chat = ({
             )}
             <ListLabel label={LIST_LABEL[listKey]} count={otherChats.length} />
             {groups.length === 0 && pinnedChats.length === 0 ? (
-              <EmptyState />
+              <InboxEmpty />
             ) : (
               groups.map((g, i) => (
                 <Fragment key={`${g.label}-${i}`}>

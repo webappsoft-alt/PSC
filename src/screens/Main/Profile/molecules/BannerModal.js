@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import { useRef, useState } from "react";
@@ -217,7 +218,7 @@ const BannerModal = ({ isVisible, onClose, user, onHidePress }) => {
                 { backgroundColor: colors.surface },
               ]}
             >
-              <ActivityIndicator color={colors.text} size="large" />
+              <PscSpinner color={colors.text} size="large" />
             </View>
           ) : coverImage ? (
             <TouchableOpacity

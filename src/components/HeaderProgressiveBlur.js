@@ -43,7 +43,11 @@ const BAND_STRIPS = 8;
 // The tab-bar nav container (TabStack) follows Figma Home-Feed 7981:4119
 // instead: one linear #121212 0% → 100% over its whole band (tintMode
 // "linear", fillAlpha 1).
-export const FOOTER_FILL_ALPHA = 0.64;
+// Figma screen footers (Job-Listing 8005:8778, Publish-A-Post "Frame 10"):
+// #121212 0 % → 100 % top → bottom over the 0 → 16 progressive blur, so the
+// button sits on an (almost) solid page colour. Client (Dec 3, Add A
+// Product): the footer was "not having enough opacity as Figma" (64 %).
+export const FOOTER_FILL_ALPHA = 1;
 
 /**
  * Header look (client, Nov 13 — Make It Animated "Instagram header"): instead
@@ -57,7 +61,11 @@ export const HEADER_BLUR_LOOK = "ramp";
 // "ramp": full blur and tint over the top RAMP_START of the header, then
 // both ease to 0 by its inner edge (+ the overhang band)
 const RAMP_START = 0.35;
-const RAMP_ALPHA = [0.64, 0.32, 0];
+// Figma "Header" (5744:5232, 7465:9621, 3339:2187 …): fill #121212
+// 100 % → 0 % top → bottom across the header, over the 16 → 0 progressive
+// blur. Client (Dec 3): the header tint was too weak (64 %) "compared to the
+// Figma" — the tint now follows the Figma gradient exactly.
+const RAMP_ALPHA = [1, 0];
 
 // ease-in curve (t²·(3−2t) shaped) for "linear" tints, inner edge → outer
 const EASED_TINT_LOCATIONS = [0, 0.2, 0.4, 0.6, 0.8, 1];
@@ -144,15 +152,21 @@ export const EdgeProgressiveBlur = memo(
         : [];
     const fadeStart = total > 0 ? body / total : 1;
     const tint = ramp
-      ? top
-        ? {
-            colors: RAMP_ALPHA.map((a) => `rgba(${rgb}, ${a})`),
-            locations: [0, fadeStart, 1],
-          }
-        : {
-            colors: [...RAMP_ALPHA].reverse().map((a) => `rgba(${rgb}, ${a})`),
-            locations: [0, 1 - fadeStart, 1],
-          }
+      ? // Figma: one straight gradient across the whole header
+        {
+          colors: (top ? RAMP_ALPHA : [...RAMP_ALPHA].reverse()).map(
+            (a) => `rgba(${rgb}, ${a})`,
+          ),
+          locations: [0, 1],
+        }
+      : tintMode === "plain"
+      ? // Figma screen footer: straight 0 → fillAlpha across the height
+        {
+          colors: top
+            ? [`rgba(${rgb}, ${fillAlpha})`, `rgba(${rgb}, 0)`]
+            : [`rgba(${rgb}, 0)`, `rgba(${rgb}, ${fillAlpha})`],
+          locations: [0, 1],
+        }
       : tintMode === "linear"
       ? // eased (ease-in from the inner edge), not a straight line: a linear
         // ramp starts with a visible slope at its inner edge
@@ -264,7 +278,15 @@ export default memo(HeaderProgressiveBlur);
 // from crisp to fully frosted in less than a heading's height, so large text
 // scrolling under a footer read as sliced (Event Detail, Nov 26)
 // 40: 64 made footers look far too tall (senior, Nov 26)
-export const FOOTER_EDGE_FADE = 40;
+// 24 (client, Dec 3: the band above the footer was "too big"): the footer
+// plus its band now spans ~the Figma 112pt footer frame
+export const FOOTER_EDGE_FADE = 24;
+// Figma screen footer ("Frame 10": pad 12 / 12 / 34 / 12 + 48 button = 94).
+// The footer blur is never shorter than this, whatever padding a screen's
+// own footer content uses, so every button footer in the app gets the same
+// blur height and strength (client, Dec 4: Add A Product's footer blur was
+// taller than Publish A Post's).
+export const FOOTER_STANDARD_HEIGHT = 94;
 
 export const FooterProgressiveBlur = memo(
   ({ style, color, visible, fillAlpha, fade, overhang, tintMode }) => (
@@ -275,7 +297,8 @@ export const FooterProgressiveBlur = memo(
       fillAlpha={fillAlpha ?? FOOTER_FILL_ALPHA}
       fade={fade ?? FOOTER_EDGE_FADE}
       overhang={overhang ?? fade ?? FOOTER_EDGE_FADE}
-      tintMode={tintMode}
+      // Figma footers: a straight #121212 0 → 100 % gradient
+      tintMode={tintMode ?? "plain"}
       style={style}
     />
   ),

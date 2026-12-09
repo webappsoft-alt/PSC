@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import {
   StyleSheet,
   TouchableOpacity,
@@ -183,7 +184,7 @@ const RightBottomOverlay = ({
       >
         <BlurView blurType="light" blurAmount={16} style={styles.blurStyle} />
         {isReposting ? (
-          <ActivityIndicator size="small" color={COLORS.white} />
+          <PscSpinner size="small" color={COLORS.white} />
         ) : (
           <Icons
             name="repeat"

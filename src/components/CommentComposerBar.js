@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { ActivityIndicator, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 import LottieView from "lottie-react-native";
 
@@ -80,7 +81,7 @@ const CommentComposerBar = ({
               </TouchableOpacity>
             </View>
           ) : isUploadingImage ? (
-            <ActivityIndicator size="small" color={colors.text} />
+            <PscSpinner size="small" color={colors.text} />
           ) : (
             <View style={styles.icons}>
               <TouchableOpacity onPress={onPickImage} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} accessibilityLabel="Add a GIF">
@@ -96,7 +97,7 @@ const CommentComposerBar = ({
           (isSubmitting ? (
             <View style={styles.sendBusy}>
               <GlassSurface fill="rgba(255, 255, 255, 0.16)" />
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <PscSpinner size="small" color="#FFFFFF" />
             </View>
           ) : (
             <GlassBackButton

@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useNavigation } from "@react-navigation/native";
@@ -1323,7 +1324,7 @@ const GooglePlaces = ({
               </View>
             </View>
             {isLoadingCurrentLocation ? (
-              <ActivityIndicator size="small" color={COLORS.subtitle} />
+              <PscSpinner size="small" color={COLORS.subtitle} />
             ) : (
               <CustomText
                 label={currentUserLocation ? "Currently here" : "Get location"}

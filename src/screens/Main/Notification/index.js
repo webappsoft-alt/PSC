@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused } from "@react-navigation/native";
 import moment from "moment";
 import { useEffect, useMemo, useState } from "react";
@@ -251,7 +252,7 @@ const Notification = ({ navigation }) => {
           )}
           {isMoreLoading && (
             <View style={{ paddingVertical: 20 }}>
-              <ActivityIndicator size="small" color={COLORS.buttonColor} />
+              <PscSpinner size="small" color={COLORS.buttonColor} />
             </View>
           )}
           <View style={{ height: 24 }} />

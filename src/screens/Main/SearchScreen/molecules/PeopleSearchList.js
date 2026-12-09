@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -560,7 +561,7 @@ const PeopleSearchList = ({ query, tagQuery, topic, onTopic, isActive }) => {
       }
       ListFooterComponent={
         loading && items.length && !stale ? (
-          <ActivityIndicator color={W64} style={styles.footer} />
+          <PscSpinner color={W64} style={styles.footer} />
         ) : (
           <View style={styles.footer} />
         )

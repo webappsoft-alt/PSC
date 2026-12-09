@@ -1,3 +1,4 @@
+import PscSpinner from "../components/PscSpinner";
 import ViewerStreamScreen from "./ViewerStreamScreen";
 import { useLocalSearchParams } from "expo-router";
 import React from "react";
@@ -39,7 +40,7 @@ export default function ViewStreamRoute() {
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator color="#EE1045" size="large" />
+        <PscSpinner color="#EE1045" size="large" />
       </View>
     );
   }

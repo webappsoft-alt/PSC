@@ -1,3 +1,4 @@
+import PscSpinner from "../components/PscSpinner";
 import { LiveStreamingView as LiveStreamingComponent } from "@/components/LiveStreamingView";
 import { useCreateCamera } from "@/contexts/CreateCameraContext";
 import { router, useLocalSearchParams } from "expo-router";
@@ -44,7 +45,7 @@ export default function LiveStreamingRoute() {
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator color="#EE1045" size="large" />
+        <PscSpinner color="#EE1045" size="large" />
       </View>
     );
   }

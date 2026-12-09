@@ -220,8 +220,8 @@ const OnlineFriends = ({ embedded = false }) => {
           style={[
             styles.header,
             {
-              // Figma: 4pt #181818 strip between the header and the list
-              borderBottomColor: isDark ? "#181818" : colors.surfaceAlt,
+              // client (Dec 7): the gap between the header and the list is 1px
+              borderBottomColor: isDark ? "#262626" : colors.surfaceAlt,
             },
           ]}
         >
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     paddingTop: 8, // Figma 52 − 44pt status bar
     paddingHorizontal: 12,
     paddingBottom: 8,
-    borderBottomWidth: 4,
+    borderBottomWidth: 1,
   },
   headerRow: {
     flexDirection: "row",

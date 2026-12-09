@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
@@ -118,7 +119,7 @@ const DeactivateAccount = () => {
         <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : 12 }]}>
           <TouchableOpacity activeOpacity={0.8} onPress={handleDeactivate} disabled={loading} style={styles.deleteBtn}>
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <PscSpinner color="#FFFFFF" />
             ) : (
               <>
                 <Icons family={MSF} name="delete" size={24} color="#FFFFFF" />

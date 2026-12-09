@@ -13,13 +13,13 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../assets/fonts";
-import { Images } from "../assets/images";
 import { COLORS } from "../utils/COLORS";
 import CustomText from "./CustomText";
-import Blur from "./Blur";
+import { BlurView } from "@react-native-community/blur";
 import Icons from "./Icons";
 import { registerToastHost } from "../utils/ToastMessage";
 
@@ -27,9 +27,10 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 // Stacked alerts (client: "up to 3 alerts" like the 21st.dev Geist toast,
 // and "not show all over the screen and not block clicking outside"):
-// · at most 3 alive; the newest is in front, older ones peek out behind it
-//   (each 10pt lower, 5 % smaller, content hidden) — tap the stack to fan
-//   it out, it folds back after a few seconds
+// · at most 3 alive; the newest is in front at the alert position, older
+//   ones peek out ABOVE it (each 10pt higher, 5 % smaller, content hidden,
+//   same blurred glass — client, Dec 7) — tap the stack to fan it out, it
+//   folds back after a few seconds
 // · the same message again refreshes the one shown instead of adding a
 //   copy (a failed feed load used to drop a "Network error" per request)
 // · only the pills take touches; the rows around them pass taps through
@@ -84,7 +85,7 @@ const GlobalToast = forwardRef((props, ref) => {
         const depth = n - 1 - i; // 0 = newest, in front
         let offset = 0;
         if (expanded) for (let k = n - 1; k > i; k--) offset += (heights.current[toasts[k].id] || 36) + GAP;
-        else offset = depth * PEEK;
+        else offset = -depth * PEEK;
         return (
           <ToastItem
             key={toast.id}
@@ -118,12 +119,11 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
   const translateY = useSharedValue(-150);
   const drag = useSharedValue(0);
   const scale = useSharedValue(1);
-  const fade = useSharedValue(1);
   const content = useSharedValue(1);
   const hideTimeout = useRef(null);
   // one line = pill; when a message wraps, a pill becomes a blob, so use a card
   const [multiline, setMultiline] = useState(false);
-  const radius = multiline ? 18 : 96;
+  const radius = multiline ? 18 : 100;
 
   const hide = useCallback(() => {
     translateY.value = withSpring(-150, SPRING);
@@ -148,9 +148,10 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
     translateY.value = withSpring(base + offset, SPRING);
     const behind = !expanded && depth > 0;
     scale.value = withSpring(behind ? 1 - 0.05 * depth : 1, SPRING);
-    fade.value = withSpring(behind ? 1 - 0.15 * depth : 1, SPRING);
-    content.value = withSpring(behind ? 0 : 1, SPRING);
-  }, [base, offset, depth, expanded, translateY, scale, fade, content]);
+    // no opacity on the pill itself: any opacity below 1 on a blur's
+    // ancestor turns the iOS blur off (the alert behind went flat grey)
+    content.value = withTiming(behind ? 0 : 1, { duration: 180 });
+  }, [base, offset, depth, expanded, translateY, scale, content]);
 
   const panGesture = Gesture.Pan()
     .onBegin(() => {
@@ -174,7 +175,6 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
   const gesture = Gesture.Exclusive(panGesture, tap);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: fade.value,
     transform: [{ translateY: translateY.value + drag.value }, { scale: scale.value }],
   }));
   const contentStyle = useAnimatedStyle(() => ({ opacity: content.value }));
@@ -193,7 +193,7 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
             onHeight(Math.round(h));
           }}
         >
-          <Blur borderRadius={radius} style={{ position: "absolute" }} />
+          <AlertPillBackground />
           <Animated.View style={[styles.textContainer, contentStyle]}>
             <View style={styles.icon}>
               <View style={styles.iconDot} />
@@ -210,8 +210,7 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
             </View>
             <CustomText
               label={toast.message}
-              fontSize={13}
-              letterSpacing={-0.2}
+              fontSize={14}
               fontFamily={fonts.medium}
               color={COLORS.white}
               // client: alerts are never two-liners — one line; server-side
@@ -225,6 +224,36 @@ const ToastItem = ({ toast, depth, offset, expanded, onPress, onHeight, onHide }
       </GestureDetector>
     </Animated.View>
   );
+};
+
+/**
+ * The alert glass (Figma Successful-Alert: white 16 % + background blur 32 —
+ * same recipe as the New-posts pill; the iOS material already lightens the
+ * blur, so 3 % white lands on Figma's colour). Every alert-style pill uses
+ * this (toasts, the chat "Message deleted · Undo" pill).
+ */
+export const AlertPillBackground = () => (
+  <>
+    <BlurView
+      style={StyleSheet.absoluteFill}
+      blurType="ultraThinMaterialDark"
+      blurAmount={16}
+      reducedTransparencyFallbackColor="rgba(255, 255, 255, 0.16)"
+    />
+    <View pointerEvents="none" style={styles.tint} />
+  </>
+);
+
+/** Figma alert pill box: hug × 32, r100, padding 8/12/8/8, gap 4. */
+export const ALERT_PILL_STYLE = {
+  height: 32,
+  borderRadius: 100,
+  overflow: "hidden",
+  flexDirection: "row",
+  alignItems: "center",
+  paddingLeft: 8,
+  paddingRight: 12,
+  gap: 4,
 };
 
 export default GlobalToast;
@@ -248,34 +277,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Figma Successful-Alert (7981:4109): hug × 32, r100, pad 8/12/8/8, gap 4
   cardInner: {
     maxWidth: SCREEN_WIDTH - 40,
-    minWidth: 100,
-    backgroundColor: COLORS.white16,
-    borderRadius: 12,
+    // fixed 32 (8 + 16 + 8): CustomText's 1.4 line box would grow it
+    height: 32,
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: 8,
     paddingRight: 12,
-    paddingVertical: 8,
-    borderRadius: 96,
-    gap: 4,
+    borderRadius: 100,
     overflow: "hidden",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 10,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
+  },
+  tint: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
   },
   textContainer: {
     flexDirection: "row",
-    gap: 6,
+    gap: 4,
     justifyContent: "center",
     alignItems: "center",
     flexShrink: 1,

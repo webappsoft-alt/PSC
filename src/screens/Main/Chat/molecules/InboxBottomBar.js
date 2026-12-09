@@ -100,6 +100,12 @@ const InboxBottomBar = ({ active = "chat", progress, onSelect, blurVisible }) =>
         <FooterProgressiveBlur
           color={colors.background}
           visible={blurVisible}
+          // nav bar, not a screen footer: keeps the nav look (frosted band,
+          // 64 % tint, 40pt ramp) when screen footers moved to the Figma
+          // 0 → 100 % gradient
+          fillAlpha={0.64}
+          tintMode="band"
+          fade={40}
         />
       ) : null}
       <Glass>

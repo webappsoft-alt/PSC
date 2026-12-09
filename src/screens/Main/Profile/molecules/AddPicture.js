@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -224,7 +225,7 @@ const AddPicture = () => {
                     </TouchableOpacity>
                   </>
                 ) : isUploading ? (
-                  <ActivityIndicator size="large" color={COLORS.btnColor} />
+                  <PscSpinner size="large" color={COLORS.btnColor} />
                 ) : (
                   <ImageFast
                     source={Images.plus48}

@@ -12,11 +12,13 @@ import {
   Dimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Reanimated, { LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
 import ImageFast from "../../../../components/ImageFast";
+import { ALERT_PILL_STYLE, AlertPillBackground } from "../../../../components/GlobalToast";
 import MetalButton from "../../../../components/MetalButton";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import AudioRecorder from "./AudioRecorder";
@@ -59,6 +61,10 @@ const ChatFooter = ({
   onCancelEdit,
   recipientName,
   otherUserTyping,
+  // "Message deleted · Undo" pill (client, Dec 7): shown in the typing
+  // chip's row, centred, one tap on Undo restores the message
+  undoNotice,
+  onUndo,
   typingName,
   typingColor, // dot of the typing chip (the person's colour)
   onCameraPress,
@@ -168,6 +174,21 @@ const ChatFooter = ({
   // glass 40 circle: Figma Input frames (fill #121212 20%, GLASS, icon 20
   // @64% idle → white while pressed)
   // photo_camera / mic: Symbols OUTLINE (matched to the Figma vectors)
+  // idle ↔ typing ↔ recording: the buttons beside the field pop in / out and
+  // the field eases to its new width (client, Dec 7: the input's transform
+  // was instant)
+  const BAR_MS = 200;
+  const barLayout = LinearTransition.duration(BAR_MS);
+  const pop = (key, node) => (
+    <Reanimated.View
+      key={key}
+      entering={ZoomIn.duration(BAR_MS).withInitialValues({ transform: [{ scale: 0.6 }] })}
+      exiting={ZoomOut.duration(BAR_MS - 40)}
+      layout={barLayout}
+    >
+      {node}
+    </Reanimated.View>
+  );
   const circle = (icon, onPress, label) => (
     <GlassBackButton
       onPress={onPress}
@@ -268,7 +289,19 @@ const ChatFooter = ({
               accessibilityLabel="Scroll to the latest message"
             />
           </Animated.View>
-          <View pointerEvents="none" style={styles.typingRow}>
+          {undoNotice ? (
+            <View pointerEvents="box-none" style={[styles.typingRow, styles.undoRow]}>
+              <View style={ALERT_PILL_STYLE}>
+                <AlertPillBackground />
+                <Icons family="MaterialSymbolsRoundedFilled" name="delete" size={16} color="rgba(255, 255, 255, 0.64)" />
+                <CustomText label={undoNotice} fontSize={14} fontFamily={fonts.medium} color="#FFFFFF" numberOfLines={1} />
+                <TouchableOpacity onPress={onUndo} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} activeOpacity={0.6} style={styles.undoBtn}>
+                  <CustomText label="Undo" fontSize={14} fontFamily={fonts.semiBold} color="#A19375" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+          <View pointerEvents="none" style={[styles.typingRow, undoNotice && styles.hidden]}>
             {otherUserTyping ? (
               <View style={styles.typingChip}>
                 <BlurView
@@ -404,7 +437,7 @@ const ChatFooter = ({
         {/* one field for idle / typing: the TextInput is never re-mounted, so
             it keeps focus and every keystroke while the bar changes around it
             (hidden, not removed, while recording) */}
-        <View style={[styles.field, { height: fieldH }, hasText ? styles.fieldTyping : styles.fieldIdle, state === "recording" && styles.hidden]}>
+        <Reanimated.View layout={barLayout} style={[styles.field, { height: fieldH }, hasText ? styles.fieldTyping : styles.fieldIdle, state === "recording" && styles.hidden]}>
           {/* r20: a pill at one line (40 tall), a rounded box once it grows
               — a pill radius cut into the text corners (client, WhatsApp) */}
           <GlassSurface fill={FIELD_FILL} width={fieldW} height={fieldH} borderRadius={FIELD_RADIUS} />
@@ -467,31 +500,40 @@ const ChatFooter = ({
                 );
               })
             : null}
-        </View>
+        </Reanimated.View>
 
-        {state === "idle" && !!recentMedia?.uri ? (
-          // Viral: a photo added to the gallery in the last 10 minutes shows
-          // up here — one tap opens it in the sharing preview
-          <TouchableOpacity activeOpacity={0.8} onPress={onRecentMediaPress} style={styles.recent} accessibilityLabel="Send your latest photo">
-            <GlassSurface fill={FIELD_FILL} />
-            <View style={styles.recentPhoto}>
-              <ImageFast source={{ uri: recentMedia.uri }} style={styles.recentImage} removeLoading />
-              <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.recentStroke]} />
-            </View>
-          </TouchableOpacity>
-        ) : null}
-        {state === "idle" && !recentMedia?.uri ? circle("photo_camera", onCameraPress, "Camera") : null}
-        {state === "idle" ? circle("mic", () => setIsRecording(true), "Record a voice message") : null}
-        {state === "recording" ? (
-          <MetalButton size={SIZE} onPress={() => audioRecorderRef.current?.stopAndSend?.()} accessibilityLabel="Send voice message">
-            <Icons family="MaterialSymbolsRounded" name="arrow_upward" size={22} color="#FFFFFF" />
-          </MetalButton>
-        ) : null}
-        {state === "typing" ? (
-          <MetalButton size={SIZE} onPress={sendMessage} disabled={editUnchanged}>
-            <Icons family="MaterialSymbolsRounded" name="arrow_forward" size={22} color="#FFFFFF" />
-          </MetalButton>
-        ) : null}
+        {state === "idle" && !!recentMedia?.uri
+          ? pop(
+              "recent",
+              // Viral: a photo added to the gallery in the last 10 minutes shows
+              // up here — one tap opens it in the sharing preview
+              <TouchableOpacity activeOpacity={0.8} onPress={onRecentMediaPress} style={styles.recent} accessibilityLabel="Send your latest photo">
+                <GlassSurface fill={FIELD_FILL} />
+                <View style={styles.recentPhoto}>
+                  <ImageFast source={{ uri: recentMedia.uri }} style={styles.recentImage} removeLoading />
+                  <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.recentStroke]} />
+                </View>
+              </TouchableOpacity>,
+            )
+          : null}
+        {state === "idle" && !recentMedia?.uri ? pop("camera", circle("photo_camera", onCameraPress, "Camera")) : null}
+        {state === "idle" ? pop("mic", circle("mic", () => setIsRecording(true), "Record a voice message")) : null}
+        {state === "recording"
+          ? pop(
+              "sendVoice",
+              <MetalButton size={SIZE} onPress={() => audioRecorderRef.current?.stopAndSend?.()} accessibilityLabel="Send voice message">
+                <Icons family="MaterialSymbolsRounded" name="arrow_upward" size={22} color="#FFFFFF" />
+              </MetalButton>,
+            )
+          : null}
+        {state === "typing"
+          ? pop(
+              "send",
+              <MetalButton size={SIZE} onPress={sendMessage} disabled={editUnchanged}>
+                <Icons family="MaterialSymbolsRounded" name="arrow_forward" size={22} color="#FFFFFF" />
+              </MetalButton>,
+            )
+          : null}
       </Animated.View>
     </View>
   );
@@ -520,6 +562,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     alignItems: "flex-end",
   },
+  // centred in the typing chip's place, over it while shown
+  // (32 alert vs the 24 chip: same centre line, 16 + 12 − 16 = 12 below)
+  undoRow: { position: "absolute", left: 0, right: 0, bottom: 12, height: 32, marginBottom: 0, alignItems: "center", zIndex: 2 },
+  undoBtn: { marginLeft: 4 },
+  hidden: { opacity: 0 },
   typingRow: {
     height: 24,
     marginBottom: 16,

@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -316,7 +317,7 @@ const AudioPlayer = ({
       <View style={[styles.pill, { backgroundColor: pillBg }]}>
         <TouchableOpacity onPress={togglePlayPause} disabled={isPending || isLoading || !audioUri} hitSlop={8} style={styles.play}>
           {isPending || isLoading ? (
-            <ActivityIndicator size="small" color={fg} />
+            <PscSpinner size="small" color={fg} />
           ) : (
             <Icons family="MaterialSymbolsRoundedFilled" name={isPlaying ? "pause" : "play_arrow"} size={24} color={fg} />
           )}

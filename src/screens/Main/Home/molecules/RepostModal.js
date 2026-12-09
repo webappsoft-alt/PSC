@@ -84,11 +84,15 @@ const RepostModal = ({
     }
   };
 
+  // client (Dec 7): Respond opens an empty composer with the author
+  // @mentioned in the text (removable with backspace) and the original
+  // attached as a quote — it no longer copies the post's caption / media
   const handleRespondAction = () => {
     onClose();
     navigation.navigate("CreatePost", {
-      postData: item,
       parentPostId: item?._id,
+      respondTo: item,
+      ...(item?.author?._id ? { mentionUser: item.author } : null),
     });
   };
 

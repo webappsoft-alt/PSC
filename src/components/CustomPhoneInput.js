@@ -1,3 +1,4 @@
+import PscSpinner from "./PscSpinner";
 import { BlurView } from "@react-native-community/blur";
 import { useEffect, useRef, useState } from "react";
 import {ActivityIndicator,
@@ -262,7 +263,7 @@ const CustomPhoneInput = ({
 
     return (
       <View style={styles.loadingFooter}>
-        <ActivityIndicator size="small" color={COLORS.primaryColor} />
+        <PscSpinner size="small" color={COLORS.primaryColor} />
       </View>
     );
   };

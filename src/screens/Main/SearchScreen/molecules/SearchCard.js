@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useNavigation } from "@react-navigation/native";
 import {
   ActivityIndicator,
@@ -176,7 +177,7 @@ const SearchCard = ({
             {isRequestsTab ? (
               <>
                 {isRejecting ? (
-                  <ActivityIndicator size="small" color={COLORS.buttonColor} />
+                  <PscSpinner size="small" color={COLORS.buttonColor} />
                 ) : (
                   <ImageFast
                     removeLoading
@@ -186,7 +187,7 @@ const SearchCard = ({
                   />
                 )}
                 {isAccepting ? (
-                  <ActivityIndicator size="small" color={COLORS.buttonColor} />
+                  <PscSpinner size="small" color={COLORS.buttonColor} />
                 ) : (
                   <ImageFast
                     removeLoading

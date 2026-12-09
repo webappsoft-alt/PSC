@@ -12,6 +12,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import {
@@ -32,6 +33,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import HeaderProgressiveBlur, {
   FooterProgressiveBlur,
+  FOOTER_EDGE_FADE,
+  FOOTER_STANDARD_HEIGHT,
 } from "./HeaderProgressiveBlur";
 import useScrollEdgeBlur from "../hooks/useScrollEdgeBlur";
 import ImageFast from "./ImageFast";
@@ -39,6 +42,7 @@ import ImageFast from "./ImageFast";
 import { Images } from "../assets/images";
 import { useTheme } from "../contexts/ThemeContext";
 import GlassBackButton from "./GlassBackButton";
+import { PullRefreshSlot, callOnScroll, usePscPullRefresh } from "./PullRefreshIndicator";
 
 const { width, height } = Dimensions.get("window");
 
@@ -86,18 +90,65 @@ export const useScreenScrollProps = () => useContext(ScreenScrollPropsContext);
  * header / footer then blur only while content sits under them. The
  * component's own onScroll / onLayout / onContentSizeChange keep working.
  */
-export const withScreenScroll = (Component) => {
+export const withScreenScroll = (Component, AnimatedComponent) => {
   const Wrapped = forwardRef((props, ref) => {
     const scrollProps = useContext(ScreenScrollPropsContext);
-    return <Component ref={ref} {...scrollProps(props)} />;
+    const headerInset = useContext(ScreenHeaderInsetContext);
+    // iOS: a <RefreshControl refreshing onRefresh /> on a list under a
+    // floating header becomes the PSC pull-to-refresh (same as the
+    // ScreenWrapper scroll view): native scroll value, traced loader in the
+    // gap above the first item, 56pt pull / hold
+    const rc = isValidElement(props.refreshControl) ? props.refreshControl.props : null;
+    const pull = usePscPullRefresh({
+      refreshing: !!rc?.refreshing,
+      onRefresh: rc?.onRefresh,
+      enabled: !!AnimatedComponent && !!rc && headerInset > 0 && !(props.onScroll && props.onScroll.__isNative),
+    });
+    const setScroller = pull.setScroller;
+    const mergedRef = useCallback(
+      (r) => {
+        setScroller(r);
+        if (typeof ref === "function") ref(r);
+        else if (ref) ref.current = r;
+      },
+      [ref, setScroller],
+    );
+    if (!pull.active) return <Component ref={ref} {...scrollProps(props)} />;
+    const ownEndDrag = props.onScrollEndDrag;
+    const ownBeginDrag = props.onScrollBeginDrag;
+    const sp = scrollProps({
+      ...props,
+      onScroll: (e) => callOnScroll(props.onScroll, e),
+      onScrollBeginDrag: (e) => {
+        pull.onBeginDrag();
+        ownBeginDrag?.(e);
+      },
+      onScrollEndDrag: (e) => {
+        pull.onEndDrag(e);
+        ownEndDrag?.(e);
+      },
+    });
+    pull.listener.current = sp.onScroll;
+    return (
+      <>
+        <AnimatedComponent
+          ref={mergedRef}
+          {...sp}
+          {...pull.insetProps}
+          onScroll={pull.onScroll}
+          refreshControl={undefined}
+        />
+        <PullRefreshSlot pull={pull} top={headerInset} />
+      </>
+    );
   });
   Wrapped.displayName = `ScreenScroll(${
     Component.displayName || Component.name || "Scrollable"
   })`;
   return Wrapped;
 };
-export const ScreenFlatList = withScreenScroll(FlatList);
-export const ScreenScrollView = withScreenScroll(ScrollView);
+export const ScreenFlatList = withScreenScroll(FlatList, Animated.FlatList);
+export const ScreenScrollView = withScreenScroll(ScrollView, Animated.ScrollView);
 
 /** Empty box as tall as the floating footer — last item of a list. */
 export const ScreenFooterSpacer = ({ extra = 0 }) => {
@@ -195,6 +246,9 @@ const ScreenWrapper = ({
   headerBlur,
   // header colour when it differs from the page background
   headerBlurColor,
+  // footer blur tint when it differs from the page background (defaults to
+  // the header colour, then the page)
+  footerBlurColor,
   // floating footer with the progressive blur; defaults on for
   // `scrollEnabled` screens (own-list screens add <ScreenFooterSpacer />)
   footerBlur,
@@ -239,6 +293,28 @@ const ScreenWrapper = ({
   // it never jumps down under the header
   const contentHidden = blurHeader && headerHeight == null;
   const resolvedBackgroundColor = backgroundColor || colors.background;
+
+  // iOS: PSC's own pull-to-refresh (Figma Refresh-section, 56pt pull, the
+  // traced PSC loader) instead of UIRefreshControl, for every floating-header
+  // screen that passes a <RefreshControl refreshing onRefresh />
+  const rcProps = isValidElement(refreshControl) ? refreshControl.props : null;
+  const pull = usePscPullRefresh({
+    refreshing: !!rcProps?.refreshing,
+    onRefresh: rcProps?.onRefresh,
+    // a screen handing in a NATIVE Animated.event can't be chained: it keeps
+    // the system control
+    enabled: scrollEnabled && blurHeader && !!rcProps && !(onScroll && onScroll.__isNative),
+  });
+  const pullActive = pull.active;
+  const setScroller = pull.setScroller;
+  const scrollViewRef = useCallback(
+    (r) => {
+      setScroller(r);
+      if (typeof scrollRef === "function") scrollRef(r);
+      else if (scrollRef) scrollRef.current = r;
+    },
+    [scrollRef, setScroller],
+  );
   const resolvedStatusBarColor = statusBarColor || colors.statusBarColor;
   const resolvedBarStyle = barStyle || colors.statusBarStyle;
 
@@ -322,12 +398,17 @@ const ScreenWrapper = ({
 
           {scrollEnabled ? (
             <AnimatedKeyboardAwareScrollView
-              ref={scrollRef}
+              ref={scrollViewRef}
               nestedScrollEnabled={nestedScrollEnabled}
+              // own pull-to-refresh: the 56pt hold (only while held, so the
+              // keyboard-aware bottom inset is left alone otherwise)
+              {...pull.insetProps}
               refreshControl={
-                // the pull-to-refresh spinner appears below the floating
-                // header, not hidden under it
-                blurHeader &&
+                pullActive
+                  ? undefined
+                  : // the pull-to-refresh spinner appears below the floating
+                    // header, not hidden under it
+                    blurHeader &&
                 isValidElement(refreshControl) &&
                 refreshControl.props?.progressViewOffset == null
                   ? cloneElement(refreshControl, {
@@ -335,7 +416,19 @@ const ScreenWrapper = ({
                     })
                   : refreshControl
               }
-              {...edge.scrollProps({ onScroll, scrollEventThrottle })}
+              {...(() => {
+                if (!pullActive) return edge.scrollProps({ onScroll, scrollEventThrottle });
+                // native scroll value for the loader; the screen's own
+                // handler + the header/footer blur run as its JS listener
+                const sp = edge.scrollProps({
+                  onScroll: (e) => callOnScroll(onScroll, e),
+                  scrollEventThrottle,
+                  onScrollBeginDrag: pull.onBeginDrag,
+                  onScrollEndDrag: pull.onEndDrag,
+                });
+                pull.listener.current = sp.onScroll;
+                return { ...sp, onScroll: pull.onScroll };
+              })()}
               stickyHeaderIndices={stickyHeaderIndices}
               StickyHeaderComponent={
                 blurHeader && stickyHeaderIndices?.length
@@ -379,6 +472,9 @@ const ScreenWrapper = ({
               {children}
             </View>
           )}
+          {pullActive ? (
+            <PullRefreshSlot pull={pull} top={headerInset} color={colors.text || "#FFFFFF"} />
+          ) : null}
           {/* Floating footer with the progressive blur behind it */}
           {blurFooter ? (
             <View
@@ -393,7 +489,14 @@ const ScreenWrapper = ({
               }}
             >
               <FooterProgressiveBlur
-                color={resolvedBackgroundColor}
+                color={footerBlurColor || headerBlurColor || resolvedBackgroundColor}
+                // one blur height for every screen: the band (24) plus the
+                // Figma footer height, extended over the content when a
+                // screen's footer box is shorter than the standard one
+                overhang={
+                  FOOTER_EDGE_FADE +
+                  Math.max(0, FOOTER_STANDARD_HEIGHT - footerHeight)
+                }
                 visible={edge.footerVisible}
               />
               {footerElement}

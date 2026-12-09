@@ -341,7 +341,10 @@ const UserProfile = ({ route }) => {
       const response = await get(`${endpoint}?${queryParams}`);
 
       if (response?.data?.success) {
-        let resultData = response.data.data;
+        // always a list: an object answer (e.g. { posts }) rendered nothing —
+        // not even the empty state
+        const raw = response.data.data;
+        let resultData = Array.isArray(raw) ? raw : Array.isArray(raw?.posts) ? raw.posts : [];
         if (tabKey === "Media") {
           // Transform media response for MediaGrid
           resultData = resultData.map((item, index) => ({
@@ -614,7 +617,7 @@ const UserProfile = ({ route }) => {
 
           return withSort(
             <FlatList
-              data={data}
+              data={Array.isArray(data) ? data : []}
               renderItem={renderItem}
               keyExtractor={(item, i) => String(item?._id ?? item?.id ?? i)}
               scrollEnabled={false}

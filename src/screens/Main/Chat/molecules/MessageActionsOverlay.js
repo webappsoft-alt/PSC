@@ -110,7 +110,8 @@ const MessageActionsOverlay = ({ target, onClose, onEdit, onDelete, renderMessag
     closing.current = false;
     progress.setValue(0);
     pop.setValue(1);
-    ReactNativeHapticFeedback.trigger("impactLight", {
+    // WhatsApp-strength hold haptic (client, Dec 7: "ours is too weak")
+    ReactNativeHapticFeedback.trigger("impactHeavy", {
       enableVibrateFallback: false,
       ignoreAndroidSystemSettings: false,
     });

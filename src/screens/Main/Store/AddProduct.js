@@ -1,7 +1,7 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import moment from "moment";
-import { useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import DatePicker from "react-native-date-picker";
 import FastImage from "react-native-fast-image";
 import { openPicker } from "react-native-image-crop-picker";
@@ -30,10 +30,14 @@ import {
   WHITE_8,
   X,
 } from "../Career/molecules/CareerUI";
-import JobOptionSheet from "../Jobs/molecules/JobOptionSheet";
 import { STORE_CURRENCIES, storeCurrency } from "./molecules/StoreUI";
 
 const MAX_CHARS = 37;
+
+// Client (Dec 3): product names and brands take a capital first letter on
+// every word ("Bbb dd" → "Bbb Dd"). Only the first letter is raised — the
+// rest is kept as typed, so "iPhone" style brands and acronyms survive.
+export const titleCaseWords = (t = "") => t.replace(/(^|\s)(\S)/g, (m, sp, ch) => sp + ch.toUpperCase());
 
 /** Figma field group: TextFieldBox (56, value ls 0) + 6 + "Maximum characters n/37" helper */
 const CharField = ({ label, value, onChangeText, keyboardType, autoCapitalize }) => (
@@ -79,6 +83,8 @@ const DateBox = ({ label, icon, value, onPress }) => (
  */
 const AddProduct = () => {
   const navigation = useNavigation();
+  const route = useRoute();
+  const pickedCurrency = route.params?.pickedCurrency;
 
   const [image, setImage] = useState(null); // picked file from the cropper
   const [name, setName] = useState("");
@@ -90,10 +96,13 @@ const AddProduct = () => {
   const [published, setPublished] = useState(true);
   const [notProhibited, setNotProhibited] = useState(false);
   const [tosAccepted, setTosAccepted] = useState(false);
-  const [currencySheet, setCurrencySheet] = useState(false);
-  const [sheetValue, setSheetValue] = useState(null);
   const [pickerFor, setPickerFor] = useState(null); // "date" | "time"
   const [saving, setSaving] = useState(false);
+
+  // back from the full-screen currency list
+  useEffect(() => {
+    if (pickedCurrency) setCurrency(pickedCurrency);
+  }, [pickedCurrency]);
 
   const symbol = storeCurrency(currency).symbol;
   const priceNumber = Number(price);
@@ -140,8 +149,8 @@ const AddProduct = () => {
         return;
       }
       const res = await post("store/products", {
-        name: name.trim(),
-        brand: brand.trim(),
+        name: titleCaseWords(name.trim()),
+        brand: titleCaseWords(brand.trim()),
         url: url.trim(),
         currency,
         price: priceNumber,
@@ -169,11 +178,15 @@ const AddProduct = () => {
       <ScreenWrapper
         scrollEnabled
         paddingHorizontal={0.1}
-        backgroundColor="#262626"
+        // page = Figma Header / section colour, so the status-bar zone and
+        // the header read as one #121212 block (client, Dec 3: the zone
+        // above the header showed the #262626 page as an empty band) and
+        // the header / footer progressive blur shows through (no solid fill)
+        backgroundColor={INK}
         headerBlurColor={INK}
         headerUnScrollable={() => (
           <View style={styles.header}>
-            <CareerHeader title="Add A Product" gap={16} backFill={WHITE_8} onBack={() => navigation.goBack()} />
+            <CareerHeader title="Add A Product" gap={12} titleLetterSpacing={-0.5} backFill={WHITE_8} onBack={() => navigation.goBack()} />
           </View>
         )}
         footerUnScrollable={() => (
@@ -203,8 +216,18 @@ const AddProduct = () => {
           <View style={styles.section}>
             <SectionTitle label="General" />
             <View style={styles.group8}>
-              <CharField label="Product Name" value={name} onChangeText={setName} />
-              <CharField label="Brand" value={brand} onChangeText={setBrand} />
+              <CharField
+                label="Product Name"
+                value={name}
+                onChangeText={(t) => setName(titleCaseWords(t))}
+                autoCapitalize="words"
+              />
+              <CharField
+                label="Brand"
+                value={brand}
+                onChangeText={(t) => setBrand(titleCaseWords(t))}
+                autoCapitalize="words"
+              />
             </View>
           </View>
 
@@ -224,36 +247,33 @@ const AddProduct = () => {
                 value={storeCurrency(currency).label}
                 valueLetterSpacing={0}
                 leading={<FlagImage code={storeCurrency(currency).flag} size={16} />}
-                onPress={() => {
-                  setSheetValue(currency);
-                  setCurrencySheet(true);
-                }}
+                // the app's full-screen currency list (Settings › Preferred
+                // Currency), not a sheet (client, Dec 7)
+                onPress={() =>
+                  navigation.navigate("PreferredCountry", {
+                    pick: {
+                      title: "Currency",
+                      info: "Select the currency of your product",
+                      options: STORE_CURRENCIES,
+                      value: currency,
+                      returnKey: route.key,
+                      param: "pickedCurrency",
+                    },
+                  })
+                }
               />
               <View style={styles.group8}>
-                <View style={styles.field}>
-                  <View style={styles.fieldColumn}>
-                    <CustomText
-                      label="Price"
-                      fontSize={12}
-                      fontFamily={fonts.medium}
-                      textTransform="uppercase"
-                      color={WHITE_64}
-                      marginTop={(8 - 12 * 1.4) / 2}
-                      marginBottom={(8 - 12 * 1.4) / 2}
-                    />
-                    <View style={styles.priceRow}>
-                      <Text style={styles.priceSymbol}>{symbol.trim()}</Text>
-                      <TextInput
-                        value={price}
-                        onChangeText={onPrice}
-                        keyboardType="decimal-pad"
-                        placeholder="0.00"
-                        placeholderTextColor={WHITE_48}
-                        style={styles.priceInput}
-                      />
-                    </View>
-                  </View>
-                </View>
+                {/* shared field box with the currency prefix (client: one
+                    component, no inline input) */}
+                <TextFieldBox
+                  label="Price"
+                  prefix={symbol}
+                  value={price}
+                  onChangeText={onPrice}
+                  keyboardType="decimal-pad"
+                  placeholder="0.00"
+                  valueLetterSpacing={0}
+                />
                 <HelperRow
                   label={`You keep as much as 80% of it, therefore ${keep}/unit.`}
                   color={WHITE_64}
@@ -303,18 +323,6 @@ const AddProduct = () => {
         </View>
       </ScreenWrapper>
 
-      <JobOptionSheet
-        visible={currencySheet}
-        onDismiss={() => setCurrencySheet(false)}
-        title="Currency"
-        options={STORE_CURRENCIES}
-        selected={sheetValue}
-        onToggle={(v) => setSheetValue(v)}
-        onConfirm={() => {
-          if (sheetValue) setCurrency(sheetValue);
-          setCurrencySheet(false);
-        }}
-      />
 
       {!!pickerFor && (
         <DatePicker
@@ -340,23 +348,18 @@ const AddProduct = () => {
 export default AddProduct;
 
 const styles = StyleSheet.create({
-  header: { backgroundColor: INK, paddingBottom: 8 },
+  // CareerHeader already carries the Figma 8 below the 40 row
+  header: {},
   // sections sit on the #262626 page 1px apart (Figma gap 1)
-  content: { gap: 1, paddingBottom: 24 },
+  content: { gap: 1, backgroundColor: "#262626" },
   section: { backgroundColor: INK, paddingHorizontal: 12, paddingVertical: 16, gap: 20 },
   group6: { gap: 6 },
   group8: { gap: 8 },
-  field: { minHeight: 56, borderRadius: 12, padding: 12, backgroundColor: WHITE_4, flexDirection: "row", alignItems: "center", gap: 10 },
-  fieldColumn: { flex: 1, gap: 10 },
-  fieldInput: { padding: 0, height: 22, marginVertical: -5.5, fontFamily: fonts.medium, fontSize: 16, color: "#FFFFFF" },
   thumbBox: { width: "100%", aspectRatio: 1, borderRadius: 8, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   thumbImage: { ...StyleSheet.absoluteFillObject },
   dates: { flexDirection: "row", gap: 8 },
   dateBox: { flex: 1, height: 56, borderRadius: 12, padding: 12, gap: 10, backgroundColor: WHITE_4 },
   dateRow: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
-  priceRow: { flexDirection: "row", alignItems: "center", gap: 2, height: 11 },
-  priceSymbol: { fontFamily: fonts.regular, fontSize: 16, color: WHITE_48 },
-  priceInput: { flex: 1, padding: 0, height: 22, fontFamily: fonts.medium, fontSize: 16, color: "#FFFFFF" },
   tosRow: { flexDirection: "row", gap: 4 },
   tosText: { flexShrink: 1, marginTop: -X(12), marginBottom: -X(12) },
   tosBold: { fontFamily: fonts.semiBold, color: "#FFFFFF" },

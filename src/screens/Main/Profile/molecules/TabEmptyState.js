@@ -17,6 +17,7 @@ const TABS = {
   Saved: ["bookmark", "No Saved Posts", "There are no saved posts right now."],
   About: ["info", "No Info", "There is no information about this profile yet."],
   Media: ["image", "No Media", "There are no photos or videos right now."],
+  Career: ["work", "No Career Info", "There is no career information yet."],
 };
 
 /**

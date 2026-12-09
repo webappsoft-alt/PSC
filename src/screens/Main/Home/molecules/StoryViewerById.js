@@ -1,3 +1,4 @@
+import PscSpinner from "../../../../components/PscSpinner";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -744,7 +745,7 @@ const StoryViewerById = ({ route, navigation }) => {
             { width, height, justifyContent: "center" },
           ]}
         >
-          <ActivityIndicator size="large" color={COLORS.white} />
+          <PscSpinner size="large" color={COLORS.white} />
         </View>
       ) : (
         <>

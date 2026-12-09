@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import moment from "moment";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -439,7 +440,7 @@ const CreateEpisode = () => {
                   </TouchableOpacity>
                   {uploading ? (
                     <View pointerEvents="none" style={styles.previewLoading}>
-                      <ActivityIndicator color={SHOWS.white} />
+                      <PscSpinner color={SHOWS.white} />
                     </View>
                   ) : null}
                 </>

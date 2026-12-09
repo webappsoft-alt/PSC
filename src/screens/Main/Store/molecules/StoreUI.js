@@ -1,11 +1,18 @@
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import FastImage from "react-native-fast-image";
-import LinearGradient from "react-native-linear-gradient";
 import Svg, { Path } from "react-native-svg";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
+import { get } from "../../../../services/ApiRequest";
+import { SheetGlass } from "../../../../components/FloatingSheet";
+import { FooterProgressiveBlur } from "../../../../components/HeaderProgressiveBlur";
 import { BoxIcon, MSF, WHITE_48, WHITE_64 } from "../../Career/molecules/CareerUI";
+
+// Client (Dec 3): product names / brands show a capital first letter on
+// every word, also for products saved before the form enforced it
+const titleWords = (t) => (typeof t === "string" ? t.replace(/(^|\s)(\S)/g, (m, sp, ch) => sp + ch.toUpperCase()) : t);
 
 export const GOLD = "#A19375";
 export const INK = "#121212";
@@ -78,7 +85,7 @@ export const ProductCard = ({ product, big, onPress, onLongPress, onStarPress, s
     </View>
     <View style={styles.cardInfo}>
       <CustomText
-        label={product?.name}
+        label={titleWords(product?.name)}
         fontSize={12}
         letterSpacing={-0.24}
         fontFamily={fonts.medium}
@@ -88,7 +95,7 @@ export const ProductCard = ({ product, big, onPress, onLongPress, onStarPress, s
         marginBottom={trim12.marginBottom}
       />
       <CustomText
-        label={product?.brand}
+        label={titleWords(product?.brand)}
         fontSize={12}
         letterSpacing={-0.24}
         fontFamily={fonts.medium}
@@ -156,16 +163,39 @@ export const PscBetaLockup = () => (
  * product tiles (r12 white 4%, image 32) + "+N" · gold 48 pill CTA.
  */
 export const StorePromoModal = ({ accentRgb = "161, 147, 117", products = [], subtitle, onPress, bottom = 0 }) => {
-  const tiles = products.slice(0, 5);
-  const extra = products.length - tiles.length;
+  // the visited storefront is empty → live products from other PSC stores,
+  // so the tiles are never blank (client, Dec 7: "missing images")
+  const [featured, setFeatured] = useState(null);
+  const own = products.length > 0;
+  useEffect(() => {
+    if (own) return undefined;
+    let alive = true;
+    get("store/featured?limit=5")
+      .then((r) => alive && setFeatured(r?.data?.data || null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [own]);
+  const tiles = own ? products.slice(0, 5) : featured?.items || [];
+  const extra = own ? products.length - tiles.length : Math.max(0, (featured?.total || 0) - tiles.length);
   return (
-    <View pointerEvents="box-none" style={[styles.promoWrap, { bottom }]}>
-      <LinearGradient
-        colors={[`rgba(${accentRgb}, 0)`, `rgba(${accentRgb}, 1)`]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <View style={styles.promoGlass}>
+    // runs to the screen bottom (client: no black band under it), the home
+    // indicator inside its 16pt bottom padding
+    <View pointerEvents="box-none" style={[styles.promoWrap, { height: 308 - 16 + Math.max(16, bottom), paddingBottom: Math.max(16, bottom) }]}>
+      {/* Figma band: profile accent 0 → 100 % + background blur 16, the
+          app's progressive footer blur (no hard top edge) */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <FooterProgressiveBlur
+          visible
+          color={`rgb(${accentRgb})`}
+          fillAlpha={1}
+          overhang={0}
+          fade={160}
+          tintMode="plain"
+        />
+      </View>
+      <SheetGlass>
         <View style={styles.promoCard}>
           <PscBetaLockup />
           <View style={styles.promoTexts}>
@@ -210,7 +240,7 @@ export const StorePromoModal = ({ accentRgb = "161, 147, 117", products = [], su
             <CustomText label="Create Your Store Now!" fontSize={17.14} fontFamily={fonts.medium} color={INK} />
           </TouchableOpacity>
         </View>
-      </View>
+      </SheetGlass>
     </View>
   );
 };
@@ -226,8 +256,7 @@ const styles = StyleSheet.create({
   star: { width: 20, height: 20, borderRadius: 100, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
   cardInfo: { gap: 6 },
   // Modal- Store
-  promoWrap: { position: "absolute", left: 0, right: 0, height: 308, paddingHorizontal: 16, paddingTop: 32, paddingBottom: 16, justifyContent: "flex-end" },
-  promoGlass: { borderRadius: 32, padding: 4, backgroundColor: "rgba(255, 255, 255, 0.16)", borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.16)" },
+  promoWrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 32, justifyContent: "flex-end" },
   promoCard: { borderRadius: 28, padding: 16, gap: 24, alignItems: "center", backgroundColor: INK },
   lockupRow: { height: 20, flexDirection: "row", alignItems: "center", gap: 4 },
   betaTag: { width: 28, height: 12, borderRadius: 4, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },

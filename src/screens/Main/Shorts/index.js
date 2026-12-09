@@ -1,3 +1,4 @@
+import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
 import { BlurView } from "@react-native-community/blur";
 import {
@@ -661,7 +662,7 @@ const Shorts = ({
         ListFooterComponent={() =>
           isFetchingNextPage ? (
             <View style={{ paddingVertical: 20 }}>
-              <ActivityIndicator size="small" color={colors.text} />
+              <PscSpinner size="small" color={colors.text} />
             </View>
           ) : null
         }
@@ -837,7 +838,7 @@ const Shorts = ({
                       disabled={isUploadingImage}
                     >
                       {isUploadingImage ? (
-                        <ActivityIndicator
+                        <PscSpinner
                           size="small"
                           color={COLORS.white}
                           style={{ marginLeft: 8 }}
@@ -866,7 +867,7 @@ const Shorts = ({
                   }
                 >
                   {isSubmittingComment ? (
-                    <ActivityIndicator size="small" color={COLORS.white} />
+                    <PscSpinner size="small" color={COLORS.white} />
                   ) : (
                     <Icons
                       name={"arrow-right"}

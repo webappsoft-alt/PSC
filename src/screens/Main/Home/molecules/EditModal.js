@@ -24,6 +24,8 @@ const EditModal = ({
   postCaption = [],
   isOwner = false,
   onEditPress,
+  // false once the post's 15-minute edit window is over
+  canEdit = true,
   onReschedulePress,
   onDeletePress,
   onHidePost,
@@ -116,13 +118,15 @@ const EditModal = ({
           <>
             {showEditActions ? (
               <>
-                <SheetOptionRow
-                  icon="edit"
-                  iconFamily="MaterialSymbolsRoundedFilled"
-                  title="Edit Post"
-                  subtitle="Fine tune before publishing"
-                  onPress={onEditPress}
-                />
+                {canEdit ? (
+                  <SheetOptionRow
+                    icon="edit"
+                    iconFamily="MaterialSymbolsRoundedFilled"
+                    title="Edit Post"
+                    subtitle="Fine tune before publishing"
+                    onPress={onEditPress}
+                  />
+                ) : null}
                 <SheetOptionRow
                   icon="schedule"
                   title="Reschedule"
