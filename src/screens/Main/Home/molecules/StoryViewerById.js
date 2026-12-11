@@ -98,7 +98,7 @@ const EMOJI_URLS = Object.fromEntries(EMOJI_DATA.map((e) => [e.char, e.url]));
 const StoryViewerById = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const {
     userStories = [],
     initialUserIndex = 0,

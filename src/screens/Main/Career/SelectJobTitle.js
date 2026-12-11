@@ -4,7 +4,8 @@ import { StyleSheet, View } from "react-native";
 
 import ScreenWrapper, { ScreenFlatList, ScreenHeaderSpacer } from "../../../components/ScreenWrapper";
 import { get } from "../../../services/ApiRequest";
-import { CloseCircle, HEADER_TOP_GAP, INK, SearchPill, Separator } from "./molecules/CareerUI";
+import SearchInput from "../../../components/SearchInput";
+import { HEADER_TOP_GAP, INK, Separator } from "./molecules/CareerUI";
 import { OptionRow } from "./SelectEmploymentType";
 
 // first suggestions before anyone typed (titles already used on PSC come first)
@@ -98,8 +99,8 @@ const SelectJobTitle = ({ route }) => {
       backgroundColor={INK}
       headerUnScrollable={() => (
         <View style={styles.header}>
-          <SearchPill value={query} onChangeText={setQuery} placeholder={placeholder} autoFocus />
-          <CloseCircle onPress={() => navigation.goBack()} />
+          {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+          <SearchInput value={query} onChangeText={setQuery} placeholder={placeholder} autoFocus onClose={() => navigation.goBack()} />
         </View>
       )}
     >

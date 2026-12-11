@@ -1,15 +1,18 @@
 import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
 import React from "react";
+import { useMemo } from "react";
 import CustomText from "../../../../components/CustomText";
 import fonts from "../../../../assets/fonts";
 import { COLORS } from "../../../../utils/COLORS";
 import { Images } from "../../../../assets/images";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
+import { useDisplayMoney } from "../../../../utils/currencies";
 
 const TicketCard = ({
   title,
   pricePerPerson,
+  currency,
   subtitle,
   note,
   quantity = 0,
@@ -19,14 +22,17 @@ const TicketCard = ({
   totalQuantity,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // shown in the preferred currency (Settings › Preferred Currency)
+  const money = useDisplayMoney();
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   return (
     <View style={[styles.card, isSoldOut && styles.soldOutCard]}>
       <View style={styles.topRow}>
         <View style={{ flex: 1 }}>
           <CustomText label={title} fontFamily={fonts.medium} fontSize={16} />
           <CustomText
-            label={`$${pricePerPerson} Per Person`}
+            label={`${money(pricePerPerson, currency || "USD")} Per Person`}
             fontFamily={fonts.medium}
             fontSize={14}
           />

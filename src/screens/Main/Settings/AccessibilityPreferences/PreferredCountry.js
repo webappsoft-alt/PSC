@@ -11,6 +11,7 @@ import Icons from "../../../../components/Icons";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
 import useSettingsAccent from "../../../../hooks/useSettingsAccent";
 import { updateProfilePreference } from "../../../../utils/updateProfilePreference";
+import { PREFERRED_COUNTRIES } from "../../../../utils/currencies";
 
 const WHITE_4 = "rgba(255, 255, 255, 0.04)";
 const WHITE_32 = "rgba(255, 255, 255, 0.32)";
@@ -26,33 +27,7 @@ const WHITE_64 = "rgba(255, 255, 255, 0.64)";
  *
  * Client rule: the flag is always a 1:1 fully-rounded image, never emoji.
  */
-const COUNTRIES = [
-  {
-    name: "United States of America",
-    code: "US",
-    currency: "USD",
-    symbol: "$",
-  },
-  { name: "United Kingdom", code: "GB", currency: "GBP", symbol: "£" },
-  { name: "Canada", code: "CA", currency: "CAD", symbol: "$" },
-  { name: "Australia", code: "AU", currency: "AUD", symbol: "$" },
-  { name: "Switzerland", code: "CH", currency: "CHF", symbol: "Fr" },
-  { name: "Germany", code: "DE", currency: "EUR", symbol: "€" },
-  { name: "France", code: "FR", currency: "EUR", symbol: "€" },
-  { name: "United Arab Emirates", code: "AE", currency: "AED", symbol: "د.إ" },
-  { name: "Saudi Arabia", code: "SA", currency: "SAR", symbol: "﷼" },
-  { name: "Pakistan", code: "PK", currency: "PKR", symbol: "₨" },
-  { name: "India", code: "IN", currency: "INR", symbol: "₹" },
-  { name: "China", code: "CN", currency: "CNY", symbol: "¥" },
-  { name: "Japan", code: "JP", currency: "JPY", symbol: "¥" },
-  { name: "Singapore", code: "SG", currency: "SGD", symbol: "$" },
-  { name: "Brazil", code: "BR", currency: "BRL", symbol: "R$" },
-  { name: "Mexico", code: "MX", currency: "MXN", symbol: "$" },
-  { name: "Spain", code: "ES", currency: "EUR", symbol: "€" },
-  { name: "Italy", code: "IT", currency: "EUR", symbol: "€" },
-  { name: "Turkey", code: "TR", currency: "TRY", symbol: "₺" },
-  { name: "South Africa", code: "ZA", currency: "ZAR", symbol: "R" },
-];
+const COUNTRIES = PREFERRED_COUNTRIES;
 
 /**
  * Also the app's full-screen currency picker (client, Dec 7: "We use the full

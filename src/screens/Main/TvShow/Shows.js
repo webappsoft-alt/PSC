@@ -23,6 +23,12 @@ import { fetchShowsFeed, setShowsSeeMore } from "../../../services/showApi";
 import { PSC_TOPICS } from "../../../utils/feedTopics";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { resetPageNavHide, trackPageNavScroll } from "../../../utils/navBarMotion";
+import { usePageFocusEffect } from "../../../utils/pagerFocus";
+
+// this screen's page in the tab pager (TabStack PAGER_SHOWS_INDEX)
+const SHOWS_PAGER_INDEX = 7;
+// a return to the tab reloads quietly only if the catalogue is older than this
+const TAB_REFRESH_MS = 60 * 1000;
 import FamousCreators from "./molecules/FamousCreators";
 import {
   LargeShowCard,
@@ -195,7 +201,11 @@ const renderCard = (card, show, onPress) => {
   }
 };
 
-const ShowsSection = ({ section, onPressShow, onPressShort }) => {
+// memo: a tab switch used to flip a focus prop on the page and re-rendered
+// every rail (all carousels, every card) — measured ~550 ms on the JS thread
+// per switch. The rails only depend on their section data and two stable
+// callbacks now.
+const ShowsSection = memo(({ section, onPressShow, onPressShort }) => {
   const config = sectionConfig(section);
   const press = (item) => (item?.short ? onPressShort?.(item) : onPressShow?.(item));
   if (!config) return null;
@@ -239,12 +249,16 @@ const ShowsSection = ({ section, onPressShow, onPressShort }) => {
       />
     </View>
   );
-};
+});
 
-const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
+const Shows = ({ topics, onAddTopicPress }) => {
+  // when the catalogue was last requested (focus reloads are rate-limited)
+  const lastLoadAtRef = useRef(0);
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const userData = useSelector((state) => state.users.userData);
+  // only the id is needed (a whole-object subscription re-rendered the page
+  // on every profile refresh)
+  const myUserId = useSelector((state) => state.users.userData?._id);
   const { setIsTabBarVisible, reportPageEdges } = useTabBarActions();
   // bottom-nav blur only while the shows sit under it
   const edge = useScrollEdgeBlur({
@@ -271,16 +285,28 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
 
   const load = useCallback(
     async ({ silent } = {}) => {
+      lastLoadAtRef.current = Date.now();
       const id = ++requestId.current;
       if (!silent) setLoading(true);
       try {
         const res = await fetchShowsFeed({ topic, search: query });
         if (id !== requestId.current) return;
         if (res?.data?.success) {
-          setFeed({
+          const next = {
             sections: res.data.data?.sections || [],
             newTopics: res.data.data?.newTopics || [],
             seeMore: res.data.data?.seeMore || "",
+          };
+          // a silent refresh that brings back the same catalogue keeps the
+          // objects on screen: new section objects re-rendered every rail
+          // (~700 ms on the JS thread) on each return to the tab
+          setFeed((prev) => {
+            try {
+              if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
+            } catch (e) {
+              /* not comparable — replace */
+            }
+            return next;
           });
         }
       } catch (e) {
@@ -301,10 +327,28 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
     load();
   }, [load]);
 
-  // back on the tab (e.g. after publishing an episode) → refresh quietly
-  useEffect(() => {
-    if (isFocusedPage && loadedOnce.current) load({ silent: true });
-  }, [isFocusedPage]);
+  // page focus without a re-render (utils/pagerFocus): back on the tab
+  // (e.g. after publishing an episode) → refresh quietly; the scroll
+  // handler and the nav-hide reset read the same flag
+  const focusedRef = useRef(false);
+  const lastY = useRef(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  // Client rule (Dec 7): the tab keeps its catalogue and refreshes quietly
+  // about once a minute — not on every visit
+  usePageFocusEffect(SHOWS_PAGER_INDEX, (focused) => {
+    focusedRef.current = focused;
+    if (focused) {
+      if (
+        loadedOnce.current &&
+        Date.now() - lastLoadAtRef.current >= TAB_REFRESH_MS
+      ) {
+        lastLoadAtRef.current = Date.now();
+        loadRef.current({ silent: true });
+      }
+      resetPageNavHide(lastY.current);
+    }
+  });
 
   // the selected chip must stay visible in the user's chip list
   useEffect(() => {
@@ -317,7 +361,6 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
 
   // client (Dec 2): same bar / "+" motion as the Home feed — the bar follows
   // the finger and the "+" grows in with it, finishing when the scroll stops
-  const lastY = useRef(0);
   // client screenshot (Dec 2026, kept by movebysola): once the "Shows" row has
   // slid away, a floating search + tune pair sits above the bottom bar.
   // Same rule as the header row (diffClamp of the offset, ShowsHeader).
@@ -339,7 +382,7 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
   );
   const onScroll = useCallback(
     (e) => {
-      if (!isFocusedPage) return;
+      if (!focusedRef.current) return;
       const y = e.nativeEvent.contentOffset.y;
       const prev = lastY.current;
       lastY.current = Math.max(0, y);
@@ -349,19 +392,29 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
       const show = hidden >= FLOAT_COLLAPSE * 0.6;
       setFloatShown((v) => (v === show ? v : show));
     },
-    [isFocusedPage],
+    [],
   );
   const floatAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(floatAnim, { toValue: floatShown ? 1 : 0, duration: 180, useNativeDriver: true }).start();
   }, [floatShown, floatAnim]);
-  useEffect(() => {
-    if (isFocusedPage) resetPageNavHide(lastY.current);
-  }, [isFocusedPage]);
+
+  const onPressShow = useCallback(
+    (show) => {
+      if (show?._id) navigation.navigate("ShowDetail", { showId: show._id });
+    },
+    [navigation],
+  );
+  const onPressShort = useCallback(
+    (short) => {
+      if (short?._id) navigation.navigate("ShortWithId", { postId: short._id });
+    },
+    [navigation],
+  );
 
   const onPressCreator = (creator) => {
     if (!creator?._id) return;
-    if (creator._id === userData?._id) {
+    if (creator._id === myUserId) {
       openPagerTab("Profile");
       return;
     }
@@ -500,12 +553,8 @@ const Shows = ({ isFocusedPage, topics, onAddTopicPress }) => {
               <ShowsSection
                 key={section.key}
                 section={section}
-                onPressShow={(show) =>
-                  show?._id && navigation.navigate("ShowDetail", { showId: show._id })
-                }
-                onPressShort={(short) =>
-                  short?._id && navigation.navigate("ShortWithId", { postId: short._id })
-                }
+                onPressShow={onPressShow}
+                onPressShort={onPressShort}
               />
             ),
           )

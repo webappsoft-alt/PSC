@@ -6,7 +6,7 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import LottieView from "lottie-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -21,7 +21,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
 import { Images } from "../../../assets/images";
@@ -46,7 +45,8 @@ import UserBadge from "../../../components/UserBadge";
 
 const DetailPage = () => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const route = useRoute();
   const isFocused = useIsFocused();
   const navigation = useNavigation();
@@ -54,6 +54,29 @@ const DetailPage = () => {
 
   const routeItem = route?.params?.item || {};
   const postId = route?.params?.postId || routeItem._id;
+  // opened from a comment button / the card's swipe: land on the comments
+  // (one post detail for the whole app — the feed used to open a second,
+  // half-broken comment screen for this)
+  const focusComments = !!route?.params?.focusComments;
+  const scrollRef = useRef(null);
+  const containerYRef = useRef(0);
+  const commentsFocusedRef = useRef(false);
+  const onCommentsLayout = useCallback(
+    (e) => {
+      if (!focusComments || commentsFocusedRef.current) return;
+      commentsFocusedRef.current = true;
+      const y = containerYRef.current + e.nativeEvent.layout.y;
+      // under the floating header (back · author row)
+      const target = Math.max(0, y - (insets.top + 64));
+      // KeyboardAwareScrollView (scrollToPosition) under ScreenWrapper
+      requestAnimationFrame(() => {
+        const sv = scrollRef.current;
+        if (sv?.scrollToPosition) sv.scrollToPosition(0, target, true);
+        else sv?.scrollTo?.({ y: target, animated: true });
+      });
+    },
+    [focusComments, insets.top],
+  );
   const [item, setItem] = useState(routeItem);
   const author = item?.author || {};
   const dispatch = useDispatch();
@@ -243,14 +266,16 @@ const DetailPage = () => {
   };
 
   const fetchComments = useCallback(
-    async (sortParam = sortBy) => {
+    async (sortParam = sortBy, quiet = false) => {
       if (!item?._id) {
         setLoading(false);
         return;
       }
 
       try {
-        setLoading(true);
+        // a return to the screen refreshes quietly: the comments stay on
+        // screen instead of flashing the skeleton
+        if (!quiet) setLoading(true);
         setError(null);
 
         const response = await get(
@@ -272,26 +297,19 @@ const DetailPage = () => {
   );
 
   // Handle tab change from CommentModal with toggle functionality
-  const handleTabChange = (tabIndex) => {
-    // If clicking the same tab that's already active, remove sorting
-    const currentTabIndex =
-      sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : -1;
-
-    if (currentTabIndex === tabIndex) {
-      // Toggle off - remove sorting
-      setSortBy("");
-      fetchComments("");
-    } else {
-      // Toggle on - apply sorting
-      const sortParam = tabIndex === 0 ? "mostLiked" : "mostRecent";
-      setSortBy(sortParam);
-      fetchComments(sortParam);
-    }
+  const handleTabChange = (sortQuery) => {
+    // Figma Filters-Sorting-Comments: "<sort>&period=<p>" after ?sort=
+    setSortBy(sortQuery);
+    fetchComments(sortQuery);
   };
 
+  const commentsLoadedRef = useRef(false);
   useEffect(() => {
+    // used to run on blur as well (an extra download per navigation away)
+    if (!isFocused) return;
     if (item?.privacy?.comment) {
-      fetchComments("");
+      fetchComments("", commentsLoadedRef.current);
+      commentsLoadedRef.current = true;
     } else {
       setComments([]);
       setLoading(false);
@@ -806,6 +824,7 @@ const DetailPage = () => {
       paddingHorizontal={0.1}
       statusBarColor={colors.background}
       scrollEnabled
+      scrollRef={scrollRef}
       headerUnScrollable={() => (
         <View style={styles.rowBetween}>
           {/* Left Section — shrinks so long names truncate */}
@@ -1018,7 +1037,12 @@ const DetailPage = () => {
         )
       }
     >
-      <View style={[styles.container]}>
+      <View
+        style={[styles.container]}
+        onLayout={(e) => {
+          containerYRef.current = e.nativeEvent.layout.y;
+        }}
+      >
         {/* Post Card - same design & functionality, without gestures */}
         <PostCard
           disableGesture
@@ -1044,26 +1068,15 @@ const DetailPage = () => {
           isDetail
         />
 
-        {/* Comments header */}
-        <View style={styles.commentsHeader}>
-          {/* Figma: Medium 18 / −4% white */}
-          <CustomText
-            fontFamily={fonts.medium}
-            label={`${comments.length || 0} Comment${
-              comments.length !== 1 ? "s" : ""
-            }`}
-            fontSize={18}
-            letterSpacing={-0.72}
-            color={colors.text}
-          />
-          {loading && <PscSpinner size="small" color={colors.text} />}
-        </View>
 
         {/* Comments list (CommentModal functionality) */}
 
         {item?.privacy?.comment ? (
-          <View style={styles.commentsContainer}>
+          <View style={styles.commentsContainer} onLayout={onCommentsLayout}>
             <CommentModal
+              count={comments.length}
+              showHandle={false}
+              onSortChange={handleTabChange}
               comments={comments}
               loading={loading}
               post={item}
@@ -1071,9 +1084,7 @@ const DetailPage = () => {
               onLike={handleLikeReaction}
               userData={userData}
               onTabChange={handleTabChange}
-              currentTab={
-                sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : null
-              }
+              currentSort={sortBy}
               onEditComment={handleEditComment}
               onDeleteComment={handleDeleteComment}
               onViewProfile={handleViewProfile}

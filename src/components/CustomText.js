@@ -1,4 +1,4 @@
-import { Text, TouchableOpacity } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 
 import fonts from "../assets/fonts";
 import { useTheme } from "../contexts/ThemeContext";
@@ -53,13 +53,17 @@ const CustomText = ({
   const jsCapitalize = textTransform === "capitalize" && typeof label === "string";
   const shownLabel = jsCapitalize ? capitalizeWords(label) : label;
 
+  // Perf: a text that cannot be pressed (the vast majority — thousands in a
+  // feed) used to be wrapped in a disabled TouchableOpacity: an Animated
+  // view with its own opacity value and responder plumbing per text. A plain
+  // View lays out exactly the same (same wrapper, same containerStyle).
+  const Wrapper = onPress ? TouchableOpacity : View;
+  const wrapperProps = onPress
+    ? { onPress, disabled, activeOpacity: activeOpacity || 0.6 }
+    : null;
+
   return (
-    <TouchableOpacity
-      style={containerStyle}
-      onPress={onPress}
-      disabled={!onPress || disabled}
-      activeOpacity={activeOpacity || 0.6}
-    >
+    <Wrapper style={containerStyle} {...wrapperProps}>
       <Text
         numberOfLines={numberOfLines}
         onTextLayout={onTextLayout}
@@ -96,7 +100,7 @@ const CustomText = ({
         {shownLabel}
         {children}
       </Text>
-    </TouchableOpacity>
+    </Wrapper>
   );
 };
 

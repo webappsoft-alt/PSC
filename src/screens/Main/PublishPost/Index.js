@@ -3,7 +3,7 @@ import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_OPTIONS } from "../../../utils/feedTopics";
 import { normalizeTag } from "../../../utils/feedTags";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { setIsTabBarVisible } from "../../../store/reducer/playerSlice";
@@ -64,6 +64,8 @@ import PollOptionsEditor, {
   POLL_MAX_OPTIONS,
   newPollOption,
 } from "./molecules/PollOptionsEditor";
+import { ToggleField } from "../../../components/FormField";
+import TagChip from "../../../components/TagChip";
 
 // Figma footer: "Today 2:00 PM" · "Wed, 14 June 2026"
 // Poll opening instant from the form's STARTING DATE + HOUR; null when no
@@ -262,49 +264,6 @@ const pollPermissionFields = [
   { key: "canShare", label: "CAN SHARE?" },
   { key: "canSave", label: "CAN SAVE?" },
 ];
-
-// Figma "Bar-de-recherche" toggle row (7572:11721): 56 tall, radius 12,
-// white 4%, 12 padding · label Medium 12 @64% uppercase → 10 → Yes/No
-// Medium 16; the text column is top-aligned (label cap 12 below the top).
-// RN 1.4 line boxes: 0.353 em above a cap, 0.35 em below the baseline.
-const FIELD_TEXT_TOP = 12 - 0.353 * 12;
-const FIELD_VALUE_GAP = 10 - 0.35 * 12 - 0.353 * 16;
-const FieldToggleRow = ({ label, value, setValue }) => {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        height: 56,
-        borderRadius: 12,
-        paddingHorizontal: 12,
-        backgroundColor: colors.surfaceAlt,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-      }}
-    >
-      <View
-        style={{ flex: 1, alignSelf: "flex-start", marginTop: FIELD_TEXT_TOP }}
-      >
-        <CustomText
-          label={label}
-          fontSize={12}
-          fontFamily={fonts.medium}
-          color={colors.textSecondary}
-          numberOfLines={1}
-        />
-        <CustomText
-          label={value ? "Yes" : "No"}
-          fontSize={16}
-          fontFamily={fonts.medium}
-          color={colors.text}
-          marginTop={FIELD_VALUE_GAP}
-        />
-      </View>
-      <CustomSwitch value={value} setValue={setValue} />
-    </View>
-  );
-};
 
 // Available To options for FilterModal
 const availableToOptions = [
@@ -533,9 +492,11 @@ const CreatePost = ({ route }) => {
     const cur = currentLocation;
     if (cur?.latitude && cur?.longitude) {
       return {
+        // the user's own position: "City, Country" only, never the street
+        // (client, Dec 10 — privacy)
         address:
-          cur.address ||
           [cur.city, cur.country].filter(Boolean).join(", ") ||
+          cur.address ||
           `${cur.latitude}, ${cur.longitude}`,
         latitude: cur.latitude,
         longitude: cur.longitude,
@@ -554,9 +515,11 @@ const CreatePost = ({ route }) => {
     const cur = currentLocation;
     if (cur?.latitude && cur?.longitude) {
       setLocation({
+        // the user's own position: "City, Country" only, never the street
+        // (client, Dec 10 — privacy)
         address:
-          cur.address ||
           [cur.city, cur.country].filter(Boolean).join(", ") ||
+          cur.address ||
           `${cur.latitude}, ${cur.longitude}`,
         latitude: cur.latitude,
         longitude: cur.longitude,
@@ -1321,7 +1284,8 @@ const CreatePost = ({ route }) => {
     };
   };
 
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   // "@…" in WHAT'S HAPPENING or a poll option → one floating people card at
   // the bottom of the screen (FloatingSheet position, above the keyboard)
@@ -1962,10 +1926,10 @@ const CreatePost = ({ route }) => {
               carousel (2+ media) — a single picture has nothing to link. */}
           {uploadedImages?.length > 1 ? (
             <View style={{ marginTop: 16, gap: 6 }}>
-              <FieldToggleRow
+              <ToggleField
                 label={"MAKE IT CONTINUOUS"}
                 value={makeItContinuous}
-                setValue={setMakeItContinuous}
+                onValueChange={setMakeItContinuous}
               />
               <ErrorComponent
                 errorTitle={"One single collage that links all media together."}
@@ -2012,20 +1976,7 @@ const CreatePost = ({ route }) => {
           {hashtags.length > 0 && (
             <View style={styles.hashtagsContainer}>
               {hashtags.map((tag, index) => (
-                <View key={`hashtag-${index}`} style={styles.hashtagChip}>
-                  <CustomText
-                    label={`#${tag}`}
-                    color={colors.text}
-                    fontSize={14}
-                    fontFamily={fonts.medium}
-                  />
-                  <TouchableOpacity
-                    onPress={() => handleRemoveHashtag(index)}
-                    style={styles.removeHashtagButton}
-                  >
-                    <Image source={Images.crossGray} style={styles.closeIcon} />
-                  </TouchableOpacity>
-                </View>
+                <TagChip key={`hashtag-${index}`} label={`#${tag}`} onRemove={() => handleRemoveHashtag(index)} />
               ))}
             </View>
           )}
@@ -2240,17 +2191,17 @@ const CreatePost = ({ route }) => {
         {isPoll ? (
           // Figma Publish-A-Poll: boxed toggle rows, 8 apart
           <View style={{ gap: 8 }}>
-            <FieldToggleRow
+            <ToggleField
               label={"DOES IT CONTAIN AI?"}
               value={containsAI}
-              setValue={setContainsAI}
+              onValueChange={setContainsAI}
             />
             {pollPermissionFields.map((field) => (
-              <FieldToggleRow
+              <ToggleField
                 key={field.key}
                 label={field.label}
                 value={permissions[field.key]}
-                setValue={(value) =>
+                onValueChange={(value) =>
                   setPermissions((prev) => ({ ...prev, [field.key]: value }))
                 }
               />
@@ -2263,11 +2214,11 @@ const CreatePost = ({ route }) => {
           // padding and differed from every other toggle field.
           <View style={{ gap: 8 }}>
             {permissionFields.map((field) => (
-              <FieldToggleRow
+              <ToggleField
                 key={field.key}
                 label={field.label}
                 value={permissions[field.key]}
-                setValue={(value) =>
+                onValueChange={(value) =>
                   setPermissions((prev) => ({ ...prev, [field.key]: value }))
                 }
               />
@@ -2279,10 +2230,10 @@ const CreatePost = ({ route }) => {
 
         {/* Figma: the TOS confirmation is the same boxed toggle row */}
         <View style={{ marginBottom: 40 }}>
-          <FieldToggleRow
+          <ToggleField
             label={"I HEREBY CONFIRM THE POST IS WITHIN TOS"}
             value={tosConfirmation}
-            setValue={setTosConfirmation}
+            onValueChange={setTosConfirmation}
           />
         </View>
         {errors.tosConfirmation && (
@@ -2712,26 +2663,6 @@ const createStyles = (colors, isDark) =>
       flexWrap: "wrap",
       gap: 8,
       marginBottom: 8,
-    },
-    hashtagChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: "#A1937529",
-      borderRadius: 20,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      gap: 6,
-    },
-    removeHashtagButton: {
-      width: 16,
-      height: 16,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    closeIcon: {
-      width: 12,
-      height: 12,
-      tintColor: colors.text,
     },
     uploadingIndicator: {
       justifyContent: "center",

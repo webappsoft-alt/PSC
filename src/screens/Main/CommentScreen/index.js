@@ -48,7 +48,8 @@ const CommentScreen = ({ route }) => {
   const sheetRef = useRef(null);
   const insests = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   // Get data from navigation params
   const item = route?.params?.item || {};
@@ -73,7 +74,7 @@ const CommentScreen = ({ route }) => {
   const { height: screenHeight } = useWindowDimensions();
 
   // Get logged-in user data
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const snapPoints = useMemo(() => ["55%", "70%", "100%"], []);
 
   const emojiData = useMemo(
@@ -148,14 +149,14 @@ const CommentScreen = ({ route }) => {
     return `${(count / 1000000).toFixed(1)}M`;
   };
 
-  const fetchComments = async (sortParam = sortBy) => {
+  const fetchComments = async (sortParam = sortBy, quiet = false) => {
     if (!item?._id) {
       setLoading(false);
       return;
     }
 
     try {
-      setLoading(true);
+      if (!quiet) setLoading(true);
       setError(null);
 
       const response = await get(`posts/${item._id}/comment?sort=${sortParam}`);
@@ -173,26 +174,21 @@ const CommentScreen = ({ route }) => {
   };
 
   // Handle tab change from CommentModal with toggle functionality
-  const handleTabChange = (tabIndex) => {
-    // If clicking the same tab that's already active, remove sorting
-    const currentTabIndex =
-      sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : -1;
-
-    if (currentTabIndex === tabIndex) {
-      // Toggle off - remove sorting
-      setSortBy("");
-      fetchComments("");
-    } else {
-      // Toggle on - apply sorting
-      const sortParam = tabIndex === 0 ? "mostLiked" : "mostRecent";
-      setSortBy(sortParam);
-      fetchComments(sortParam);
-    }
+  const handleTabChange = (sortQuery) => {
+    // Figma Filters-Sorting-Comments: "<sort>&period=<p>" after ?sort=
+    setSortBy(sortQuery);
+    fetchComments(sortQuery);
   };
 
+  // skeleton on the first open; a return (profile, reply screen…) keeps
+  // the comments on screen and refreshes them quietly
+  const loadedOnceRef = useRef(false);
   useEffect(() => {
+    if (!isFocused) return;
+    const quiet = loadedOnceRef.current;
+    loadedOnceRef.current = true;
     InteractionManager.runAfterInteractions(() => {
-      fetchComments();
+      fetchComments(undefined, quiet);
     });
   }, [isFocused]);
 
@@ -826,23 +822,10 @@ const CommentScreen = ({ route }) => {
           initialIndex={0}
           enablePanDownToClose={false}
         >
-          <View style={styles.sheetHeader}>
-            <CustomText
-              fontFamily={fonts.semiBold}
-              label={`${comments.length || 0} Comment${
-                comments.length !== 1 ? "s" : ""
-              }`}
-              fontSize={20}
-              color={colors.text}
-            />
-            <ImageFast
-              onPress={handleClose}
-              source={Images.commentCross}
-              style={styles.closeIcon}
-              tintColor={colors.text}
-            />
-          </View>
           <CommentModal
+            count={comments.length}
+            onClose={handleClose}
+            onSortChange={handleTabChange}
             isBottom
             comments={comments}
             loading={loading}
@@ -854,9 +837,7 @@ const CommentScreen = ({ route }) => {
             onHideComment={handleHideComment}
             onDeleteComment={handleDeleteComment}
             onHideUserComments={handleHideUserComments}
-            currentTab={
-              sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : null
-            }
+            currentSort={sortBy}
           />
         </BottomSheetComponent>
       </View>

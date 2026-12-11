@@ -1,5 +1,6 @@
 import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
 import React from "react";
+import { useMemo } from "react";
 import { COLORS } from "../../../../utils/COLORS";
 import CustomText from "../../../../components/CustomText";
 import fonts from "../../../../assets/fonts";
@@ -17,7 +18,8 @@ const RatingOverview = ({
   isBest = true,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   return (
     <TouchableOpacity activeOpacity={0.9} style={styles.card}>
       {/* <View style={styles.discount}>

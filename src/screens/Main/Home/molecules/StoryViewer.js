@@ -142,7 +142,7 @@ const StoryViewer = ({
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const dispatch = useDispatch();
 
   // Support both navigation-screen (route.params) and direct-prop (modal) usage

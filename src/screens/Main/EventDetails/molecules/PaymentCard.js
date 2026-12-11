@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import fonts from "../../../../assets/fonts";
 import { Images } from "../../../../assets/images";
@@ -23,7 +24,8 @@ const paymentIcons = [
 
 const PaymentCard = () => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   return (
     <View style={styles.card}>
       {/* ✅ HEADER */}

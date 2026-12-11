@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import fonts from "../../../../assets/fonts";
 import { PNGIcons } from "../../../../assets/images/icons";
@@ -27,7 +27,8 @@ const FoodCard = ({
   initialQuantity = 1,
 }) => {
   const { colors } = useTheme();
-  const styles = createStyles(colors);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const location = useSelector((state) => state.users.location);
   const [count, setCount] = useState(initialQuantity);
   const [unitPrice, setUnitPrice] = useState(inputValue || "");

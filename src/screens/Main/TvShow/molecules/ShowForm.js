@@ -1,30 +1,22 @@
-import { forwardRef } from "react";
 import {
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
-import CustomSwitch from "../../../../components/CustomSwitch";
 import CustomText from "../../../../components/CustomText";
 import HeaderProgressiveBlur from "../../../../components/HeaderProgressiveBlur";
 import Icons from "../../../../components/Icons";
 import GlassBackButton from "../../../../components/GlassBackButton";
-import { GlassFill, SHOWS, baseline, capGap, capTop } from "./showsLayout";
+import { HeaderRow } from "../../../../components/Header";
+import { GlassFill, SHOWS } from "./showsLayout";
 
 /**
  * Figma Shows create-flow building blocks ("Create An Episode", "New Show",
- * "Select-Show", "Select-Genre", "Age Rating"). Every field is the
- * "Bar-de-recherche" box: 56 high, r12, white 4% (on a blur — opacity =
- * blur), pad 12; label Medium 12 UPPER @64% · 10 · value Medium 14 white;
- * 24 chevron_right @64%. Info lines sit 6 below: 12 info icon · 4 · Regular
- * 12 −3%.
+ * "Select-Show", "Select-Genre", "Age Rating"): header, section title,
+ * radio rows, CTA. The fields themselves are the shared components/FormField.
  */
-export const FIELD_HEIGHT = 56;
-export const LABEL_SIZE = 12;
 
 /* ───────────────────────────── header ──────────────────────────────── */
 
@@ -39,10 +31,9 @@ export const FormHeader = ({
   right,
   children,
   gap = 12,
-  // Figma: Create An Episode / Age Rating pad 52 (status bar + 8) and a
-  // 16 back → title gap; Select-Show pad 56 (+ 12) and 12
+  // Figma: Create An Episode / Age Rating pad 52 (status bar + 8);
+  // Select-Show pad 56 (+ 12). Back → title is the shared 16.
   topPad = 8,
-  titleGap = 16,
   // useScrollEdgeBlur().headerVisible of the screen's list
   blurVisible,
 }) => {
@@ -52,23 +43,8 @@ export const FormHeader = ({
       {/* Figma Header: progressive blur 16 → 0 + #121212 1%; the form
           scrolls under it */}
       <HeaderProgressiveBlur visible={blurVisible} />
-      <View style={styles.headerRow}>
-        <View style={[styles.headerLeft, { gap: titleGap }]}>
-          {onBack ? (
-            <GlassBackButton onPress={onBack} fill={SHOWS.white04} color={SHOWS.white64} />
-          ) : null}
-          <CustomText
-            label={title}
-            fontSize={20}
-            fontFamily={fonts.semiBold}
-            letterSpacing={-0.1}
-            color={SHOWS.white}
-            numberOfLines={1}
-            containerStyle={styles.flex}
-          />
-        </View>
-        {right}
-      </View>
+      {/* the shared header row (components/Header) */}
+      <HeaderRow title={title} onBack={onBack} right={right} backFill={SHOWS.white04} backColor={SHOWS.white64} />
       {children ? <View style={{ marginTop: gap }}>{children}</View> : null}
     </View>
   );
@@ -94,243 +70,12 @@ export const CircleButton = ({ icon, onPress, size = 24, filled }) => (
 
 /* ───────────────────────────── texts ───────────────────────────────── */
 
-/** "General Details" / "Availability" / "Price": Medium 18 −0.5% white. */
-export const SectionTitle = ({ label, subtitle }) => (
-  <View>
-    <CustomText
-      label={label}
-      fontSize={18}
-      fontFamily={fonts.medium}
-      letterSpacing={-0.09}
-      color={SHOWS.white}
-      marginTop={capTop(18)}
-      marginBottom={subtitle ? 0 : baseline(18)}
-    />
-    {subtitle ? (
-      <CustomText
-        label={subtitle}
-        fontSize={14}
-        fontFamily={fonts.medium}
-        color={SHOWS.white64}
-        marginTop={capGap(16, 18, 14)}
-        marginBottom={baseline(14)}
-      />
-    ) : null}
-  </View>
-);
+// Section title: the one shared components/SectionTitle (Dec 10)
+export { default as SectionTitle } from "../../../../components/SectionTitle";
 
-/**
- * Info line under a field: 12 info icon · 4 · Regular 12 −3%. `parts` lets
- * words switch to Medium white (TOS / delete notes).
- */
-export const InfoLine = ({
-  label,
-  parts,
-  color = SHOWS.white64,
-  icon = "info",
-  iconColor,
-  iconSize = 12,
-  center,
-  multiline,
-  style,
-}) => (
-  <View
-    style={[
-      styles.info,
-      center && styles.infoCenter,
-      multiline && styles.infoMultiline,
-      style,
-    ]}
-  >
-    <Icons
-      family={icon === "cancel" ? "MaterialSymbolsRoundedFilled" : "MaterialSymbolsRounded"}
-      name={icon}
-      size={iconSize}
-      color={iconColor || color}
-      style={multiline ? styles.infoIconTop : null}
-    />
-    <CustomText
-      fontSize={12}
-      letterSpacing={-0.36}
-      color={color}
-      containerStyle={center ? null : styles.flexShrink}
-      // multi-line notes: first line's cap aligned with the icon row
-      marginTop={multiline ? -2.4 : 0}
-    >
-      {parts
-        ? parts.map((part, i) => (
-            <Text
-              key={i}
-              style={
-                part.strong
-                  ? { fontFamily: fonts.medium, color: SHOWS.white }
-                  : null
-              }
-            >
-              {part.text}
-            </Text>
-          ))
-        : label}
-    </CustomText>
-  </View>
-);
 
-/* ───────────────────────────── fields ──────────────────────────────── */
-
-export const FieldLabel = ({ label }) => (
-  <CustomText
-    label={label}
-    textTransform="uppercase"
-    fontSize={LABEL_SIZE}
-    fontFamily={fonts.medium}
-    color={SHOWS.white64}
-    marginTop={capTop(LABEL_SIZE)}
-    numberOfLines={1}
-  />
-);
-
-/** Box with the translucent fill (r12). */
-export const FieldBox = ({ children, style, height = FIELD_HEIGHT }) => (
-  <View style={[styles.box, height ? { height } : null, style]}>
-    <GlassFill fill={SHOWS.white04} borderRadius={12} />
-    {children}
-  </View>
-);
-
-/**
- * Tappable field: label + value (Medium 14 or 16) + chevron.
- * `valueNode` replaces the text (cast names with badges, currency flag).
- */
-export const SelectField = ({
-  label,
-  value,
-  placeholder,
-  valueSize = 14,
-  valueNode,
-  onPress,
-  disabled,
-  style,
-  chevron = "chevron_right",
-}) => (
-  <TouchableOpacity activeOpacity={0.8} onPress={onPress} disabled={disabled}>
-    <FieldBox style={style}>
-      <View style={styles.fieldColumn}>
-        <FieldLabel label={label} />
-        <View
-          style={{
-            marginTop: capGap(10, LABEL_SIZE, valueSize),
-            marginBottom: baseline(valueSize),
-          }}
-        >
-          {valueNode || (
-            <CustomText
-              label={value || placeholder || ""}
-              fontSize={valueSize}
-              fontFamily={fonts.medium}
-              letterSpacing={valueSize === 16 ? -0.32 : 0}
-              color={value ? SHOWS.white : SHOWS.white48}
-              numberOfLines={1}
-            />
-          )}
-        </View>
-      </View>
-      <Icons
-        family="MaterialSymbolsRounded"
-        name={chevron}
-        size={24}
-        color={SHOWS.white64}
-      />
-    </FieldBox>
-  </TouchableOpacity>
-);
-
-/**
- * Text field: label + TextInput (Medium 14 white, placeholder @48%).
- * `height` > 56 → multiline (Synopsis 178 / New Show synopsis 120).
- */
-export const InputField = forwardRef(
-  (
-    {
-      label,
-      value,
-      onChangeText,
-      placeholder,
-      valueSize = 14,
-      height = FIELD_HEIGHT,
-      keyboardType,
-      maxLength,
-      multiline,
-      style,
-      inputProps,
-    },
-    ref,
-  ) => {
-    const lineBox = valueSize * 1.4;
-    return (
-      <FieldBox
-        height={height}
-        style={[multiline && styles.boxMultiline, style]}
-      >
-        <View style={[styles.fieldColumn, multiline && styles.fieldColumnTop]}>
-          <FieldLabel label={label} />
-          <TextInput
-            ref={ref}
-            value={value}
-            onChangeText={onChangeText}
-            placeholder={placeholder}
-            placeholderTextColor={SHOWS.white48}
-            selectionColor={SHOWS.gold}
-            keyboardType={keyboardType}
-            maxLength={maxLength}
-            multiline={multiline}
-            textAlignVertical={multiline ? "top" : "center"}
-            style={[
-              styles.input,
-              {
-                fontSize: valueSize,
-                letterSpacing: valueSize === 16 ? -0.32 : 0,
-                marginTop: capGap(10, LABEL_SIZE, valueSize),
-                marginBottom: multiline ? 0 : baseline(valueSize),
-                height: multiline ? undefined : lineBox,
-              },
-              multiline && styles.inputMultiline,
-            ]}
-            {...inputProps}
-          />
-        </View>
-      </FieldBox>
-    );
-  },
-);
-
-/** Field with a toggle: label + Yes/No + the PSC switch (gold). */
-export const ToggleField = ({ label, value, onValueChange, valueSize = 14 }) => (
-  <FieldBox>
-    <View style={styles.fieldColumn}>
-      <FieldLabel label={label} />
-      <CustomText
-        label={value ? "Yes" : "No"}
-        fontSize={valueSize}
-        fontFamily={fonts.medium}
-        letterSpacing={valueSize === 16 ? -0.32 : 0}
-        color={SHOWS.white}
-        marginTop={capGap(10, LABEL_SIZE, valueSize)}
-        marginBottom={baseline(valueSize)}
-      />
-    </View>
-    <View style={styles.switchSlot}>
-      <CustomSwitch value={value} setValue={onValueChange} bgColor={SHOWS.gold} />
-    </View>
-  </FieldBox>
-);
-
-/** A field + its info line (6 apart). */
-export const FieldGroup = ({ children, info }) => (
-  <View>
-    {children}
-    {info}
-  </View>
-);
+/* Form fields (FieldShell / FieldLabel / SelectField / InputField /
+   ToggleField / InfoLine) live in components/FormField — Dec 10. */
 
 /** 1pt white 4% rule between form blocks. */
 export const FormDivider = () => <View style={styles.divider} />;
@@ -409,9 +154,6 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  flexShrink: {
-    flexShrink: 1,
-  },
   header: {
     position: "absolute",
     top: 0,
@@ -421,72 +163,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 8,
   },
-  headerRow: {
-    height: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  headerLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
   circle: {
     width: 40,
     height: 40,
     borderRadius: 100,
     overflow: "hidden",
     alignItems: "center",
-    justifyContent: "center",
-  },
-  info: {
-    marginTop: 6,
-    minHeight: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  infoCenter: {
-    justifyContent: "center",
-  },
-  infoMultiline: {
-    alignItems: "flex-start",
-  },
-  infoIconTop: {
-    marginTop: 0,
-  },
-  box: {
-    borderRadius: 12,
-    overflow: "hidden",
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  boxMultiline: {
-    alignItems: "flex-start",
-    paddingTop: 12,
-    paddingBottom: 12,
-  },
-  fieldColumn: {
-    flex: 1,
-  },
-  fieldColumnTop: {
-    alignSelf: "stretch",
-  },
-  input: {
-    padding: 0,
-    fontFamily: fonts.medium,
-    color: SHOWS.white,
-  },
-  inputMultiline: {
-    flex: 1,
-  },
-  switchSlot: {
-    height: 28,
     justifyContent: "center",
   },
   divider: {

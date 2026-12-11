@@ -41,10 +41,14 @@ const AppLoader = ({ isVisible }) => {
         );
       });
 
-      Animated.parallel(animations).start();
+      const parallel = Animated.parallel(animations);
+      parallel.start();
+      return parallel;
     };
 
-    animateDots();
+    const running = animateDots();
+    // stop the four loops when the loader unmounts (they ran on forever)
+    return () => running.stop();
   }, []);
 
   return (

@@ -1,4 +1,5 @@
 import PscSpinner from "../../../components/PscSpinner";
+import SearchInput from "../../../components/SearchInput";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -15,14 +16,12 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import { GlassFill } from "../BandMateMatching/molecules/matchLayout";
 import { CompanyRowsSkeleton } from "../Jobs/molecules/JobSkeletons";
 import {
-  CloseCircle,
   Dot,
   HEADER_TOP_GAP,
   INK,
   LogoBox,
   MSF,
   Radio,
-  SearchPill,
   Separator,
   WHITE_4,
   WHITE_48,
@@ -193,20 +192,15 @@ const SelectCompany = ({ route }) => {
       headerUnScrollable={() => (
         <View style={styles.header}>
           <View style={styles.searchRow}>
-            <SearchPill
+            {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button.
+                No autofocus (client, Dec 7: the keyboard opened on its own
+                and there was no way to close it). */}
+            <SearchInput
               value={query}
               onChangeText={setQuery}
               placeholder={kind === "school" ? "Search a school..." : "Search a business..."}
-              // Figma Search-bar (8574:5835): padding 10 / 10, gap 4, 20pt
-              // icons — the filled clear icon sits 10 from the top, bottom
-              // and right edges. No autofocus (client, Dec 7: the keyboard
-              // opened on its own and there was no way to close it).
-              paddingHorizontal={10}
-              gap={4}
-              clearSize={20}
-              clearColor={WHITE_48}
+              onClose={() => navigation.goBack()}
             />
-            <CloseCircle onPress={() => navigation.goBack()} />
           </View>
           <View style={styles.letters}>
             {LETTER_RANGES.map((r) => {

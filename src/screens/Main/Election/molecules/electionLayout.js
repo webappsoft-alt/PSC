@@ -3,6 +3,7 @@ import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import { COLORS } from "../../../../utils/COLORS";
 import { GlassFill, Glyph, fitLine } from "../../TvShow/molecules/showsLayout";
+import SharedSectionTitle, { SeeMore } from "../../../../components/SectionTitle";
 
 /**
  * Figma › Poll-Detail-Page (national 8103:4259 · département 8127:6977).
@@ -146,16 +147,9 @@ export const Fit = ({ size = 14, box, ...props }) => (
  * Évolutions 18, Key Figures 12) with the cap centred; default hugs (13).
  */
 export const SectionTitle = ({ label, containerStyle, box }) => (
-  <CustomText
-    fontSize={18}
-    label={toTitle(label)}
-    fontFamily={fonts.medium}
-    letterSpacing={-0.5}
-    color={EL.white}
-    marginTop={box ? fitLine(18, box) : trim(18)}
-    marginBottom={box ? fitLine(18, box) : trim(18)}
-    containerStyle={containerStyle}
-  />
+  // the one shared section title (components/SectionTitle), with the
+  // election title-casing ("SI Summary" → "Si Summary")
+  <SharedSectionTitle label={toTitle(label)} transform="none" box={box} containerStyle={containerStyle} />
 );
 
 /** Section subtitle: Regular 12 @64 */
@@ -194,23 +188,8 @@ export const Section = ({ gap = 12, style, children, onLayout }) => (
   </View>
 );
 
-/** "SEE MORE ›" (Figma Frame 18144): SemiBold 12 UPPER @64 + 16 circle */
-export const SeeMore = () => (
-  <View style={styles.seeMore}>
-    <Fit
-      size={12}
-      box={8}
-      label="See more"
-      fontFamily={fonts.semiBold}
-      textTransform="uppercase"
-      color={EL.white64}
-    />
-    <View style={styles.seeMoreCircle}>
-      <GlassFill fill={EL.white04} />
-      <Glyph family={MS} name="chevron_right" size={14} color={EL.gold} />
-    </View>
-  </View>
-);
+/** "SEE MORE ›": the one shared link (components/SectionTitle) */
+export { SeeMore };
 
 /** Rail header: 18 icon · 4 · Medium 18 title … SEE MORE (Figma Frame 18145) */
 export const RailHeader = ({ icon, family = MS, title }) => (
@@ -234,15 +213,6 @@ const styles = StyleSheet.create({
   // Figma list indentation 1 (bullet column)
   bulletCol: { width: 21, paddingLeft: 8.75, paddingTop: 3.6 },
   bulletDot: { width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: EL.white64 },
-  seeMore: { flexDirection: "row", alignItems: "center", gap: 4 },
-  seeMoreCircle: {
-    width: 16,
-    height: 16,
-    borderRadius: 100,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   railHeader: {
     height: 18,
     flexDirection: "row",

@@ -21,6 +21,7 @@ import {
   View,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Provider } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
@@ -362,6 +363,11 @@ const AppContent = () => {
             <PersistGate loading={null} persistor={persistor}>
               <VolumeButtonBridge />
               <GestureHandlerRootView style={{ flex: 1 }}>
+                {/* keyboard-controller: UI that moves frame-by-frame with the
+                    keyboard (chat composer). iOS: always on (no side effects).
+                    Android: off by default — the chat screen turns it on while
+                    focused, so the rest of the app keeps adjustResize */}
+                <KeyboardProvider enabled={Platform.OS === "ios"}>
                 <SocketProvider>
                   <CreateCameraProvider>
                     <PublishSelectionProvider>
@@ -386,6 +392,7 @@ const AppContent = () => {
                     </PublishSelectionProvider>
                   </CreateCameraProvider>
                 </SocketProvider>
+                </KeyboardProvider>
                 {showNetworkError ? (
                   <NoConnection onRetry={retryConnection} />
                 ) : null}

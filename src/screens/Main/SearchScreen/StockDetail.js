@@ -32,6 +32,8 @@ import ImageFast from "../../../components/ImageFast";
 import { Bone, SkeletonGroup } from "../../../components/Skeleton";
 import TrimText, { ABOVE_CAP, BELOW_BASELINE } from "../../../components/TrimText";
 import { useFontScale } from "../../../contexts/FontScaleContext";
+import FigmaIcon from "../../../components/FigmaIcon";
+import { FooterProgressiveBlur } from "../../../components/HeaderProgressiveBlur";
 import { del, get, post } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
 import { ToastMessage } from "../../../utils/ToastMessage";
@@ -184,6 +186,116 @@ const ChartPaths = memo(({ target, plotW }) => {
     </>
   );
 });
+
+const compactVotes = (n) => {
+  const v = Math.max(0, Number(n) || 0);
+  const f = (x, suf) => `${(Math.round(x * 10) / 10).toString().replace(/\.0$/, "")}${suf}`;
+  if (v >= 1e6) return f(v / 1e6, "M");
+  if (v >= 1e3) return f(v / 1e3, "k");
+  return String(v);
+};
+
+/**
+ * Figma Search-Stock-Detail footer (8760:8480 "Frame 48096581"): pad 8 / 12 /
+ * 34 / 12, gap 8, background blur 16 — help 16 + "How do you see the stock
+ * closing today?" Medium 14 / −2 % (centred) · two 48 pills, gap 6: Bearish
+ * (trending_down 16 · 6 · Medium 16 / −2 %) and Bullish (Medium 16 · 6 ·
+ * trending_up 16), each over "groups 12 · 4 · N votes" Medium 10 / −2 %.
+ * Idle white 4 % + white text; the user's pick gold #A19375 + #121212.
+ */
+const SentimentFooter = ({ symbol, bottomInset }) => {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!symbol) return undefined;
+    let alive = true;
+    get(`career/market/${encodeURIComponent(symbol)}/sentiment`)
+      .then((r) => alive && r?.data?.data && setState(r.data.data))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [symbol]);
+
+  const vote = async (side) => {
+    if (busy || !symbol) return;
+    const prev = state;
+    // optimistic (from zero counts when the first load hasn't answered)
+    {
+      const next = { bearish: 0, bullish: 0, mine: null, ...(prev || {}) };
+      if (prev.mine) next[prev.mine] = Math.max(0, next[prev.mine] - 1);
+      if (prev.mine === side) next.mine = null;
+      else {
+        next[side] += 1;
+        next.mine = side;
+      }
+      setState(next);
+    }
+    setBusy(true);
+    try {
+      const r = await post(`career/market/${encodeURIComponent(symbol)}/sentiment`, { side });
+      if (r?.data?.data) setState(r.data.data);
+      else throw new Error("vote failed");
+    } catch (e) {
+      setState(prev);
+      ToastMessage("Could not save your vote", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const Pill = ({ side, label, icon, iconFirst }) => {
+    const on = state?.mine === side;
+    const ink = on ? INK : "#FFFFFF";
+    return (
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => vote(side)}
+        style={[styles.votePill, { backgroundColor: on ? "#A19375" : W4 }]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={label}
+      >
+        {!on ? <GlassSurface fill={W4} /> : null}
+        <View style={styles.voteLabelRow}>
+          {iconFirst ? <FigmaIcon name={icon} size={16} color={ink} /> : null}
+          <TrimText fontSize={16} fontFamily={fonts.medium} letterSpacing={-0.32} color={ink} label={label} />
+          {!iconFirst ? <FigmaIcon name={icon} size={16} color={ink} /> : null}
+        </View>
+        <View style={styles.voteCountRow}>
+          <FigmaIcon name="groups_12" size={12} color={on ? INK : W64} />
+          <TrimText
+            fontSize={10}
+            fontFamily={fonts.medium}
+            letterSpacing={-0.2}
+            color={ink}
+            label={`${compactVotes(state?.[side] || 0)} ${(state?.[side] || 0) === 1 ? "vote" : "votes"}`}
+          />
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={[styles.voteFooter, { paddingBottom: Math.max(bottomInset, 12) }]}>
+      <FooterProgressiveBlur />
+      <View style={styles.voteQuestion}>
+        <FigmaIcon name="help_bubble" size={16} color="#FFFFFF" />
+        <TrimText
+          fontSize={14}
+          fontFamily={fonts.medium}
+          letterSpacing={-0.28}
+          color="#FFFFFF"
+          label="How do you see the stock closing today?"
+        />
+      </View>
+      <View style={styles.voteRow}>
+        <Pill side="bearish" label="Bearish" icon="trending_down_16" iconFirst />
+        <Pill side="bullish" label="Bullish" icon="trending_up_16" />
+      </View>
+    </View>
+  );
+};
 
 const StockDetail = () => {
   const navigation = useNavigation();
@@ -726,6 +838,7 @@ const StockDetail = () => {
         )}
       </ScrollView>
       {header}
+      {data ? <SentimentFooter symbol={symbol} bottomInset={insets.bottom} /> : null}
 
       <DatePicker
         modal
@@ -870,7 +983,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topLine: { height: 1, backgroundColor: W4 },
-  body: { paddingTop: 12, paddingHorizontal: 12, paddingBottom: 64, gap: 16, backgroundColor: INK },
+  body: { paddingTop: 12, paddingHorizontal: 12, paddingBottom: 64 + 114, gap: 16, backgroundColor: INK },
+  voteFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 8,
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  voteQuestion: { height: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  voteRow: { flexDirection: "row", gap: 6 },
+  votePill: {
+    flex: 1,
+    height: 48,
+    borderRadius: 100,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2, // Figma: label row (16) · 2 · count row (12)
+  },
+  voteLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  voteCountRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   companyBlock: { gap: 12 },
   idRow: { height: 32, flexDirection: "row", alignItems: "center", gap: 8 },
   logo: { width: 32, height: 32, borderRadius: 0, overflow: "hidden" },

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import CustomText from "../../../../components/CustomText";
 import fonts from "../../../../assets/fonts";
 import { COLORS } from "../../../../utils/COLORS";
-import CustomToggle from "../../../../components/CustomToggle";
+import CustomSwitch from "../../../../components/CustomSwitch";
 import ImageFast from "../../../../components/ImageFast";
 import { Images } from "../../../../assets/images";
 import CustomCheckBox from "../../../../components/CustomCheckBox";
@@ -104,8 +104,8 @@ const ToggleCard = ({
         {isOption ? (
           <CustomCheckBox value={value || false} onValueChange={setValue} />
         ) : (
-          <CustomToggle
-            activeColor={COLORS.buttonColor}
+          <CustomSwitch
+            bgColor={COLORS.buttonColor}
             value={controlled ? value : localValue}
             setValue={controlled ? setValue : setLocalValue}
           />

@@ -1,13 +1,11 @@
 import PscSpinner from "../../../components/PscSpinner";
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
-import { BlurView } from "@react-native-community/blur";
 import {
   useIsFocused,
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import LottieView from "lottie-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,10 +15,7 @@ import {
   Image,
   Keyboard,
   PanResponder,
-  Platform,
-  ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -31,10 +26,8 @@ import { useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
 import { Images } from "../../../assets/images";
 import Blur from "../../../components/Blur";
-import BottomSheetComponent from "../../../components/BottomSheetComponent";
 import CustomText from "../../../components/CustomText";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import { GlassSurface } from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -43,7 +36,7 @@ import { get, post } from "../../../services/ApiRequest";
 import { COLORS } from "../../../utils/COLORS";
 import { uploadAndGetUrl } from "../../../utils/constants";
 import UploadImageCustom from "../../../components/UploadImageCustom";
-import CommentModal from "../CommentScreen/molecules/CommentModal";
+import ShortsCommentSheet from "./molecules/ShortsCommentSheet";
 import HomeHeader from "../Home/molecules/HomeHeader";
 import LeftBottomOverlay from "./molecules/LeftBottomOverlay";
 import RightBottomOverlay from "./molecules/RightBottomOverlay";
@@ -116,7 +109,7 @@ const ShortWithId = () => {
   const videoRefs = useRef({});
   const progressAnimations = useRef({});
 
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
 
   const {
     data: postData,
@@ -323,7 +316,6 @@ const ShortWithId = () => {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [sortBy, setSortBy] = useState("mostRecent"); // Default to most recent
   const commentInputRef = useRef(null);
-  const [keyboardHeight] = useState(new Animated.Value(0));
   const emojis = ["😀", "😂", "😍", "🥲", "😎", "🤯", "😭", "🔥", "❤️", "👍"];
 
   // Track local comment counts for each post
@@ -332,37 +324,7 @@ const ShortWithId = () => {
   // Track if sheet is open
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
-  const commentSnapPoints = useMemo(() => ["70%", "100%"], []);
 
-  // Keyboard handling for comment input
-  useEffect(() => {
-    const keyboardShowEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const keyboardHideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const keyboardShow = Keyboard.addListener(keyboardShowEvent, (event) => {
-      sheetRef.current?.snapToIndex(1);
-      Animated.timing(keyboardHeight, {
-        duration: event.duration || 250,
-        toValue: event.endCoordinates.height,
-        useNativeDriver: false,
-      }).start();
-    });
-
-    const keyboardHide = Keyboard.addListener(keyboardHideEvent, (event) => {
-      Animated.timing(keyboardHeight, {
-        duration: event.duration || 250,
-        toValue: 0,
-        useNativeDriver: false,
-      }).start();
-    });
-
-    return () => {
-      keyboardShow.remove();
-      keyboardHide.remove();
-    };
-  }, []);
 
   const fetchComments = async (
     postId = selectedPostForComment?._id,
@@ -384,19 +346,10 @@ const ShortWithId = () => {
     }
   };
 
-  const handleTabChange = (tabIndex) => {
-    // If clicking the same tab that's already active, remove sorting
-    const currentTabIndex =
-      sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : -1;
-
-    if (currentTabIndex === tabIndex) {
-      setSortBy("");
-      fetchComments(selectedPostForComment?._id, "");
-    } else {
-      const sortParam = tabIndex === 0 ? "mostLiked" : "mostRecent";
-      setSortBy(sortParam);
-      fetchComments(selectedPostForComment?._id, sortParam);
-    }
+  const handleTabChange = (sortQuery) => {
+    // Figma Filters-Sorting-Comments: "<sort>&period=<p>" after ?sort=
+    setSortBy(sortQuery);
+    fetchComments(selectedPostForComment?._id, sortQuery);
   };
 
   const handleLikeReaction = async (comment) => {
@@ -481,6 +434,8 @@ const ShortWithId = () => {
     setIsSheetOpen(true);
     sheetRef.current?.snapToIndex(0);
   };
+
+  const handleCancelReply = useCallback(() => setReplyingTo(null), []);
 
   const handleImagePick = () => {
     setShowImagePicker(true);
@@ -664,7 +619,6 @@ const ShortWithId = () => {
     setCommentText((prev) => (prev || "") + emoji);
     // Focus the input and make sure sheet stays at proper snap point
     commentInputRef.current?.focus();
-    sheetRef.current?.snapToIndex(1);
   };
 
   // Render individual video item
@@ -905,9 +859,6 @@ const ShortWithId = () => {
     [],
   );
 
-  const handleOnFocus = useCallback(() => {
-    sheetRef.current?.expand();
-  }, []);
 
   if (isLoading && !isRefetching) {
     return (
@@ -959,225 +910,38 @@ const ShortWithId = () => {
       <View style={{ flex: 1 }}>
         {postData && renderVideoItem({ item: postData, index: 0 })}
       </View>
-      {/* Absolute wrapper to prevent layout interference with FlatList */}
-      <View
-        pointerEvents="box-none"
-        style={{
-          height: SCREEN_HEIGHT / 1.1,
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 12,
+      <ShortsCommentSheet
+        sheetRef={sheetRef}
+        onChange={(index) => setIsSheetOpen(index >= 0)}
+        onClose={() => {
+          setIsSheetOpen(false);
+          setReplyingTo(null);
+          Keyboard.dismiss();
         }}
-      >
-        <BottomSheetComponent
-          ref={sheetRef}
-          snapPoints={commentSnapPoints}
-          enableScrollView={false}
-          enableDynamicSizing={false}
-          initialIndex={-1}
-          enablePanDownToClose
-          onChange={(index) => {
-            setIsSheetOpen(index >= 0);
-          }}
-          onClose={() => {
-            setIsSheetOpen(false);
-            setSelectedPostForComment(null);
-            setReplyingTo(null);
-            Keyboard.dismiss();
-          }}
-        >
-          <View style={styles.sheetHeader}>
-            <CustomText
-              fontFamily={fonts.semiBold}
-              label={`${comments.length || 0} Comment${
-                comments.length !== 1 ? "s" : ""
-              }`}
-              fontSize={20}
-              lineHeight={20 * 1.4}
-              color={COLORS.white}
-            />
-            <TouchableOpacity onPress={() => sheetRef.current?.close()}>
-              <Image source={Images.commentCross} style={styles.closeIcon} />
-            </TouchableOpacity>
-          </View>
+        comments={comments}
+        loading={commentLoading}
+        post={selectedPostForComment}
+        sortBy={sortBy}
+        onSortChange={handleTabChange}
+        onReply={setReplyingTo}
+        onLike={handleLikeReaction}
+        userData={userData}
+        composerVisible={isSheetOpen}
+        inputRef={commentInputRef}
+        text={commentText}
+        onChangeText={setCommentText}
+        isSubmitting={isSubmittingComment}
+        selectedImageUrl={selectedImageUrl}
+        onRemoveImage={handleRemoveImage}
+        onPickImage={handleImagePick}
+        isUploadingImage={isUploadingImage}
+        onSend={handleSendComment}
+        emojis={emojiData}
+        onEmojiPress={handleEmojiPress}
+        replyingTo={replyingTo}
+        onCancelReply={handleCancelReply}
+      />
 
-          <View style={styles.sheetContentWrapper}>
-            <CommentModal
-              comments={comments}
-              loading={commentLoading}
-              post={selectedPostForComment}
-              onReply={setReplyingTo}
-              onLike={handleLikeReaction}
-              onTabChange={handleTabChange}
-              userData={userData}
-              currentTab={
-                sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : null
-              }
-            />
-          </View>
-
-          {/* Comment Input Footer */}
-        </BottomSheetComponent>
-
-        {isSheetOpen && (
-          <Animated.View
-            style={[
-              styles.commentInputWrapper,
-              {
-                marginBottom:
-                  Platform.OS === "android" && Platform.Version < 35
-                    ? 0
-                    : keyboardHeight,
-                zIndex: 999,
-                paddingBottom: Platform.OS === "ios" ? insets.bottom : 20,
-              },
-            ]}
-          >
-            <Blur blurAmount={1} blurType="dark" />
-
-            {replyingTo && (
-              <BlurView style={styles.replyBlur} blurType="dark" blurAmount={3}>
-                <View style={styles.replyIndicator}>
-                  <View style={styles.replyIndicatorLeft}>
-                    <Icons
-                      name="corner-down-right"
-                      family="Feather"
-                      size={14}
-                      color={"rgba(255, 255, 255, 0.64)"}
-                    />
-                    <CustomText
-                      label={`Replying to `}
-                      fontSize={12}
-                      color={"rgba(255, 255, 255, 0.64)"}
-                      marginLeft={6}
-                    />
-                    {replyingTo?.comment?.startsWith("https://") ? (
-                      <LottieView
-                        source={{ uri: replyingTo.comment }}
-                        autoPlay
-                        loop
-                        style={{ width: 20, height: 20, marginLeft: 4 }}
-                      />
-                    ) : (
-                      <CustomText
-                        label={replyingTo?.comment || "user"}
-                        fontSize={12}
-                        color={"rgba(255, 255, 255, 0.64)"}
-                        numberOfLines={1}
-                        style={{ maxWidth: 200 }}
-                      />
-                    )}
-                  </View>
-                  <TouchableOpacity onPress={() => setReplyingTo(null)}>
-                    <Icons
-                      name="x"
-                      family="Feather"
-                      size={16}
-                      color={"rgba(255, 255, 255, 0.64)"}
-                    />
-                  </TouchableOpacity>
-                </View>
-              </BlurView>
-            )}
-            <View>
-              <View style={styles.inputRow}>
-                <Image
-                  source={Images.CommentEmojie}
-                  style={{ height: 40, width: 40, marginRight: 8 }}
-                />
-                <View style={styles.commentInputContainer}>
-                  <GlassSurface />
-                  <TextInput
-                    ref={commentInputRef}
-                    value={commentText}
-                    style={styles.commentInput}
-                    placeholder="Type message"
-                    placeholderTextColor={"rgba(255, 255, 255, 0.48)"}
-                    onChangeText={setCommentText}
-                    multiline
-                    maxLength={500}
-                    editable={!isSubmittingComment}
-                    onFocus={handleOnFocus}
-                  />
-                  <Image
-                    resizeMode="contain"
-                    source={Images.commentGif}
-                    style={{ height: 24, width: 24 }}
-                  />
-                  {selectedImageUrl ? (
-                    <View style={{ position: "relative" }}>
-                      <ImageFast source={{ uri: selectedImageUrl }} style={styles.previewImageInline} isView />
-                      <TouchableOpacity onPress={handleRemoveImage} style={styles.removeImageBtnInline}>
-                        <Icons name="x" family="Feather" size={10} color={COLORS.white} />
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <TouchableOpacity onPress={handleImagePick} disabled={isUploadingImage}>
-                      {isUploadingImage ? (
-                        <PscSpinner size="small" color={COLORS.white} style={{ marginLeft: 8 }} />
-                      ) : (
-                        <Image
-                          resizeMode="contain"
-                          source={Images.commentCam}
-                          style={{ height: 20, width: 20, marginLeft: 8 }}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleSendComment}
-                  style={[
-                    styles.commentSendBtn,
-                    ((!commentText?.trim() && !selectedImageUrl) || isSubmittingComment) &&
-                      styles.sendBtnDisabled,
-                  ]}
-                  disabled={
-                    (!commentText?.trim() && !selectedImageUrl) || isSubmittingComment
-                  }
-                >
-                  {isSubmittingComment ? (
-                    <PscSpinner size="small" color={COLORS.white} />
-                  ) : (
-                    <Icons
-                      name={"arrow-right"}
-                      family={"Feather"}
-                      size={18}
-                      color={COLORS.white}
-                    />
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.emojiStrip}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: 4 }}
-                >
-                  {emojiData.map((emoji, index) => (
-                    <TouchableOpacity
-                      key={index.toString()}
-                      style={{ padding: 6 }}
-                      onPress={() => handleEmojiPress(emoji.char)}
-                    >
-                      <LottieView
-                        source={{ uri: emoji.url }}
-                        autoPlay
-                        loop
-                        style={{ width: 32, height: 32 }}
-                      />
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            </View>
-          </Animated.View>
-        )}
-      </View>
       <UploadImageCustom
         imageModal={showImagePicker}
         setImageModal={setShowImagePicker}

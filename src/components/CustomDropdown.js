@@ -17,6 +17,7 @@ import { COLORS } from "../utils/COLORS";
 import CustomInput from "./CustomInput";
 import { useTheme } from "../contexts/ThemeContext";
 import SearchInput from "./SearchInput";
+import { SelectField } from "./FormField";
 
 const PAGE_SIZE = 20;
 
@@ -168,98 +169,44 @@ const CustomDropdown = ({
 
   return (
     <View>
-      {/* Figma "Bar-de-recherche" select field (Publish-A-Post 2257:2685,
-          Profile 2264:762): 56 tall, r12, white 4 %, pad 12 · label Medium 12
-          @64 % uppercase → 10 → value Medium 16 · expand_more 24 @64 %.
-          Client (Dec 3): the old field drew a 1pt translucent border over a
-          translucent fill (an outline + a glitch at the corners) and was 50
-          tall — not the same box as the other fields. One fill, no border
-          (a red border only for an error). */}
-      <TouchableOpacity
-        activeOpacity={0.6}
-        style={[
-          styles.field,
-          {
-            // Figma: the info line sits 6 under its field
-            marginBottom: error ? 5 : cardInfo ? 6 : marginBottom ?? 15,
-            marginTop,
-            backgroundColor:
-              error || isError
-                ? "#EE10450A"
-                : showSuccessColor
-                ? "#64CD750A"
-                : colors.surfaceAlt,
-          },
-          (error || isError || showSuccessColor) && {
-            borderWidth: 1,
-            borderColor: error || isError ? "#EE1045CC" : "#64CD75",
-          },
-        ]}
-        onPress={onPress ? onPress : openModal}
-        disabled={disabled}
+      {/* the one shared select field (components/FormField, Figma
+          "Bar-de-recherche"): label · value · expand_more */}
+      <View
+        style={{
+          // Figma: the info line sits 6 under its field
+          marginBottom: error ? 6 : cardInfo ? 0 : marginBottom ?? 15,
+          marginTop,
+        }}
       >
-        <View style={styles.fieldColumn}>
-          {withLabel && (
-            <CustomText
-              label={withLabel}
-              fontFamily={fonts.medium}
-              fontSize={12}
-              textTransform={"uppercase"}
-              numberOfLines={1}
-              color={
-                error || isError
-                  ? "#EE1045CC"
-                  : showSuccessColor
-                  ? "#64CD75"
-                  : colors.textSecondary
-              }
-              // cap-trimmed to the Figma 8pt text box
-              marginTop={(8 - 12 * 1.4) / 2}
-              marginBottom={(8 - 12 * 1.4) / 2}
-            />
-          )}
-
-          <View style={styles.valueRow}>
-            <CustomText
-              label={text || value?.title || value || placeholder || ""}
-              color={
-                error || isError
-                  ? "#EE1045"
-                  : showSuccessColor
-                  ? "#64CD75"
-                  : value
-                  ? colors.text
-                  : colors.iconMuted
-              }
-              fontFamily={fonts.medium}
-              fontSize={16}
-              numberOfLines={1}
-              containerStyle={styles.shrink}
-              // cap-trimmed to the Figma 11pt text box
-              marginTop={(11 - 16 * 1.4) / 2}
-              marginBottom={(11 - 16 * 1.4) / 2}
-            />
-
-            {isColor && (
-              <View
-                style={{
-                  padding: 6,
-                  backgroundColor: colorBg,
-                  marginLeft: 4,
-                }}
-              />
-            )}
-          </View>
-        </View>
-        {!showIcon ? (
-          <Icons
-            family="MaterialSymbolsRounded"
-            name="expand_more"
-            size={24}
-            color={colors.iconMuted}
-          />
-        ) : null}
-      </TouchableOpacity>
+        <SelectField
+          label={withLabel || ""}
+          value={text || value?.title || (typeof value === "string" ? value : "")}
+          placeholder={placeholder || ""}
+          onPress={onPress ? onPress : openModal}
+          disabled={disabled}
+          error={!!(error || isError)}
+          success={showSuccessColor}
+          chevron="expand_more"
+          trailing={showIcon ? "none" : "chevron"}
+          valueNode={
+            isColor ? (
+              <View style={styles.valueRow}>
+                <CustomText
+                  label={text || value?.title || value || placeholder || ""}
+                  color={value ? colors.text : colors.iconMuted}
+                  fontFamily={fonts.medium}
+                  fontSize={16}
+                  numberOfLines={1}
+                  containerStyle={styles.shrink}
+                  marginTop={(11 - 16 * 1.4) / 2}
+                  marginBottom={(11 - 16 * 1.4) / 2}
+                />
+                <View style={{ padding: 6, backgroundColor: colorBg, marginLeft: 4 }} />
+              </View>
+            ) : undefined
+          }
+        />
+      </View>
 
       {/* Modal for options — the shared FloatingSheet glass card (app
           modal rule: blurred dim backdrop + blurred glass outline, like the
@@ -325,19 +272,6 @@ const CustomDropdown = ({
 export default CustomDropdown;
 
 const styles = StyleSheet.create({
-  field: {
-    width: "100%",
-    minHeight: 56,
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  fieldColumn: {
-    flex: 1,
-    gap: 10,
-  },
   valueRow: {
     flexDirection: "row",
     alignItems: "center",

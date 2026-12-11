@@ -1,6 +1,6 @@
 import { BlurView } from "@react-native-community/blur";
 import { getPalette } from "@somesoap/react-native-image-palette";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
@@ -43,7 +43,9 @@ const UploadSkeleton = () => {
   const animatedValue = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -56,7 +58,9 @@ const UploadSkeleton = () => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [animatedValue]);
 
   const opacity = animatedValue.interpolate({
@@ -79,7 +83,8 @@ const UploadSkeleton = () => {
 
 const PhotosCover = ({ media, setMedia }) => {
   const { colors } = useTheme();
-  const styles = createStyles(colors);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [type, setType] = useState("1:1");
   const [uploading, setUploading] = useState(false);
   const [images, setImages] = useState([]);
@@ -266,7 +271,6 @@ const PhotosCover = ({ media, setMedia }) => {
           </TouchableOpacity>
           <ErrorComponent
             errorTitle={"Only .jpg .png . Maximum 2MB."}
-            color={colors.iconMuted}
             marginBottom={9}
           />
         </View>

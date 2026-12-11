@@ -1,267 +1,78 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { View } from "react-native";
 
-import CustomText from "./CustomText";
-import Icons from "./Icons";
-import ImageFast from "./ImageFast";
-
-import fonts from "../assets/fonts";
-import { Images } from "../assets/images";
-import { COLORS } from "../utils/COLORS";
-import { useTheme, isDark } from "../contexts/ThemeContext";
 import ErrorComponent from "./ErrorComponent";
+import { FieldAction, SelectField } from "./FormField";
+import FigmaIcon from "./FigmaIcon";
 
+/**
+ * Legacy tappable form row (Topic, Age rating, Location, Collaborators…) —
+ * now the one shared SelectField (components/FormField, Figma
+ * "Bar-de-recherche"). Props kept for the existing callers.
+ *   islocation → Figma Location field: 16 `location_on` #007BFF before the
+ *                value and the gold field action on the right
+ *   icColabe   → collaborator names ("A, B and 2")
+ */
 const CustomInputTextOnly = ({
   placeholder,
   value,
   withLabel,
-  labelColor,
-  borderColor = COLORS.inputBg,
   width,
-  height = 56,
   marginBottom,
   marginTop,
-  borderRadius,
-  paddingVertical,
-  search,
   Isicon,
   iconSrc,
-  isClear,
-  onChangeText,
   error,
   cardInfo,
   icColabe,
   islocation,
   collabNames = [],
   onPress,
-  placeholderColor,
 }) => {
-  const { colors } = useTheme();
-  const resolvedPlaceholderColor = placeholderColor || colors.textSecondary;
   const [showSuccessColor, setShowSuccessColor] = useState(false);
   const [prevError, setPrevError] = useState(error);
 
   useEffect(() => {
     if (prevError && !error) {
       setShowSuccessColor(true);
-      const timer = setTimeout(() => {
-        setShowSuccessColor(false);
-      }, 2000);
+      const timer = setTimeout(() => setShowSuccessColor(false), 2000);
       return () => clearTimeout(timer);
     }
     setPrevError(error);
-  }, [error]);
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const displayColor = error
-    ? "#EE1045"
-    : showSuccessColor
-    ? "#64CD75"
-    : colors.text;
+  const collabText =
+    icColabe && collabNames?.length
+      ? collabNames.slice(0, 2).join(", ") + (collabNames.length > 2 ? ` and ${collabNames.length - 2}` : "")
+      : "";
+  const shown = collabText || (value?.length ? value : "");
+
+  let trailing = "none";
+  if (islocation || iconSrc) trailing = <FieldAction icon="directions" onPress={onPress} />;
+  else if (Isicon) trailing = "chevron";
 
   return (
-    <TouchableOpacity onPress={onPress} style={{ width: width || "100%" }}>
-      <View
-        style={{
-          marginBottom: marginBottom || 8,
-          marginTop,
-          height: height,
-          width: "100%",
-          borderRadius: borderRadius || 12,
-          paddingLeft: 12,
-          justifyContent: withLabel ? "flex-start" : "center",
-          backgroundColor: error
-            ? "#EE10450A"
-            : showSuccessColor
-            ? "#64CD750A"
-            : colors.surfaceAlt,
-          // border only for an error: a translucent border over the
-          // translucent fill drew an outline / corner glitch (client, Dec 3)
-          ...(error ? { borderColor: "#EE1045CC", borderWidth: 1 } : null),
-        }}
-      >
-        {withLabel && (
-          <CustomText
-            label={withLabel}
-            color={
-              labelColor ||
-              (error
-                ? "#EE1045CC"
-                : showSuccessColor
-                ? "#64CD75"
-                : colors.textSecondary)
-            }
-            fontFamily={fonts.medium}
-            fontSize={12}
-            textTransform={"uppercase"}
-            marginTop={8}
-          />
-        )}
-        <View style={[styles.mainContainer]}>
-          {search ? (
-            <Icons
-              family="MaterialIcons"
-              name="search"
-              size={26}
-              color={colors.textSecondary}
-            />
-          ) : null}
-
-          {islocation ? (
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-            >
-              <Icons
-                family={"Ionicons"}
-                name={"location"}
-                size={14}
-                color={colors.text}
-              />
-              {/* <ImageFast
-                source={Images.LocationPin}
-                resizeMode={"contain"}
-                style={{
-                  width: 10,
-                  height: 13,
-                  opacity: !value && 0.6,
-                }}
-              /> */}
-              <CustomText
-                label={value?.length ? value : placeholder || ""}
-                color={value?.length ? displayColor : colors.iconMuted}
-                fontFamily={fonts.regular}
-                fontSize={16}
-                marginLeft={0}
-                numberOfLines={1}
-                width={290}
-                style={{ paddingVertical: paddingVertical }}
-              />
-            </View>
-          ) : icColabe && collabNames && collabNames.length > 0 ? (
-            <>
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
-              >
-                {collabNames.slice(0, 2).map((name, idx) => (
-                  <View
-                    key={`${name}-${idx}`}
-                    style={{ flexDirection: "row", alignItems: "center" }}
-                  >
-                    {idx > 0 && (
-                      <CustomText
-                        label={","}
-                        color={colors.text}
-                        fontFamily={fonts.medium}
-                        fontSize={16}
-                      />
-                    )}
-                    <CustomText
-                      label={name}
-                      color={colors.text}
-                      fontFamily={fonts.medium}
-                      fontSize={16}
-                    />
-                  </View>
-                ))}
-                {collabNames.length > 2 && (
-                  <>
-                    <CustomText
-                      label={" and "}
-                      color={colors.text}
-                      fontFamily={fonts.medium}
-                      fontSize={16}
-                    />
-                    <CustomText
-                      label={`${collabNames.length - 2}`}
-                      color={colors.text}
-                      fontFamily={fonts.medium}
-                      fontSize={16}
-                    />
-                  </>
-                )}
-              </View>
-            </>
-          ) : (
-            <CustomText
-              label={value?.length ? value : placeholder || ""}
-              color={
-                value?.length
-                  ? displayColor
-                  : placeholder
-                  ? resolvedPlaceholderColor
-                  : colors.text
-              }
-              fontFamily={fonts.regular}
-              fontSize={16}
-              marginLeft={search ? 8 : 0}
-              style={{ paddingVertical: paddingVertical }}
-            />
-          )}
-
-          {isClear && value?.length > 0 && (
-            <ImageFast
-              source={Images.clear}
-              resizeMode="contain"
-              style={{
-                width: 22,
-                height: 22,
-                marginRight: 10,
-                backgroundColor: COLORS.white,
-              }}
-              onPress={() => {
-                onChangeText?.("");
-              }}
-            />
-          )}
-        </View>
-
-        {Isicon ? (
-          <View
-            style={{
-              backgroundColor: iconSrc ? "#A1937529" : "transparent",
-              height: 32,
-              width: 32,
-              borderRadius: 100,
-              position: "absolute",
-              right: 10,
-              zIndex: 999,
-              top: withLabel ? 12 : 17,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <ImageFast
-              resizeMode={"contain"}
-              source={iconSrc || Images.Arrow}
-              style={{
-                width: iconSrc ? 16 : 14,
-                height: iconSrc ? 16 : 14,
-              }}
-            />
-          </View>
-        ) : null}
-      </View>
-
-      {cardInfo && <ErrorComponent errorTitle={cardInfo} />}
-      {error && (
-        <ErrorComponent
-          errorTitle={error}
-          color="#EE1045"
-          error={error}
-          marginBottom={4}
-        />
-      )}
-    </TouchableOpacity>
+    <View style={{ width: width || "100%", marginTop, marginBottom: error || cardInfo ? 0 : marginBottom || 8 }}>
+      <SelectField
+        label={withLabel || ""}
+        value={shown}
+        placeholder={placeholder || ""}
+        onPress={onPress}
+        error={!!error}
+        success={showSuccessColor}
+        trailing={trailing}
+        leading={
+          islocation ? (
+            <FigmaIcon name="location_on" size={16} color={shown ? "#007BFF" : "rgba(255, 255, 255, 0.48)"} />
+          ) : undefined
+        }
+      />
+      {cardInfo ? <ErrorComponent errorTitle={cardInfo} marginTop={6} marginBottom={marginBottom || 8} /> : null}
+      {error ? (
+        <ErrorComponent errorTitle={error} color="#EE1045" error={error} marginTop={6} marginBottom={marginBottom || 8} />
+      ) : null}
+    </View>
   );
 };
 
 export default CustomInputTextOnly;
-
-const styles = StyleSheet.create({
-  mainContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    // flex: 1,
-    height: 24,
-  },
-});

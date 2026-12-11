@@ -27,7 +27,8 @@ import { ToastMessage } from "../../../../utils/ToastMessage";
 import CustomInput from "../../../../components/CustomInput";
 import ScreenWrapper from "../../../../components/ScreenWrapper";
 import ScreenFooter from "../../../../components/ScreenFooter";
-import { FieldBox, HEADER_TOP_GAP, TextFieldBox, WHITE_64 } from "../../Career/molecules/CareerUI";
+import { HEADER_TOP_GAP, WHITE_64 } from "../../Career/molecules/CareerUI";
+import { FieldAction, InfoLine, InputField, SelectField } from "../../../../components/FormField";
 /**
  * Figma Chat page "Schedule-meeting-step-2" (2212:5753) → "step-3"
  * (2212:5942 in person · 2307:7913 online) → "Select-Platform" (2307:8067).
@@ -197,32 +198,17 @@ const ScheduleMeeting = ({ route }) => {
 
   /* ───────────────────────── pieces ───────────────────────── */
 
+  // the shared field (Figma Location field: leading 16 icon · gold action)
   const Field = ({ label, value, icon, onPress, style, placeholder }) => (
-    <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={[styles.field, { backgroundColor: tint(0.04) }, style]}>
-      <View style={styles.fieldText}>
-        <CustomText label={label} fontSize={12} fontFamily={fonts.medium} color={tint(0.64)} textTransform="uppercase" />
-        <View style={styles.fieldValue}>
-          {!!icon && <Icons family="MaterialSymbolsRoundedFilled" name={icon} size={16} color={value ? colors.text : tint(0.48)} />}
-          <CustomText
-            label={value || placeholder || ""}
-            fontSize={16}
-            fontFamily={fonts.medium}
-            color={value ? colors.text : tint(0.48)}
-            numberOfLines={1}
-            containerStyle={styles.shrink}
-          />
-        </View>
-      </View>
-      <View style={styles.fieldBtn}>
-        <Icons family="MaterialSymbolsRoundedFilled" name={icon || "edit"} size={16} color={GOLD} />
-      </View>
-    </TouchableOpacity>
-  );
-
-  const Info = ({ label, color }) => (
-    <View style={styles.info}>
-      <Icons family="MaterialSymbolsRounded" name="info" size={12} color={color || tint(0.48)} />
-      <CustomText label={label} fontSize={12} letterSpacing={-0.36} color={color || tint(0.48)} containerStyle={styles.shrink} />
+    <View style={style}>
+      <SelectField
+        label={label}
+        value={value}
+        placeholder={placeholder}
+        onPress={onPress}
+        leading={icon ? <Icons family="MaterialSymbolsRoundedFilled" name={icon} size={16} color={value ? colors.text : tint(0.48)} /> : null}
+        trailing={<FieldAction icon={icon || "edit"} />}
+      />
     </View>
   );
 
@@ -286,30 +272,26 @@ const ScheduleMeeting = ({ route }) => {
           {/* Figma 2307:7962 — the shared field box (client, Dec 3: "use
               the components here"): PLATFORM · logo 14 · 6 · name ·
               chevron_right 24 @64 % */}
-          <FieldBox
+          <SelectField
             label="PLATFORM"
             value={platform}
             placeholder="Select a platform"
-            valueLetterSpacing={0}
-            valueRowGap={6}
-            chevronColor={WHITE_64}
             leading={platform ? <Image source={PLATFORM_LOGOS[platform]} style={styles.platformValueLogo} /> : null}
             onPress={() => setPlatformOpen(true)}
           />
           <View style={styles.block}>
-            <TextFieldBox
+            <InputField
               label="COPY AND PASTE THE LINK"
               value={link}
               onChangeText={setLink}
               placeholder={LINK_RULES[platform]?.placeholder || "Paste the meeting link"}
               keyboardType="url"
               autoCapitalize="none"
-              valueLetterSpacing={0}
             />
             {linkTyped && platform && !linkValid ? (
-              <Info label={LINK_RULES[platform].error} color="#EE1045" />
+              <InfoLine flush label={LINK_RULES[platform].error} color="#EE1045" />
             ) : (
-              <Info label="You need to create the meeting prior." />
+              <InfoLine flush label="You need to create the meeting prior." />
             )}
           </View>
         </>
@@ -322,7 +304,7 @@ const ScheduleMeeting = ({ route }) => {
             icon="location_on"
             onPress={() => navigation.navigate("SelectLocation", { returnTo: "ScheduleMeeting" })}
           />
-          <Info label="You can change the location by clicking on the input." />
+          <InfoLine flush label="You can change the location by clicking on the input." />
         </View>
       )}
 
@@ -533,32 +515,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   line: { height: 1 },
-  block: { gap: 8 },
-  field: {
-    minHeight: 56,
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  fieldText: {
-    flex: 1,
-    gap: 4,
-  },
-  fieldValue: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  fieldBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(161, 147, 117, 0.16)",
-  },
+  // field · 6 · info line (Figma)
+  block: { gap: 6 },
   input: {
     fontSize: 16,
     fontFamily: fonts.medium,

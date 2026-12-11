@@ -64,7 +64,7 @@ const MatchingHeader = ({
 }) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const { notificationDot } = useSelector((state) => state.notification);
 
   const openProfile = () =>

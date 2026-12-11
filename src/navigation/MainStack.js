@@ -33,6 +33,7 @@ import ReportChat from "../screens/Main/Chat/ReportChat";
 import ReviewSent from "../screens/Main/Moderation/ReviewSent";
 import DisappearingMessages from "../screens/Main/Chat/DisappearingMessages";
 import ChatTheme from "../screens/Main/Chat/ChatTheme";
+import AddLabel from "../screens/Main/Chat/AddLabel";
 import SelectLocation from "../screens/Main/Chat/meeting/SelectLocation";
 import SelectPickupOnMap from "../screens/Main/Chat/meeting/SelectPickupOnMap";
 import MatchingFilters from "../screens/Main/BandMateMatching/MatchingFilters";
@@ -156,8 +157,13 @@ const MainStack = () => {
   const [isTokenLoaded, setIsTokenLoaded] = useState(false);
   const [asyncToken, setAsyncToken] = useState(null);
 
-  const checkNotificationSocket = () => {
-    socket?.on("notification", (data) => {
+  // Perf / leak: the handler was added again on every socket change (each
+  // reconnect sets the provider's socket to null and back to the same
+  // object) and never removed — duplicate "notification" handlers piled up
+  // over a session. One handler per socket, removed with it.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onNotification = (data) => {
       dispatch(setNotificationDot(true));
       // Surface a follow as the feed's "NEW FOLLOWER" toast
       const n = data?.notification || data;
@@ -167,12 +173,12 @@ const MainStack = () => {
           dispatch(setNewFollower({ id: n?._id, user }));
         }
       }
-    });
-  };
-
-  useEffect(() => {
-    checkNotificationSocket();
-  }, [socket]);
+    };
+    socket.on("notification", onNotification);
+    return () => {
+      socket.off("notification", onNotification);
+    };
+  }, [socket, dispatch]);
 
   useEffect(() => {
     const checkToken = async () => {
@@ -258,6 +264,7 @@ const MainStack = () => {
         <Stack.Screen name="ReviewSent" component={ReviewSent} />
         <Stack.Screen name="DisappearingMessages" component={DisappearingMessages} />
         <Stack.Screen name="ChatTheme" component={ChatTheme} />
+        <Stack.Screen name="AddLabel" component={AddLabel} />
         <Stack.Screen name="SelectLocation" component={SelectLocation} />
         <Stack.Screen name="SelectPickupOnMap" component={SelectPickupOnMap} />
         <Stack.Screen name="CreateGroupInvite" component={CreateGroupInvite} />

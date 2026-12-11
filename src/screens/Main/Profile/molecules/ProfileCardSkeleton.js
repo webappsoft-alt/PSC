@@ -17,7 +17,9 @@ const ProfileCardSkeleton = () => {
   const animatedValue = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -30,7 +32,9 @@ const ProfileCardSkeleton = () => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, []);
 
   const opacity = animatedValue.interpolate({

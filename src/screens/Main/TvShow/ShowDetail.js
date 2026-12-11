@@ -29,7 +29,7 @@ import UserBadge from "../../../components/UserBadge";
 import { openPagerTab } from "../../../navigation/TabStack";
 import { fetchShow, saveWatchProgress } from "../../../services/showApi";
 import { COUNTRIES } from "../../../utils/COUNTRIES";
-import { findCurrency } from "../../../utils/currencies";
+import { findCurrency, useDisplayMoney } from "../../../utils/currencies";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { SheetAction } from "../Home/molecules/RepostModal";
 import EpisodeOverlay from "./molecules/EpisodeOverlay";
@@ -237,7 +237,12 @@ const MetaRow = ({ episode, topic }) => {
 
 /** All Episodes card (component 7987:6357) inside its own #121212 r24 block (pad 12 / 12 / 16 / 12) */
 const EpisodeBlock = ({ show, episode, match, onPlay }) => {
-  const price = priceLabel(episode?.price);
+  const money = useDisplayMoney();
+  // Settings › Preferred Currency: shown in the user's currency
+  const price =
+    Number(episode?.price?.amount) > 0
+      ? money(episode.price.amount, episode.price.currency)
+      : priceLabel(episode?.price);
   return (
     <View style={styles.episodeBlock}>
       <TouchableOpacity

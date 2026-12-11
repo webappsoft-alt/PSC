@@ -237,17 +237,17 @@ const ChangePassword = () => {
       <ErrorComponent
         errorTitle="Minimum 8 characters."
         isValid={minSuccess}
-        color={minSuccess ? "#64CD75" : colors.textSecondary}
+        color={minSuccess ? "#64CD75" : undefined}
       />
       <ErrorComponent
         errorTitle="Minimum 1 uppercase"
         isValid={upperSuccess}
-        color={upperSuccess ? "#64CD75" : colors.textSecondary}
+        color={upperSuccess ? "#64CD75" : undefined}
       />
       <ErrorComponent
         errorTitle="Minimum 1 digit"
         isValid={digitSuccess}
-        color={digitSuccess ? "#64CD75" : colors.textSecondary}
+        color={digitSuccess ? "#64CD75" : undefined}
       />
 
       <CustomText
@@ -270,7 +270,7 @@ const ChangePassword = () => {
         <ErrorComponent
           errorTitle="Password matched"
           isValid={matchSuccess}
-          color={matchSuccess ? "#64CD75" : colors.textSecondary}
+          color={matchSuccess ? "#64CD75" : undefined}
         />
       )}
     </ScreenWrapper>

@@ -14,18 +14,7 @@ import {
 } from "../../../utils/career";
 import { LANGUAGE_PROFICIENCIES } from "../../../utils/languages";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import {
-  CareerHeader,
-  FieldBox,
-  FooterButton,
-  GOLD,
-  HelperRow,
-  INK,
-  SHEET_BG,
-  TextFieldBox,
-  WHITE_4,
-  X,
-} from "../Career/molecules/CareerUI";
+import { CareerHeader, FooterButton, GOLD, INK, SHEET_BG, WHITE_4, X } from "../Career/molecules/CareerUI";
 import {
   DocumentRow,
   UploadDropZone,
@@ -44,6 +33,7 @@ import {
 } from "./JobDetail";
 import { DetailSkeleton } from "./molecules/JobSkeletons";
 import JobOptionSheet from "./molecules/JobOptionSheet";
+import { InfoLine, InputField, SelectField } from "../../../components/FormField";
 
 const MOTIVATION_MAX = 1000;
 const KNOWLEDGE_LEVELS = LANGUAGE_PROFICIENCIES.filter((p) => p !== "Any");
@@ -271,7 +261,6 @@ const JobApply = ({ route }) => {
         headerUnScrollable={() => (
           <CareerHeader
             title={job?.title || ""}
-            titleLetterSpacing={-0.8}
             onBack={step === 2 ? () => goToStep(1) : undefined}
           />
         )}
@@ -324,12 +313,10 @@ const JobApply = ({ route }) => {
                       {i > 0 && <View style={styles.rule} />}
                       <LanguageRow item={l} />
                       <View style={styles.fieldGroup}>
-                        <FieldBox
+                        <SelectField
                           label="My Knowledge"
                           value={knowledge[i]}
                           placeholder="Select your level"
-                          valueLetterSpacing={0}
-                          chevronColor="rgba(255, 255, 255, 0.64)"
                           onPress={() =>
                             openSheet({
                               title: "Language Proficiency",
@@ -342,7 +329,7 @@ const JobApply = ({ route }) => {
                             })
                           }
                         />
-                        <HelperRow label={TIME_HELPER} letterSpacing={-0.24} />
+                        <InfoLine flush label={TIME_HELPER} />
                       </View>
                     </View>
                   ))}
@@ -351,21 +338,19 @@ const JobApply = ({ route }) => {
             )}
 
             {!!job.educationDegree && (
-              <DetailSection title="Education Requirement" titleLetterSpacing={-0.09} style={endStep1("education")}>
-                <FieldBox
+              <DetailSection title="Education Requirement" style={endStep1("education")}>
+                <SelectField
                   label="Education Degree"
                   value={job.educationDegree}
                   trailing="switch"
                   switchValue={hasDegree}
                   onSwitch={setHasDegree}
-                  switchColor={GOLD}
-                  valueLetterSpacing={0}
                 />
               </DetailSection>
             )}
 
             {!!job.experience && (
-              <DetailSection title="Experience Requirement" titleLetterSpacing={-0.09} style={endStep1("experience")}>
+              <DetailSection title="Experience Requirement" style={endStep1("experience")}>
                 <View style={styles.switchRow}>
                   <CustomText
                     label="Do you have this experience?"
@@ -383,11 +368,9 @@ const JobApply = ({ route }) => {
                   />
                 </View>
                 <View style={styles.fieldGroup}>
-                  <FieldBox
+                  <SelectField
                     label="Experience"
                     value={experience}
-                    valueLetterSpacing={0}
-                    chevronColor="rgba(255, 255, 255, 0.64)"
                     onPress={() =>
                       openSheet({
                         title: "Experience",
@@ -397,7 +380,7 @@ const JobApply = ({ route }) => {
                       })
                     }
                   />
-                  <HelperRow label={TIME_HELPER} letterSpacing={-0.24} />
+                  <InfoLine flush label={TIME_HELPER} />
                 </View>
               </DetailSection>
             )}
@@ -432,7 +415,7 @@ const JobApply = ({ route }) => {
                 <UploadDropZone onPress={pickResume} busy={uploading} />
               )}
               <View style={styles.portfolioGroup}>
-                <TextFieldBox
+                <InputField
                   label="Portfolio URL"
                   value={portfolioUrl}
                   onChangeText={setPortfolioUrl}
@@ -440,11 +423,9 @@ const JobApply = ({ route }) => {
                   keyboardType="url"
                   autoCapitalize="none"
                   maxLength={300}
-                  valueLetterSpacing={0}
                 />
-                <HelperRow
+                <InfoLine flush
                   label="Please paste the link to your direct portfolio."
-                  letterSpacing={-0.24}
                 />
               </View>
             </View>

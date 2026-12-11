@@ -1233,7 +1233,29 @@ const ViewerWatchScreen = (props) => {
         meetingId: String(getMeetingIdFromItem(stream)),
       }));
       if (!isMountedRef.current) return;
-      setLiveStreams(streams);
+      // The list is polled every 15 s while the tab is focused. Keep the
+      // previous entries (same object identity) when nothing changed so the
+      // mounted ViewerWatchMeeting items don't re-render / re-join on every
+      // poll.
+      setLiveStreams((prev) => {
+        if (prev.length !== streams.length) return streams;
+        let same = true;
+        const merged = streams.map((next, i) => {
+          const cur = prev[i];
+          if (cur && cur.meetingId === next.meetingId) {
+            try {
+              if (JSON.stringify(cur.item) === JSON.stringify(next.item)) {
+                return cur;
+              }
+            } catch (e) {
+              /* fall through */
+            }
+          }
+          same = false;
+          return next;
+        });
+        return same ? prev : merged;
+      });
     } catch {
       if (!isMountedRef.current) return;
       setLiveStreams([]);

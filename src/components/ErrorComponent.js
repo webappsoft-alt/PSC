@@ -1,13 +1,10 @@
-import { StyleSheet, View } from "react-native";
+import { InfoLine } from "./FormField";
 
-import CustomText from "./CustomText";
-import Icons from "./Icons";
-
-import fonts from "../assets/fonts";
-import { COLORS } from "../utils/COLORS";
-import { useTheme } from "../contexts/ThemeContext";
-import Text from "./ScaledText";
-
+/**
+ * Legacy helper / error line under a field — now drawn by the one shared
+ * InfoLine (components/FormField, Figma info line: 12 icon · 4 · Regular 12
+ * −3%). Props kept for the existing callers; spacing stays theirs.
+ */
 const ErrorComponent = ({
   errorTitle,
   color,
@@ -20,66 +17,24 @@ const ErrorComponent = ({
   isValid,
   hideInfo,
   numberOfLines,
-  TextWidth,
-  infoTop,
   highlight,
-  font,
 }) => {
-  const { colors } = useTheme();
-  const defaultColor = color || colors.iconMuted;
+  if (!errorTitle && !highlight && !secondTitle) return null;
+  const parts = [{ text: errorTitle || "" }];
+  if (highlight) parts.push({ text: highlight, strong: true });
+  if (secondTitle) parts.push({ text: secondTitle, strong: true, color: color1 });
   return (
-    <View style={[styles.row, { marginBottom, alignSelf, marginTop }]}>
-      {hideInfo ? null : (
-        <Icons
-          family={isValid ? "Ionicons" : error ? "Entypo" : "Feather"}
-          name={
-            isValid ? "checkmark-circle" : error ? "circle-with-cross" : "info"
-          }
-          size={12}
-          marginRight={4}
-          color={defaultColor}
-          marginTop={infoTop || 1}
-        />
-      )}
-
-      <Text
-        numberOfLines={numberOfLines}
-        style={{
-          fontSize: 12,
-          color: defaultColor,
-          width: TextWidth,
-          textTransform: "none",
-        }}
-      >
-        {errorTitle}
-        <Text
-          style={{
-            fontSize: 12,
-            fontFamily: font || fonts.medium,
-            color: colors.text,
-            width: TextWidth,
-            textTransform: "none",
-          }}
-        >
-          {highlight}
-        </Text>
-      </Text>
-
-      <CustomText
-        label={secondTitle}
-        fontSize={12}
-        color={color1 || colors.text}
-        fontFamily={fonts.medium}
-      />
-    </View>
+    <InfoLine
+      flush
+      parts={parts}
+      color={color}
+      icon={isValid ? "check_circle" : error ? "cancel" : "info"}
+      numberOfLines={numberOfLines}
+      multiline={!numberOfLines}
+      style={[{ marginTop, marginBottom, alignSelf }, hideInfo && { gap: 0 }]}
+      hideIcon={hideInfo}
+    />
   );
 };
 
 export default ErrorComponent;
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    borderRadius: 8,
-  },
-});

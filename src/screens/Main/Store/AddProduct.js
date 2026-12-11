@@ -14,23 +14,10 @@ import ScreenWrapper from "../../../components/ScreenWrapper";
 import { post } from "../../../services/ApiRequest";
 import { uploadAndGetUrl } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import {
-  BoxIcon,
-  CareerHeader,
-  FieldBox,
-  FooterButton,
-  GOLD,
-  HelperRow,
-  INK,
-  SectionTitle,
-  TextFieldBox,
-  WHITE_4,
-  WHITE_48,
-  WHITE_64,
-  WHITE_8,
-  X,
-} from "../Career/molecules/CareerUI";
+import { BoxIcon, CareerHeader, FooterButton, GOLD, INK, SectionTitle, WHITE_4, WHITE_48, WHITE_64, WHITE_8, X } from "../Career/molecules/CareerUI";
 import { STORE_CURRENCIES, storeCurrency } from "./molecules/StoreUI";
+import { InfoLine, InputField, SelectField } from "../../../components/FormField";
+import FigmaIcon from "../../../components/FigmaIcon";
 
 const MAX_CHARS = 37;
 
@@ -42,35 +29,29 @@ export const titleCaseWords = (t = "") => t.replace(/(^|\s)(\S)/g, (m, sp, ch) =
 /** Figma field group: TextFieldBox (56, value ls 0) + 6 + "Maximum characters n/37" helper */
 const CharField = ({ label, value, onChangeText, keyboardType, autoCapitalize }) => (
   <View style={styles.group6}>
-    <TextFieldBox
+    <InputField
       label={label}
       value={value}
       onChangeText={onChangeText}
       maxLength={MAX_CHARS}
       keyboardType={keyboardType}
       autoCapitalize={autoCapitalize}
-      valueLetterSpacing={0}
     />
-    <HelperRow label={`Maximum characters ${value.length}/${MAX_CHARS}`} color={WHITE_64} letterSpacing={-0.36} />
+    <InfoLine flush label={`Maximum characters ${value.length}/${MAX_CHARS}`} color={WHITE_64} />
   </View>
 );
 
 /** Figma Release date / time box ((351-8)/2 × 56, as the Create-a-Job DateBox) */
 const DateBox = ({ label, icon, value, onPress }) => (
-  <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={styles.dateBox}>
-    <CustomText label={label} fontSize={12} fontFamily={fonts.medium} textTransform="uppercase" color={WHITE_64} marginTop={(8 - 16.8) / 2} marginBottom={(8 - 16.8) / 2} />
-    <View style={styles.dateRow}>
-      <BoxIcon name={icon} size={16} color="#FFFFFF" />
-      <CustomText
-        label={icon === "event" ? moment(value).format("MMM D, YYYY") : moment(value).format("h:mm A")}
-        fontSize={16}
-        fontFamily={fonts.medium}
-        color="#FFFFFF"
-        marginTop={(11 - 22.4) / 2}
-        marginBottom={(11 - 22.4) / 2}
-      />
-    </View>
-  </TouchableOpacity>
+  <View style={styles.dateBox}>
+    <SelectField
+      label={label}
+      value={icon === "event" ? moment(value).format("MMM D, YYYY") : moment(value).format("h:mm A")}
+      onPress={onPress}
+      trailing="none"
+      leading={<FigmaIcon name={icon} size={16} color={WHITE_48} />}
+    />
+  </View>
 );
 
 /**
@@ -186,7 +167,7 @@ const AddProduct = () => {
         headerBlurColor={INK}
         headerUnScrollable={() => (
           <View style={styles.header}>
-            <CareerHeader title="Add A Product" gap={12} titleLetterSpacing={-0.5} backFill={WHITE_8} onBack={() => navigation.goBack()} />
+            <CareerHeader title="Add A Product" backFill={WHITE_8} onBack={() => navigation.goBack()} />
           </View>
         )}
         footerUnScrollable={() => (
@@ -208,7 +189,7 @@ const AddProduct = () => {
                   </>
                 )}
               </TouchableOpacity>
-              <HelperRow label=".jpg; .png format & 1:1 ratio only." color={WHITE_64} letterSpacing={-0.36} />
+              <InfoLine flush label=".jpg; .png format & 1:1 ratio only." color={WHITE_64} />
             </View>
           </View>
 
@@ -241,11 +222,9 @@ const AddProduct = () => {
           <View style={styles.section}>
             <SectionTitle label="Price" />
             <View style={styles.group8}>
-              <FieldBox
-                chevronColor={WHITE_64}
+              <SelectField
                 label="Currency"
                 value={storeCurrency(currency).label}
-                valueLetterSpacing={0}
                 leading={<FlagImage code={storeCurrency(currency).flag} size={16} />}
                 // the app's full-screen currency list (Settings › Preferred
                 // Currency), not a sheet (client, Dec 7)
@@ -265,19 +244,17 @@ const AddProduct = () => {
               <View style={styles.group8}>
                 {/* shared field box with the currency prefix (client: one
                     component, no inline input) */}
-                <TextFieldBox
+                <InputField
                   label="Price"
                   prefix={symbol}
                   value={price}
                   onChangeText={onPrice}
                   keyboardType="decimal-pad"
                   placeholder="0.00"
-                  valueLetterSpacing={0}
                 />
-                <HelperRow
+                <InfoLine flush
                   label={`You keep as much as 80% of it, therefore ${keep}/unit.`}
                   color={WHITE_64}
-                  letterSpacing={-0.36}
                 />
               </View>
             </View>
@@ -291,17 +268,17 @@ const AddProduct = () => {
                 <DateBox label="Starting Date" icon="event" value={release} onPress={() => setPickerFor("date")} />
                 <DateBox label="Time" icon="schedule" value={release} onPress={() => setPickerFor("time")} />
               </View>
-              <FieldBox label="Published" value={published ? "Yes" : "No"} trailing="switch" switchValue={published} onSwitch={setPublished} />
+              <SelectField label="Published" value={published ? "Yes" : "No"} trailing="switch" switchValue={published} onSwitch={setPublished} />
             </View>
             <View style={styles.group8}>
-              <FieldBox
+              <SelectField
                 label="It Is Not A Prohibited Item?"
                 value={notProhibited ? "Yes" : "No"}
                 trailing="switch"
                 switchValue={notProhibited}
                 onSwitch={setNotProhibited}
               />
-              <FieldBox
+              <SelectField
                 label="I Accept The TOS"
                 value={tosAccepted ? "Yes" : "No"}
                 trailing="switch"
@@ -358,8 +335,7 @@ const styles = StyleSheet.create({
   thumbBox: { width: "100%", aspectRatio: 1, borderRadius: 8, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   thumbImage: { ...StyleSheet.absoluteFillObject },
   dates: { flexDirection: "row", gap: 8 },
-  dateBox: { flex: 1, height: 56, borderRadius: 12, padding: 12, gap: 10, backgroundColor: WHITE_4 },
-  dateRow: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
+  dateBox: { flex: 1 },
   tosRow: { flexDirection: "row", gap: 4 },
   tosText: { flexShrink: 1, marginTop: -X(12), marginBottom: -X(12) },
   tosBold: { fontFamily: fonts.semiBold, color: "#FFFFFF" },

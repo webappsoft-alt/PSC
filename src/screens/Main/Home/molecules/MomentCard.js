@@ -106,14 +106,18 @@ const AnimatedPlusBorder = ({ size = 72 }) => {
 
   useEffect(() => {
     rotateAnim.setValue(0);
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.timing(rotateAnim, {
         toValue: 1,
         duration: 2000,
         easing: Easing.linear,
         useNativeDriver: true,
       }),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [rotateAnim]);
 
   const rotation = rotateAnim.interpolate({
@@ -179,9 +183,10 @@ const MomentItem = ({
 }) => {
   const touchableRef = useRef(null);
   const [dynamicColor, setDynamicColor] = useState("#FFFFFF0A");
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const storyUploadStatus = useSelector(selectStoryUploadStatus);
   const currentUserId = userData?._id;
 
@@ -576,12 +581,13 @@ const StoryViewerModal = ({ visible, params, originRect, onClose }) => {
 const MomentCard = ({ storiesData, myStoriesData }) => {
   const navigation = useNavigation();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [localStoriesData, setLocalStoriesData] = useState(storiesData || []);
   const [localMyStoriesData, setLocalMyStoriesData] = useState(
     myStoriesData || [],
   );
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const currentUserId = userData?._id;
 
   const [storyViewerVisible, setStoryViewerVisible] = useState(false);

@@ -1,11 +1,11 @@
 import PscSpinner from "../../../../components/PscSpinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
-import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
+import SearchInput from "../../../../components/SearchInput";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import {
@@ -117,25 +117,14 @@ const SelectLocation = () => {
     <View style={[styles.screen, { backgroundColor: isDark ? "#262626" : colors.surfaceAlt }]}>
       {/* header */}
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.background }]}>
-        <View style={styles.search}>
-          <GlassSurface />
-          <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search location..."
-            placeholderTextColor={tint(0.48)}
-            selectionColor="#A19375"
-            autoFocus
-            style={[styles.input, { color: colors.text }]}
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery("")} hitSlop={8}>
-              <Icons family="MaterialSymbolsRoundedFilled" name="cancel" size={20} color={tint(0.64)} />
-            </TouchableOpacity>
-          )}
-        </View>
-        <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
+        {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+        <SearchInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search location..."
+          autoFocus
+          onClose={() => navigation.goBack()}
+        />
       </View>
 
       {/* map + current place */}
@@ -184,30 +173,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  search: {
-    flex: 1,
-    height: 40,
-    borderRadius: 100,
-    paddingLeft: 12,
-    paddingRight: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  input: {
-    flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    padding: 0,
-    height: 40,
-  },
-  cancel: {
-    width: 40,
-    height: 40,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
   },
   block: {},
   row: {

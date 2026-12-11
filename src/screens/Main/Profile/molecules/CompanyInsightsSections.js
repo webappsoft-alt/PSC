@@ -14,6 +14,7 @@ import CustomText from "../../../../components/CustomText";
 import Icons from "../../../../components/Icons";
 import LogoAvatar from "../../../../components/LogoAvatar";
 import { AboutIcon } from "./AboutIcons";
+import SectionTitle from "../../../../components/SectionTitle";
 
 const INK = "#121212";
 const W48 = "rgba(255, 255, 255, 0.48)";
@@ -102,30 +103,7 @@ const Donut = ({ slices }) => {
 };
 
 /** Section title 18 Medium −0.5 (+ "SEE MORE" 12 SemiBold, Figma text case UPPER · 16 circle, gold chevron) */
-const Header = ({ title, onMore }) => (
-  <View style={styles.headerRow}>
-    <T
-      fs={18}
-      ls={-0.5}
-      ff={fonts.medium}
-      label={title}
-      containerStyle={styles.grow}
-    />
-    {!!onMore && (
-      <TouchableOpacity
-        activeOpacity={0.7}
-        onPress={onMore}
-        style={styles.more}
-        hitSlop={8}
-      >
-        <T fs={12} ff={fonts.semiBold} color={W64} label="SEE MORE" />
-        <View style={styles.moreCircle}>
-          <AboutIcon name="see" size={14} color={GOLD} />
-        </View>
-      </TouchableOpacity>
-    )}
-  </View>
-);
+const Header = ({ title, onMore }) => <SectionTitle label={title} onMore={onMore} />;
 
 /** Premium unlock card (Figma 2085664215) — also used where a premium
  * section is hidden for non-subscribers (Workplace Reputation). */
@@ -422,21 +400,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1, flexShrink: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   titleBlock: { gap: 12 },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 19,
-  },
-  more: { flexDirection: "row", alignItems: "center", gap: 4 },
-  moreCircle: {
-    width: 16,
-    height: 16,
-    borderRadius: 100,
-    backgroundColor: W4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   sub: {
     fontSize: 12,
     fontFamily: fonts.regular,

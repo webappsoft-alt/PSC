@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
   Animated,
   FlatList,
@@ -37,6 +37,7 @@ import RatingOverview from "./molecules/RatingOverview";
 import Tabs from "./molecules/Tabs";
 import TicketBottomBar from "./molecules/TicketBottomBar";
 import WhatToExpect from "./molecules/WhatToExpect";
+import { HeaderRow } from "../../../components/Header";
 
 const HEADER_MAX_HEIGHT = 380;
 const HEADER_MIN_HEIGHT = 70;
@@ -83,7 +84,8 @@ const EventDetail = ({ navigation }) => {
     const n = parseInt(hex[1], 16);
     return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
   };
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Overview");
   const [ticketPayload, setTicketPayload] = useState(null);
@@ -476,18 +478,9 @@ const EventDetail = ({ navigation }) => {
           <HeaderProgressiveBlur color={headerTint || colors.background} />
         </Animated.View>
         <View style={styles.flexRow}>
-          <View style={[styles.flexRow, { flex: 1, marginRight: 50 }]}>
-            <GlassBackButton
-              onPress={() => navigation.goBack()}
-              color={colors.text}
-            />
-            <CustomText
-              label={detail?.venueName || "Toscana"}
-              fontFamily={fonts.semiBold}
-              fontSize={20}
-              marginLeft={16}
-              numberOfLines={2}
-            />
+          <View style={{ flex: 1, marginRight: 50 }}>
+            {/* the shared header row (components/Header) */}
+            <HeaderRow title={detail?.venueName || "Toscana"} />
           </View>
           {/* <View style={[styles.flexRow, { gap: 8 }]}>
             <TouchableOpacity

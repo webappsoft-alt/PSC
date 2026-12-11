@@ -5,7 +5,7 @@ import {
   useIsFocused,
   useNavigation,
 } from "@react-navigation/native";
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
@@ -52,7 +52,8 @@ const UploadImageCustom = ({
   const isFocused = useIsFocused();
   const isForeground = useIsForeground();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [active, setActive] = useState(true);
   const [selected, setSelected] = useState(null);

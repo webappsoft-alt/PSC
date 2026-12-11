@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Images } from "../../../../assets/images";
 import { COLORS } from "../../../../utils/COLORS";
@@ -17,7 +18,8 @@ const EventDetailCard = ({
   marginBottom,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const createdAtMonth = item?.startDate
     ? moment(item.startDate).format("MMM").toUpperCase()
     : "MAR";

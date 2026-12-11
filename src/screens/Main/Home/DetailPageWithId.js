@@ -1,7 +1,7 @@
 import { BlurView } from "@react-native-community/blur";
 import { useNavigation } from "@react-navigation/native";
 import LottieView from "lottie-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -15,7 +15,6 @@ import {
   View,
 } from "react-native";
 
-import { useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import fonts from "../../../assets/fonts";
 import { Images } from "../../../assets/images";
@@ -43,7 +42,8 @@ import UserBadge from "../../../components/UserBadge";
 
 const DetailPageWithId = ({ route }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const navigation = useNavigation();
   const postId = route?.params?.postId || route?.params?.item?._id;
   const dispatch = useDispatch();
@@ -281,21 +281,10 @@ const DetailPageWithId = ({ route }) => {
   );
 
   // Handle tab change from CommentModal with toggle functionality
-  const handleTabChange = (tabIndex) => {
-    // If clicking the same tab that's already active, remove sorting
-    const currentTabIndex =
-      sortBy === "mostLiked" ? 0 : sortBy === "mostRecent" ? 1 : -1;
-
-    if (currentTabIndex === tabIndex) {
-      // Toggle off - remove sorting
-      setSortBy("");
-      fetchComments("");
-    } else {
-      // Toggle on - apply sorting
-      const sortParam = tabIndex === 0 ? "mostLiked" : "mostRecent";
-      setSortBy(sortParam);
-      fetchComments(sortParam);
-    }
+  const handleTabChange = (sortQuery) => {
+    // Figma Filters-Sorting-Comments: "<sort>&period=<p>" after ?sort=
+    setSortBy(sortQuery);
+    fetchComments(sortQuery);
   };
 
   useEffect(() => {
@@ -1060,23 +1049,13 @@ const DetailPageWithId = ({ route }) => {
               isDetail
             />
 
-            {/* Comments header */}
-            <View style={styles.commentsHeader}>
-              <CustomText
-                fontFamily={fonts.medium}
-                label={`${comments.length || 0} Comment${
-                  comments.length !== 1 ? "s" : ""
-                }`}
-                // Figma: Medium 18 / −4% white
-                fontSize={18}
-                letterSpacing={-0.72}
-                color={colors.text}
-              />
-            </View>
 
             {/* Comments list */}
             <View style={styles.commentsContainer}>
               <CommentModal
+              count={comments.length}
+              showHandle={false}
+              onSortChange={handleTabChange}
                 marginBottom={40}
                 comments={comments}
                 loading={loading}
@@ -1085,13 +1064,7 @@ const DetailPageWithId = ({ route }) => {
                 onLike={handleLikeReaction}
                 userData={userData}
                 onTabChange={handleTabChange}
-                currentTab={
-                  sortBy === "mostLiked"
-                    ? 0
-                    : sortBy === "mostRecent"
-                    ? 1
-                    : null
-                }
+                currentSort={sortBy}
                 onEditComment={handleEditComment}
                 onDeleteComment={handleDeleteComment}
                 onViewProfile={handleViewProfile}

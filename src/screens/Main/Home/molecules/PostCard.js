@@ -18,10 +18,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { createThumbnail } from "react-native-create-thumbnail";
-import { ScrollView } from "react-native-gesture-handler";
+import { getVideoThumbnail } from "../../../../utils/mediaCache";
+import {
+  Gesture,
+  GestureDetector,
+  ScrollView,
+} from "react-native-gesture-handler";
 import Video from "react-native-video";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import {
   setPlaying,
   setVideoMuted,
@@ -39,6 +43,7 @@ import DissolveOverlay from "../../../../components/DissolveOverlay";
 import AnimatedNumber from "../../../../components/AnimatedNumber";
 import { ensureContrast } from "../../../../utils/contrastColor";
 import { openPagerTab, useTabBarActions } from "../../../../navigation/TabStack";
+import { isPagerMoving } from "../../../../utils/pagerFocus";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { del, get, post } from "../../../../services/ApiRequest";
 import { setUserData } from "../../../../store/reducer/usersSlice";
@@ -65,10 +70,16 @@ import {
   activeSubtitleText,
   buildSubtitleLines,
   captionWords,
+  linesFromTranslation,
 } from "../../../../utils/subtitles";
 import UserBadge from "../../../../components/UserBadge";
 import QuotedPostCard from "../../../../components/QuotedPostCard";
-import { isPostEditable, useFeedLanguage, usePostTranslation } from "../../../../utils/feedLanguage";
+import {
+  isPostEditable,
+  useFeedLanguage,
+  usePostTranslation,
+  useSubtitleTranslation,
+} from "../../../../utils/feedLanguage";
 
 // Figma Detail fullscreen icon: 24 frame, 14×14 four-corner vector at 5,5,
 // white, bold rounded corners
@@ -97,6 +108,12 @@ const UPVOTE_GREEN = "#37B874";
 // heating up on the Home feed. Off; flip to true only together with a
 // visible glow design.
 const SHOW_AMBIENT_GLOW = false;
+
+// Per-process caches so a post that scrolls out of the list window and back
+// (or shows in the feed AND the profile / detail) pays its native media work
+// once: subtitles-job answer, dominant colour (thumbnails: utils/mediaCache).
+const subtitlePollCache = new Map(); // postId → captions data | "empty"
+const paletteCache = new Map(); // image uri → vibrant hex | Promise
 
 const PostCard = ({
   isChange,
@@ -153,7 +170,25 @@ const PostCard = ({
   // media carousel position → expanding pagination dots
   const mediaScrollX = useRef(new Animated.Value(0)).current;
   const dispatch = useDispatch();
-  const userData = useSelector((state) => state.users.userData);
+  // Perf: every mounted card used to subscribe to the WHOLE userData object
+  // — each getProfile() (every feed focus / minute refresh) replaced it and
+  // re-rendered every card in the list window. Subscribe only to the few
+  // primitives the card renders; handlers read the live object from the
+  // store when they run.
+  const store = useStore();
+  const getUserData = useCallback(() => store.getState()?.users?.userData, [store]);
+  const myId = useSelector((state) => state.users.userData?._id);
+  const myAvatar = useSelector((state) => state.users.userData?.profile?.avatar);
+  const myProfileColor = useSelector(
+    (state) => state.users.userData?.profile?.profileColor,
+  );
+  const authorId = item?.author?._id;
+  // null while the profile's following list isn't loaded yet
+  const followingHasAuthor = useSelector((state) => {
+    const following = state.users.userData?.stats?.following;
+    if (!Array.isArray(following)) return null;
+    return following.includes(authorId);
+  });
   const { colors, themeMode } = useTheme();
   // built once per theme, not on every render of every post (the sheet is large)
   const styles = useMemo(() => createStyles(colors, themeMode), [colors, themeMode]);
@@ -162,7 +197,7 @@ const PostCard = ({
   const tabBarCtx = useTabBarActions();
   const setPagerScrollEnabled = tabBarCtx?.setPagerScrollEnabled;
 
-  const isOwner = item?.author?._id === userData?._id;
+  const isOwner = !!authorId && authorId === myId;
   // rows under the action bar (Figma Frame 9 8100:2472)
   const hasReactedRow = upvotes?.length > 0 && item?.friendLikes?.length > 0;
   const hasTopComment = !isDetail && !!item?.topComment?.author?.firstName;
@@ -180,13 +215,14 @@ const PostCard = ({
   // Animation values for swipe
   const translateX = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get("window").width;
-  const touchStartX = useRef(0);
-  const touchStartY = useRef(0);
-  const isHorizontalSwipe = useRef(false);
-  const swipeDecided = useRef(false);
-  const lastDx = useRef(0);
   const mediaCarouselGestureActive = useRef(false);
-  const SWIPE_LOCK_THRESHOLD = 4;
+  // A swipe that starts at the left screen edge belongs to the pager (it
+  // opens the camera, page 0), like the edge swipe of Instagram / iOS back:
+  // the card's own swipe (right = comments, left = share) starts anywhere
+  // else on the card. Before, every touch on a post locked the pager, so on
+  // a post the camera could not be reached at all and the swipe opened the
+  // comments instead (client recording, Dec 11).
+  const EDGE_ZONE = 44;
 
   const [bgColor, setBgColor] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -197,6 +233,19 @@ const PostCard = ({
   const [showSummaryMore, setShowSummaryMore] = useState(false);
   const [showTagged, setShowTagged] = useState(false);
   const [showFollowSheet, setShowFollowSheet] = useState(false);
+  // the sheets are mounted the first time any of them is asked for, then
+  // stay mounted (their close animations need them)
+  const anySheetWanted =
+    showModal ||
+    showShareModal ||
+    showViewerModal ||
+    showRepostModal ||
+    showCreatorSummary ||
+    showSummaryMore ||
+    showTagged ||
+    showFollowSheet;
+  const [sheetsMounted, setSheetsMounted] = useState(false);
+  if (anySheetWanted && !sheetsMounted) setSheetsMounted(true);
   const taggedSponsors = Array.isArray(item?.sponsors) ? item.sponsors : [];
   // "In collaboration with" on Publish A Post is saved as `mentions`; the feed
   // API returns them populated as `mentionBy`.
@@ -283,35 +332,57 @@ const PostCard = ({
     if (!postId || !shouldPlay || !postHasVideo || postHasCaptions) return;
     if (item?.subtitlesStatus === "empty") return;
     if (liveCaptions) return;
+    // already answered for this post while another card / an earlier mount
+    // was polling: use it, don't start another poller
+    const known = subtitlePollCache.get(postId);
+    if (known === "empty") return;
+    if (known && typeof known === "object") {
+      setLiveCaptions(known);
+      return;
+    }
 
+    // Perf: this polled every 2s for up to 12 minutes per playing video
+    // (each call = NetInfo + storage + HTTP). The first calls still bump the
+    // Whisper job; after that the interval backs off and the poll stops
+    // after ~3 minutes (a post without captions by then is left alone).
     let cancelled = false;
     let attempts = 0;
     let timer = null;
+    const delayFor = (n) => (n < 5 ? 2000 : n < 15 ? 4000 : 8000);
+    const MAX_ATTEMPTS = 40;
+    const schedule = () => {
+      if (cancelled || attempts >= MAX_ATTEMPTS) return;
+      timer = setTimeout(poll, delayFor(attempts));
+    };
     const poll = async () => {
       attempts += 1;
       try {
         const res = await get(`posts/${postId}/subtitles`);
         const data = res?.data?.data;
-        if (cancelled || !data) return;
-        const ready =
-          (Array.isArray(data.subtitles) && data.subtitles.length > 0) ||
-          !!String(data.subtitlesText || "").trim();
-        if (ready) {
-          setLiveCaptions(data);
-          clearInterval(timer);
-        } else if (data.subtitlesStatus === "empty") {
-          clearInterval(timer);
+        if (cancelled) return;
+        if (data) {
+          const ready =
+            (Array.isArray(data.subtitles) && data.subtitles.length > 0) ||
+            !!String(data.subtitlesText || "").trim();
+          if (ready) {
+            subtitlePollCache.set(postId, data);
+            setLiveCaptions(data);
+            return;
+          }
+          if (data.subtitlesStatus === "empty") {
+            subtitlePollCache.set(postId, "empty");
+            return;
+          }
         }
       } catch (e) {
         /* job may still be running — keep waiting */
       }
-      if (attempts >= 360) clearInterval(timer);
+      schedule();
     };
     poll();
-    timer = setInterval(poll, 2000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?._id, shouldPlay, postHasVideo, postHasCaptions, liveCaptions]);
@@ -320,6 +391,7 @@ const PostCard = ({
   const processedThumbnails = useRef(new Set());
 
   useEffect(() => {
+    let alive = true;
     const generateThumbs = async () => {
       for (let i = 0; i < images.length; i++) {
         const uri = images[i];
@@ -331,14 +403,13 @@ const PostCard = ({
         ) {
           processedThumbnails.current.add(i);
           try {
-            const res = await createThumbnail({
-              url: uri,
-              timeStamp: 1000,
-            });
-            setGeneratedThumbnails((prev) => ({
-              ...prev,
-              [i]: res.path,
-            }));
+            // one native decode per video uri for the whole app session
+            // (every remount of the card used to decode the file again)
+            const path = await getVideoThumbnail(uri, 1000);
+            if (!alive) return;
+            setGeneratedThumbnails((prev) =>
+              prev[i] === path ? prev : { ...prev, [i]: path },
+            );
           } catch (error) {
             console.log("Error generating thumbnail for index", i, error);
             // Optionally remove from processed if we want to retry
@@ -351,27 +422,28 @@ const PostCard = ({
     if (images.length > 0) {
       generateThumbs();
     }
+    return () => {
+      alive = false;
+    };
   }, [images, item.thumbnail]);
 
   const isFollowingUser = useMemo(() => {
-    const authorId = item?.author?._id;
     if (!authorId) return false;
 
     // Use Redux as the primary source of truth for global sync across all cards
     // Once userData.stats.following is populated, we trust it exclusively
-    if (userData?.stats?.following) {
-      return userData.stats.following.includes(authorId);
-    }
+    if (followingHasAuthor !== null) return followingHasAuthor;
 
     // Fallback to static post metadata only if Redux data isn't loaded yet
-    return item?.author?.stats?.followers?.includes(userData?._id) || false;
-  }, [userData?.stats?.following, item?.author?._id, userData?._id]);
+    return item?.author?.stats?.followers?.includes(myId) || false;
+  }, [followingHasAuthor, authorId, item?.author?.stats?.followers, myId]);
 
   const handleFollowPress = async () => {
     const userId = item?.author?._id;
     if (!userId || isOwner) return;
 
     const currentlyFollowing = isFollowingUser;
+    const userData = getUserData();
     try {
       setShowSummaryMore(false);
 
@@ -432,16 +504,16 @@ const PostCard = ({
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (item?.saved && userData?._id) {
+    if (item?.saved && myId) {
       const saved = item.saved.some(
         (savedItem) =>
-          savedItem === userData._id ||
-          savedItem.userId === userData._id ||
-          savedItem._id === userData._id,
+          savedItem === myId ||
+          savedItem.userId === myId ||
+          savedItem._id === myId,
       );
       setIsSaved(saved);
     }
-  }, [item?.saved, userData?._id]);
+  }, [item?.saved, myId]);
 
   useEffect(() => {
     setLocalSaves(savedCount);
@@ -455,13 +527,13 @@ const PostCard = ({
 
   // Check if current user has upvoted
   const hasUpvoted = useCallback(() => {
-    return localUpvotes.some((vote) => vote.userId === userData?._id);
-  }, [localUpvotes, userData]);
+    return localUpvotes.some((vote) => vote.userId === myId);
+  }, [localUpvotes, myId]);
 
   // Check if current user has downvoted
   const hasDownvoted = useCallback(() => {
-    return localDownvotes.some((vote) => vote.userId === userData?._id);
-  }, [localDownvotes, userData]);
+    return localDownvotes.some((vote) => vote.userId === myId);
+  }, [localDownvotes, myId]);
 
   // Handle upvote/downvote API call
   const handleVote = useCallback(
@@ -478,16 +550,16 @@ const PostCard = ({
         if (currentlyUpvoted) {
           // Remove upvote
           setLocalUpvotes((prev) =>
-            prev.filter((vote) => vote.userId !== userData?._id),
+            prev.filter((vote) => vote.userId !== myId),
           );
         } else {
           setLocalUpvotes((prev) => [
             ...prev,
-            { userId: userData?._id, reaction: "upvote" },
+            { userId: myId, reaction: "upvote" },
           ]);
           if (currentlyDownvoted) {
             setLocalDownvotes((prev) =>
-              prev.filter((vote) => vote.userId !== userData?._id),
+              prev.filter((vote) => vote.userId !== myId),
             );
           }
         }
@@ -495,17 +567,17 @@ const PostCard = ({
         if (currentlyDownvoted) {
           // Remove downvote
           setLocalDownvotes((prev) =>
-            prev.filter((vote) => vote.userId !== userData?._id),
+            prev.filter((vote) => vote.userId !== myId),
           );
         } else {
           // Add downvote and remove upvote if exists
           setLocalDownvotes((prev) => [
             ...prev,
-            { userId: userData?._id, reaction: "downvote" },
+            { userId: myId, reaction: "downvote" },
           ]);
           if (currentlyUpvoted) {
             setLocalUpvotes((prev) =>
-              prev.filter((vote) => vote.userId !== userData?._id),
+              prev.filter((vote) => vote.userId !== myId),
             );
           }
         }
@@ -542,7 +614,7 @@ const PostCard = ({
       item,
       hasUpvoted,
       hasDownvoted,
-      userData,
+      myId,
       upvotes,
       downvotes,
       onVoteUpdate,
@@ -616,13 +688,25 @@ const PostCard = ({
   };
 
   // Handle video progress updates
+  // Perf: onProgress fires ~4×/s and every call re-rendered this whole card.
+  // Without captions only the "m:ss" pill reads the time, so a re-render is
+  // needed only when the displayed second changes (1×/s). With captions the
+  // pill follows the spoken word, so the full rate is kept.
+  const captionsLiveRef = useRef(false);
+  captionsLiveRef.current = postHasCaptions || !!liveCaptions;
+  const lastProgressSecRef = useRef({});
   const handleVideoProgress = useCallback((index, data) => {
+    const currentTime = data.currentTime;
+    const duration = data.seekableDuration || data.playableDuration;
+    if (!captionsLiveRef.current) {
+      const sec = Math.floor(currentTime || 0);
+      const last = lastProgressSecRef.current[index];
+      if (last && last.sec === sec && last.duration === duration) return;
+      lastProgressSecRef.current[index] = { sec, duration };
+    }
     setVideoProgress((prev) => ({
       ...prev,
-      [index]: {
-        currentTime: data.currentTime,
-        duration: data.seekableDuration || data.playableDuration,
-      },
+      [index]: { currentTime, duration },
     }));
   }, []);
 
@@ -630,7 +714,7 @@ const PostCard = ({
   // whole name in SemiBold, without "@", tap → that profile
   const openMentioned = (userId) => {
     if (!userId) return;
-    if (String(userId) === String(userData?._id)) {
+    if (String(userId) === String(myId)) {
       navigation.dispatch(StackActions.popTo("TabStack"));
       openPagerTab("Profile");
       return;
@@ -797,10 +881,12 @@ const PostCard = ({
   }, [images]);
 
   const completeHorizontalSwipe = useCallback(
-    (dx) => {
+    (dx, vx = 0) => {
       const threshold = screenWidth * 0.35;
+      // a quick flick counts too (not only a drag past 35%)
+      const flick = Math.abs(vx) > 900 && Math.abs(dx) > 40;
 
-      if (dx > threshold) {
+      if (dx > threshold || (flick && dx > 0)) {
         Animated.spring(translateX, {
           toValue: screenWidth,
           useNativeDriver: true,
@@ -808,13 +894,16 @@ const PostCard = ({
           friction: 7,
         }).start(() => {
           translateX.setValue(0);
+          // the pager moved during this swipe (it went to the camera): one
+          // gesture, one action — no post detail underneath the camera
+          if (isPagerMoving(600)) return;
           if (onSwipeRight) {
             onSwipeRight();
           } else if (onCommentPress) {
             onCommentPress();
           }
         });
-      } else if (dx < -threshold) {
+      } else if (dx < -threshold || (flick && dx < 0)) {
         Animated.spring(translateX, {
           toValue: -screenWidth,
           useNativeDriver: true,
@@ -822,6 +911,7 @@ const PostCard = ({
           friction: 7,
         }).start(() => {
           translateX.setValue(0);
+          if (isPagerMoving(600)) return;
           if (onSwipeLeft) {
             onSwipeLeft();
           } else {
@@ -839,12 +929,6 @@ const PostCard = ({
     },
     [screenWidth, translateX, onSwipeRight, onSwipeLeft, onCommentPress],
   );
-
-  const resetSwipeFlags = useCallback(() => {
-    isHorizontalSwipe.current = false;
-    swipeDecided.current = false;
-    lastDx.current = 0;
-  }, []);
 
   // Client (Nov 2026): a carousel post nudges sideways once, 5s after it
   // comes on screen, so people see there is more to swipe (ChatGPT video
@@ -877,121 +961,105 @@ const PostCard = ({
     translateX.setValue(0);
   }, [images.length, translateX]);
 
-  const onCardTouchStart = useCallback(
-    (e) => {
-      if (isDetail || mediaCarouselGestureActive.current) return;
-      const { pageX, pageY } = e.nativeEvent;
-      touchStartX.current = pageX;
-      touchStartY.current = pageY;
-      isHorizontalSwipe.current = false;
-      swipeDecided.current = false;
-      lastDx.current = 0;
-      translateX.stopAnimation();
-      translateX.setValue(0);
-      setPagerScrollEnabled?.(false);
-    },
-    [isDetail, setPagerScrollEnabled, translateX],
-  );
+  // the carousel flag (set on the media's touch start) ends with the touch
+  const resetCarouselTouch = useCallback(() => {
+    mediaCarouselGestureActive.current = false;
+  }, []);
 
-  const onCardTouchMove = useCallback(
-    (e) => {
-      if (isDetail || mediaCarouselGestureActive.current) return;
-      const { pageX, pageY } = e.nativeEvent;
-      const dx = pageX - touchStartX.current;
-      const dy = pageY - touchStartY.current;
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-      lastDx.current = dx;
-
-      if (!swipeDecided.current) {
-        if (absDx > SWIPE_LOCK_THRESHOLD || absDy > SWIPE_LOCK_THRESHOLD) {
-          isHorizontalSwipe.current = absDx > absDy;
-          swipeDecided.current = true;
-          if (!isHorizontalSwipe.current) {
-            translateX.setValue(0);
-          }
-        } else if (absDx > absDy) {
-          // Follow finger immediately — no dead zone before direction locks
-          translateX.setValue(dx);
+  // Dec 11 (client recording): the card swipe ran on JS touch events and
+  // asked the pager to hold still through a prop — that lands a few frames
+  // late, so a swipe started on a post was taken by the pager (camera) or by
+  // BOTH (camera + a post detail underneath). The swipe is now a native
+  // RNGH pan: it activates on the UI thread after 8pt sideways, before the
+  // pager's own pan, and the pager then doesn't move. The left screen edge
+  // (EDGE_ZONE, negative hitSlop) and the areas between posts / the top of
+  // the Feed are not covered — those swipes open the camera.
+  const panYielded = useRef(false);
+  const springCardBack = useCallback(() => {
+    Animated.spring(translateX, {
+      toValue: 0,
+      useNativeDriver: true,
+      tension: 50,
+      friction: 7,
+    }).start();
+  }, [translateX]);
+  const cardPan = useMemo(() => {
+    let pan = Gesture.Pan()
+      .runOnJS(true)
+      .enabled(!isDetail)
+      .activeOffsetX([-8, 8])
+      .failOffsetY([-12, 12])
+      .hitSlop({ left: -EDGE_ZONE })
+      .onStart(() => {
+        translateX.stopAnimation();
+        // a pager swipe already in flight keeps the gesture
+        panYielded.current = isPagerMoving();
+        if (!panYielded.current) setPagerScrollEnabled?.(false);
+      })
+      .onUpdate((e) => {
+        if (panYielded.current) return;
+        if (isPagerMoving()) {
+          // the native pager still won (should not happen): let it have it
+          panYielded.current = true;
+          springCardBack();
+          setPagerScrollEnabled?.(true);
           return;
         }
-      }
-
-      if (isHorizontalSwipe.current) {
-        translateX.setValue(dx);
-      }
-    },
-    [isDetail, translateX],
-  );
-
-  const onCardTouchEnd = useCallback(
-    (e) => {
-      if (isDetail) return;
-
-      if (mediaCarouselGestureActive.current) {
+        translateX.setValue(e.translationX);
+      })
+      .onEnd((e) => {
+        if (panYielded.current) return;
+        completeHorizontalSwipe(e.translationX, e.velocityX);
+      })
+      .onFinalize((_e, success) => {
+        if (!success && !panYielded.current) springCardBack();
+        panYielded.current = false;
         mediaCarouselGestureActive.current = false;
         setPagerScrollEnabled?.(true);
-        resetSwipeFlags();
-        return;
-      }
-
-      setPagerScrollEnabled?.(true);
-
-      const { pageX, pageY } = e.nativeEvent;
-      const dx = pageX - touchStartX.current;
-      const dy = pageY - touchStartY.current;
-
-      if (!isHorizontalSwipe.current) {
-        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) {
-          // navigation.navigate("DetailPage", { item: item });
-          // navigation.navigate("DetailPageWithId", { postId: item?._id });
-        }
-      } else {
-        completeHorizontalSwipe(lastDx.current || dx);
-      }
-
-      resetSwipeFlags();
-    },
-    [
-      isDetail,
-      setPagerScrollEnabled,
-      navigation,
-      item?._id,
-      completeHorizontalSwipe,
-      resetSwipeFlags,
-    ],
-  );
-
-  const onCardTouchCancel = useCallback(() => {
-    if (isDetail) return;
-
-    if (mediaCarouselGestureActive.current) {
-      mediaCarouselGestureActive.current = false;
-      setPagerScrollEnabled?.(true);
-      resetSwipeFlags();
-      return;
-    }
-
-    setPagerScrollEnabled?.(true);
-    if (isHorizontalSwipe.current) {
-      Animated.spring(translateX, {
-        toValue: 0,
-        useNativeDriver: true,
-        tension: 50,
-        friction: 7,
-      }).start();
-    }
-    resetSwipeFlags();
-  }, [isDetail, setPagerScrollEnabled, translateX, resetSwipeFlags]);
+      });
+    // a multi-image carousel scrolls first; the card swipe only when it
+    // doesn't take the drag
+    if (images.length > 1) pan = pan.requireExternalGestureToFail(scrollViewRef);
+    return pan;
+  }, [
+    isDetail,
+    images.length,
+    translateX,
+    setPagerScrollEnabled,
+    springCardBack,
+    completeHorizontalSwipe,
+  ]);
 
   useEffect(() => {
     const uri = images.length > 0 ? images[0] : Images.person;
-    if (!uri) return;
-    getPalette(uri)
-      .then((palette) => {
-        if (palette?.vibrant) setBgColor(palette.vibrant);
-      })
-      .catch(() => {});
+    if (!uri) return undefined;
+    // videos have no palette (and the native call decoded the whole file)
+    if (typeof uri === "string" && isVideoUrl(uri)) return undefined;
+    let alive = true;
+    const cached = paletteCache.get(uri);
+    if (typeof cached === "string") {
+      setBgColor(cached);
+      return undefined;
+    }
+    const p =
+      cached ||
+      getPalette(uri)
+        .then((palette) => {
+          const vibrant = palette?.vibrant || "";
+          paletteCache.set(uri, vibrant);
+          return vibrant;
+        })
+        .catch(() => {
+          paletteCache.delete(uri);
+          return "";
+        });
+    if (!cached) paletteCache.set(uri, p);
+    p.then((vibrant) => {
+      if (alive && vibrant) setBgColor(vibrant);
+    });
+    return () => {
+      alive = false;
+    };
   }, [images]);
 
   // Client reference (Nov 2026): a deleted post dissolves into particles
@@ -1066,7 +1134,15 @@ const PostCard = ({
   }, [images, item?.video]);
   const captionDurationMs =
     (videoProgress[captionVideoIndex]?.duration || 0) * 1000;
-  const subtitleLines = useMemo(
+  // header globe (client, Dec 10): the captions follow the feed language —
+  // translated phrases, same timing; null → the spoken captions
+  const translatedCaptions = useSubtitleTranslation(item, feedLang, {
+    spokenLang: liveCaptions?.subtitlesLanguage,
+    // asked only for a video that's playing (feed posts ship their
+    // translations; this is the fallback for older posts)
+    ready: (postHasCaptions || !!liveCaptions) && (shouldPlay || isDetail),
+  });
+  const spokenLines = useMemo(
     () =>
       buildSubtitleLines(captionWords(liveCaptions || item, captionDurationMs)),
     // duration only matters for the plain-text fallback; round it so the
@@ -1079,6 +1155,11 @@ const PostCard = ({
       Math.round(captionDurationMs / 1000),
     ],
   );
+  const subtitleLines = useMemo(
+    () => (translatedCaptions ? linesFromTranslation(translatedCaptions) : spokenLines),
+    [translatedCaptions, spokenLines],
+  );
+
   const captionedVideoIndex = subtitleLines.length ? captionVideoIndex : -1;
   const captionForIndex =
     currentImageIndex === captionedVideoIndex
@@ -1195,6 +1276,7 @@ const PostCard = ({
         </View>
       </Animated.View>
 
+      <GestureDetector gesture={cardPan}>
       <Animated.View
         onLayout={onCardLayout}
         pointerEvents={dissolving ? "none" : "auto"}
@@ -1206,10 +1288,8 @@ const PostCard = ({
             transform: [{ translateX }],
           },
         ]}
-        onTouchStart={!isDetail ? onCardTouchStart : undefined}
-        onTouchMove={!isDetail ? onCardTouchMove : undefined}
-        onTouchEnd={!isDetail ? onCardTouchEnd : undefined}
-        onTouchCancel={!isDetail ? onCardTouchCancel : undefined}
+        onTouchEnd={!isDetail ? resetCarouselTouch : undefined}
+        onTouchCancel={!isDetail ? resetCarouselTouch : undefined}
       >
         <TouchableOpacity
           activeOpacity={0.9}
@@ -2653,12 +2733,12 @@ const PostCard = ({
                 ]}
               >
                 {item?.friendLikes[0]?.profile?.avatar ||
-                userData?.profile?.avatar ? (
+                myAvatar ? (
                   <ImageFast
                     source={{
                       uri:
                         item?.friendLikes[0]?.profile?.avatar ||
-                        userData?.profile?.avatar,
+                        myAvatar,
                     }}
                     style={{ height: 16, width: 16, borderRadius: 99 }}
                   />
@@ -2670,7 +2750,7 @@ const PostCard = ({
                       borderRadius: 99,
                       backgroundColor:
                         item?.friendLikes[0]?.profile?.profileColor ||
-                        userData?.profile?.profileColor,
+                        myProfileColor,
                     }}
                   />
                 )}
@@ -2804,6 +2884,12 @@ const PostCard = ({
           </View>
         </TouchableOpacity>
 
+        {/* Perf: the 8 sheets below (7 FloatingSheets + a modal, each with
+            its own Reanimated values and a Modal host) are only built once
+            this card first opens one of them — before, every card in the
+            list window carried all of them while hidden. */}
+        {sheetsMounted ? (
+        <>
         <EditModal
           isVisible={showModal}
           onClose={() => setShowModal(false)}
@@ -2958,7 +3044,10 @@ const PostCard = ({
           viewersCount={item?.stats?.views || 0}
           postId={item?._id}
         />
+        </>
+        ) : null}
       </Animated.View>
+      </GestureDetector>
       <DissolveOverlay
         active={dissolving}
         width={cardSize.width}

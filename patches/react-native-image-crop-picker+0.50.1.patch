@@ -1,0 +1,123 @@
+diff --git a/node_modules/react-native-image-crop-picker/ios/src/ImageCropPicker.mm b/node_modules/react-native-image-crop-picker/ios/src/ImageCropPicker.mm
+index 354ad09..a8639de 100644
+--- a/node_modules/react-native-image-crop-picker/ios/src/ImageCropPicker.mm
++++ b/node_modules/react-native-image-crop-picker/ios/src/ImageCropPicker.mm
+@@ -384,38 +384,102 @@ RCT_EXPORT_METHOD(openCropper:(NSDictionary *)options
+     }];
+ }
+ 
++// PSC: the PSC star loader (dim outline + a white line tracing it, like the
++// app's PscLoader) instead of the system spinner — client, Dec 10. The
++// UIActivityIndicatorView is still created (callers stop it) but not shown.
++- (UIBezierPath *)pscStarPathInBox:(CGFloat)box {
++    // Figma star (32 box), stroke 2.133 inside → scaled into the inner box
++    static const CGFloat seg[8][8] = {
++        {16, 0, 16, 0, 16.883, 8.24, 20.321, 11.679},
++        {20.321, 11.679, 23.76, 15.117, 32, 16, 32, 16},
++        {32, 16, 32, 16, 23.76, 16.883, 20.321, 20.321},
++        {20.321, 20.321, 16.883, 23.76, 16, 32, 16, 32},
++        {16, 32, 16, 32, 15.117, 23.76, 11.679, 20.321},
++        {11.679, 20.321, 8.24, 16.883, 0, 16, 0, 16},
++        {0, 16, 0, 16, 8.24, 15.117, 11.679, 11.679},
++        {11.679, 11.679, 15.117, 8.24, 16, 0, 16, 0},
++    };
++    const CGFloat sw = 2.133;
++    const CGFloat k = (32 - sw) / 32 * (box / 32);
++    const CGFloat t = sw / 2 * (box / 32);
++    UIBezierPath *path = [UIBezierPath bezierPath];
++    for (int i = 0; i < 8; i++) {
++        if (i == 0) [path moveToPoint:CGPointMake(t + k * seg[i][0], t + k * seg[i][1])];
++        [path addCurveToPoint:CGPointMake(t + k * seg[i][6], t + k * seg[i][7])
++                controlPoint1:CGPointMake(t + k * seg[i][2], t + k * seg[i][3])
++                controlPoint2:CGPointMake(t + k * seg[i][4], t + k * seg[i][5])];
++    }
++    [path closePath];
++    return path;
++}
++
+ - (void)showActivityIndicator:(void (^)(UIActivityIndicatorView*, UIView*))handler {
+     dispatch_async(dispatch_get_main_queue(), ^{
+         UIView *mainView = [[self getRootVC] view];
+-        
++
+         // create overlay
+         UIView *loadingView = [[UIView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+         loadingView.backgroundColor = [UIColor colorWithRed:0 green:0 blue:0 alpha:0.5];
+         loadingView.clipsToBounds = YES;
+-        
+-        // create loading spinner
++
++        // kept for the callers (stopAnimating), never added to the view
+         UIActivityIndicatorView *activityView = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+-        activityView.frame = CGRectMake(65, 40, activityView.bounds.size.width, activityView.bounds.size.height);
+-        activityView.center = loadingView.center;
+-        [loadingView addSubview:activityView];
+-        
+-        // create message
+-        UILabel *loadingLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 115, 130, 22)];
++
++        // PSC star loader, 32 pt
++        const CGFloat box = 32;
++        const CGFloat lw = 2.133;
++        UIView *star = [[UIView alloc] initWithFrame:CGRectMake(0, 0, box, box)];
++        star.center = CGPointMake(loadingView.center.x, loadingView.center.y - 14);
++        UIBezierPath *path = [self pscStarPathInBox:box];
++
++        CAShapeLayer *dim = [CAShapeLayer layer];
++        dim.path = path.CGPath;
++        dim.fillColor = [UIColor clearColor].CGColor;
++        dim.strokeColor = [UIColor colorWithWhite:1 alpha:0.32].CGColor;
++        dim.lineWidth = lw;
++        dim.lineJoin = kCALineJoinRound;
++        dim.lineCap = kCALineCapRound;
++        [star.layer addSublayer:dim];
++
++        CAShapeLayer *trace = [CAShapeLayer layer];
++        trace.path = path.CGPath;
++        trace.fillColor = [UIColor clearColor].CGColor;
++        trace.strokeColor = [UIColor whiteColor].CGColor;
++        trace.lineWidth = lw;
++        trace.lineJoin = kCALineJoinRound;
++        trace.lineCap = kCALineCapRound;
++        trace.strokeEnd = 0;
++        [star.layer addSublayer:trace];
++
++        // 0.9 s draw (ease in-out), 0.18 s hold, again — same as PscLoader
++        CAKeyframeAnimation *draw = [CAKeyframeAnimation animationWithKeyPath:@"strokeEnd"];
++        draw.values = @[@0, @1, @1];
++        draw.keyTimes = @[@0, @(54.0 / 65.0), @1];
++        draw.timingFunctions = @[
++            [CAMediaTimingFunction functionWithControlPoints:0.45 :0 :0.55 :1],
++            [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear],
++        ];
++        draw.duration = 65.0 / 60.0;
++        draw.repeatCount = HUGE_VALF;
++        draw.removedOnCompletion = NO;
++        [trace addAnimation:draw forKey:@"pscTrace"];
++        [loadingView addSubview:star];
++
++        // create message (Poppins Medium 16, 16 under the star)
++        UILabel *loadingLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 0, loadingView.bounds.size.width - 40, 22)];
+         loadingLabel.backgroundColor = [UIColor clearColor];
+         loadingLabel.textColor = [UIColor whiteColor];
+         loadingLabel.adjustsFontSizeToFitWidth = YES;
+-        CGPoint loadingLabelLocation = loadingView.center;
+-        loadingLabelLocation.y += [activityView bounds].size.height;
+-        loadingLabel.center = loadingLabelLocation;
++        loadingLabel.center = CGPointMake(loadingView.center.x, CGRectGetMaxY(star.frame) + 16 + 11);
+         loadingLabel.textAlignment = NSTextAlignmentCenter;
+         loadingLabel.text = [self.options objectForKey:@"loadingLabelText"];
+-        [loadingLabel setFont:[UIFont boldSystemFontOfSize:18]];
++        UIFont *font = [UIFont fontWithName:@"Poppins-Medium" size:16];
++        [loadingLabel setFont:font ?: [UIFont systemFontOfSize:16 weight:UIFontWeightMedium]];
+         [loadingView addSubview:loadingLabel];
+-        
++
+         // show all
+         [mainView addSubview:loadingView];
+-        [activityView startAnimating];
+-        
++
+         handler(activityView, loadingView);
+     });
+ }

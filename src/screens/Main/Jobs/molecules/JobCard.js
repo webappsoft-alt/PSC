@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
@@ -52,7 +53,7 @@ const JobCard = ({ job, mine, onPress }) => {
   const place = [job.location?.city, job.location?.country].filter(Boolean).join(", ");
 
   return (
-    <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={styles.card}>
+    <TouchableOpacity activeOpacity={0.8} onPress={() => onPress?.(job)} style={styles.card}>
       <View style={styles.headerRow}>
         <LogoBox uri={companyLogo(job)} name={companyName(job)} size={mine ? 51 : 56} radius={12} />
         <View style={[styles.headerColumn, { minHeight: mine ? 51 : 56 }]}>
@@ -207,7 +208,9 @@ const JobCard = ({ job, mine, onPress }) => {
   );
 };
 
-export default JobCard;
+// memo: the list re-renders on every tab switch / silent refresh; a card
+// only changes with its job
+export default memo(JobCard);
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },

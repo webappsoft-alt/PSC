@@ -33,7 +33,7 @@ import CustomText from "../../../../components/CustomText";
 import UserBadge from "../../../../components/UserBadge";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import { saveWatchProgress } from "../../../../services/showApi";
-import { findCurrency } from "../../../../utils/currencies";
+import { findCurrency, useDisplayMoney } from "../../../../utils/currencies";
 import { Avatar } from "./ShowCards";
 import {
   GlassFill,
@@ -318,7 +318,12 @@ const EpisodePlayerView = ({
   };
 
   /* ───────────── locked (subscribe ad) ───────────── */
-  const price = priceLabel(episode?.price);
+  const money = useDisplayMoney();
+  // Settings › Preferred Currency: shown in the user's currency
+  const price =
+    Number(episode?.price?.amount) > 0
+      ? money(episode.price.amount, episode.price.currency)
+      : priceLabel(episode?.price);
   const needsPurchase = episode?.lockReason === "purchase";
   const onUnlock = async () => {
     if (needsPurchase) {

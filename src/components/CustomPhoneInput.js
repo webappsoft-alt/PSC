@@ -278,7 +278,11 @@ const CustomPhoneInput = ({
             marginTop,
             height: height,
             width: isChange ? "auto" : "100%",
-            borderRadius: borderRadius || 10,
+            // the shared field box (components/FormField): r12, a border
+            // only for an error / success state
+            borderRadius: borderRadius || 12,
+            justifyContent: withLabel ? "flex-start" : "center",
+            paddingBottom: withLabel ? 6 : 0,
             backgroundColor: error
               ? "#EE10450A"
               : showSuccessColor
@@ -288,7 +292,7 @@ const CustomPhoneInput = ({
               ? "#EE1045CC"
               : showSuccessColor
               ? "#64CD75"
-              : COLORS.inputBg,
+              : "transparent",
           },
         ]}
       >
@@ -301,13 +305,15 @@ const CustomPhoneInput = ({
                 ? "#EE1045CC"
                 : showSuccessColor
                 ? "#64CD75"
-                : COLORS.subtitle)
+                : "rgba(255, 255, 255, 0.64)")
             }
             fontFamily={fonts.medium}
             fontSize={12}
-            lineHeight={12 * 1.4}
             textTransform="uppercase"
-            marginTop={5}
+            numberOfLines={1}
+            // shared field label: cap box 8, 12 below the top
+            marginTop={12 + (8 - 12 * 1.4) / 2}
+            marginBottom={(8 - 12 * 1.4) / 2}
           />
         )}
 

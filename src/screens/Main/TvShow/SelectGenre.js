@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,6 +18,7 @@ import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
 import HeaderProgressiveBlur from "../../../components/HeaderProgressiveBlur";
 import Icons from "../../../components/Icons";
+import SearchInput from "../../../components/SearchInput";
 import GlassBackButton from "../../../components/GlassBackButton";
 import TopicLottie from "../../../components/TopicLottie";
 import { PSC_TOPICS } from "../../../utils/feedTopics";
@@ -28,6 +28,7 @@ import { Radio } from "./molecules/ShowForm";
 import { GlassFill, SHOWS } from "./molecules/showsLayout";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
+import { HeaderRow } from "../../../components/Header";
 /**
  * Figma Shows › "Select-Genre" (7580:13229). Header #121212, pad (status bar
  * + 12) / 12 / 8 / 12, gap 8: search pill (40, r100, white 4%, pad 10,
@@ -281,60 +282,16 @@ export const TopicPicker = ({
         {/* Figma Header: progressive blur 16 → 0; the list scrolls under it */}
         <HeaderProgressiveBlur visible={edge.headerVisible} />
         {single ? (
-          <View style={styles.titleRow}>
-            <GlassBackButton accessibilityLabel="Back" onPress={onClose} />
-            <CustomText
-              label="Select A Topic"
-              fontSize={20}
-              letterSpacing={-0.4}
-              fontFamily={fonts.semiBold}
-              color={SHOWS.white}
-            />
-          </View>
+          <HeaderRow title="Select A Topic" onBack={onClose} />
         ) : (
-        <View style={styles.searchRow}>
-          <View style={styles.search}>
-            <GlassFill fill={SHOWS.white04} glass />
-            <Icons
-              family="MaterialSymbolsRounded"
-              name="search"
-              size={24}
-              color={SHOWS.white64}
-            />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={placeholder}
-              placeholderTextColor={SHOWS.white48}
-              selectionColor={SHOWS.gold}
-              autoCorrect={false}
-              style={styles.searchInput}
-            />
-            {search ? (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setSearch("")}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Icons
-                  family="MaterialSymbolsRoundedFilled"
-                  name="cancel"
-                  size={22}
-                  color={SHOWS.white48}
-                />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          {/* picks are already synced to the form — close just leaves */}
-          <GlassBackButton
-            icon="close"
-            iconSize={20}
-            fill={SHOWS.white04}
-            color={SHOWS.white}
-            accessibilityLabel="Close"
-            onPress={onClose}
-          />
-        </View>
+        // the one PSC search bar (Figma Search-bar component) + Close-Big-Button;
+        // picks are already synced to the form — close just leaves
+        <SearchInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder={placeholder}
+          onClose={onClose}
+        />
         )}
         {showChips ? (
           <View style={styles.chips}>
@@ -398,37 +355,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 8,
     gap: 8,
-  },
-  searchRow: {
-    height: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  // single-pick header: back + title (Figma Select-Topic); the header
-  // container already pads 12 horizontally
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  search: {
-    flex: 1,
-    height: 40,
-    borderRadius: 100,
-    overflow: "hidden",
-    paddingHorizontal: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  searchInput: {
-    flex: 1,
-    height: 40,
-    padding: 0,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    color: SHOWS.white,
   },
   chips: {
     height: 32,

@@ -188,10 +188,8 @@ const PeopleSheet = ({
             value={query}
             onChangeText={setQuery}
             placeholder="Search..."
-            isFocus={() => sheetRef?.current?.snapToIndex?.(1)}
-            isCross
-            CrossPress={() => setQuery("")}
-            CrossPressBack={() => sheetRef?.current?.close?.()}
+            onFocus={() => sheetRef?.current?.snapToIndex?.(1)}
+            onClose={() => sheetRef?.current?.close?.()}
           />
         </View>
 

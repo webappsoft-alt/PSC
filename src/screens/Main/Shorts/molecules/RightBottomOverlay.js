@@ -3,17 +3,63 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from "react-native";
-import React, { useCallback, useState, useEffect } from "react";
-import Icons from "../../../../components/Icons";
+import React, { memo, useCallback, useState, useEffect } from "react";
+import FigmaIcon from "../../../../components/FigmaIcon";
+import TrimText from "../../../../components/TrimText";
+import fonts from "../../../../assets/fonts";
 import { COLORS } from "../../../../utils/COLORS";
-import CustomText from "../../../../components/CustomText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "@react-native-community/blur";
 import { useSelector } from "react-redux";
 import { post } from "../../../../services/ApiRequest";
 import { ToastMessage } from "../../../../utils/ToastMessage";
+
+// Figma: 1.2k
+const formatNumber = (num) => {
+  const v = Math.max(0, Number(num) || 0);
+  const f = (x, suf) => `${(Math.round(x * 10) / 10).toString().replace(/\.0$/, "")}${suf}`;
+  if (v >= 1000000) return f(v / 1000000, "M");
+  if (v >= 1000) return f(v / 1000, "k");
+  return String(v);
+};
+
+// Figma Shorts 2214:12368 "Frame 48097450": x 323, 40 wide, gap 10 —
+// heart · comment · repost · share, each a 40 circle + its count
+// (Medium 12 / −0.5%, 8 below). Heart: white circle + #121212 heart when
+// liked; the others white 16% + background blur 16, counts @64%.
+// module-level (it was declared inside the render, so every re-render of
+// the overlay made it a new component type and remounted the buttons)
+const Action = memo(({ icon, size, onPress, count, active, busy, label }) => (
+  <View style={styles.action}>
+    <TouchableOpacity
+      style={[styles.actionButton, active && styles.actionButtonActive]}
+      onPress={onPress}
+      disabled={busy}
+      activeOpacity={0.7}
+      accessibilityLabel={label}
+    >
+      {!active ? (
+        // the blur is a native (interop) view: it took the touches
+        // itself, so the buttons never fired — let them pass through
+        <BlurView pointerEvents="none" blurType="light" blurAmount={16} style={styles.blurStyle} />
+      ) : null}
+      {busy ? (
+        <PscSpinner size="small" color={COLORS.white} />
+      ) : (
+        <FigmaIcon name={icon} size={size} color={active ? "#121212" : COLORS.white} />
+      )}
+    </TouchableOpacity>
+    <TrimText
+      label={formatNumber(count || 0)}
+      fontSize={12}
+      letterSpacing={-0.06}
+      fontFamily={fonts.medium}
+      color={active ? COLORS.white : COLORS.gray64}
+      containerStyle={{ marginTop: 8 }}
+    />
+  </View>
+));
+Action.displayName = "ShortsAction";
 
 const RightBottomOverlay = ({
   item,
@@ -21,8 +67,9 @@ const RightBottomOverlay = ({
   onSharePress,
   onVoteUpdate,
   localCommentCount,
+  // height of the Short's footer (input + progress + home indicator)
+  bottomOffset = 126,
 }) => {
-  const insets = useSafeAreaInsets();
   const userData = useSelector((state) => state.users.userData);
 
   // Reaction state
@@ -119,18 +166,12 @@ const RightBottomOverlay = ({
     }
   };
 
-  const formatNumber = (num) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
-
-  const textColor = "rgba(255, 255, 255, 0.64)";
+  const liked = hasUpvoted();
 
   // Derived count based on optimistic update
   const upvotesCount =
     (item.upvotesCount || 0) +
-    (hasUpvoted()
+    (liked
       ? item?.upvotes?.some((v) => v.userId === userData?._id)
         ? 0
         : 1
@@ -144,114 +185,53 @@ const RightBottomOverlay = ({
       ? localCommentCount
       : item.commentsCount || item.comments || 0;
 
+  const blocked = (msg) => () => ToastMessage(msg, "error");
+
   return (
-    <View style={[styles.rightOverlay, { bottom: insets.bottom + 100 }]}>
-      <TouchableOpacity
-        style={styles.actionButton}
-        onPress={
-          item?.privacy?.share == false
-            ? () =>
-                ToastMessage("User has disabled share on this post", "error")
-            : onSharePress
-        }
-      >
-        <BlurView blurType="light" blurAmount={16} style={styles.blurStyle} />
-        <Icons
-          name="ios-share"
-          size={20}
-          color={COLORS.white}
-          family={"MaterialIcons"}
-        />
-      </TouchableOpacity>
-      <CustomText
-        label={formatNumber(item.sharesCount || item.shares || 0)}
-        fontSize={12}
-        fontWeight="500"
-        color={textColor}
-        marginBottom={5}
-        marginTop={4}
-      />
-
-      <TouchableOpacity
-        style={styles.actionButton}
-        onPress={
-          item?.privacy?.repost == false
-            ? () =>
-                ToastMessage("User has disabled repost on this post", "error")
-            : handleRepost
-        }
-        disabled={isReposting}
-      >
-        <BlurView blurType="light" blurAmount={16} style={styles.blurStyle} />
-        {isReposting ? (
-          <PscSpinner size="small" color={COLORS.white} />
-        ) : (
-          <Icons
-            name="repeat"
-            size={20}
-            color={COLORS.white}
-            family={"MaterialIcons"}
-          />
-        )}
-      </TouchableOpacity>
-      <CustomText
-        label={formatNumber(item.repostsCount || item.reposts || 0)}
-        fontSize={12}
-        fontWeight="500"
-        color={textColor}
-        marginTop={4}
-        marginBottom={5}
-      />
-      <TouchableOpacity
-        style={styles.actionButton}
-        onPress={
-          item?.privacy?.comment == false
-            ? () =>
-                ToastMessage("User has disabled comment on this post", "error")
-            : onCommentPress
-        }
-      >
-        <BlurView blurType="light" blurAmount={32} style={styles.blurStyle} />
-        <Icons
-          name="chat-bubble-outline"
-          size={20}
-          color={COLORS.white}
-          family={"MaterialIcons"}
-        />
-      </TouchableOpacity>
-      <CustomText
-        label={formatNumber(displayedCommentCount)}
-        fontSize={12}
-        fontWeight="500"
-        color={textColor}
-        marginTop={4}
-        marginBottom={5}
-      />
-
-      <TouchableOpacity
-        style={styles.actionButton}
+    <View style={[styles.rightOverlay, { bottom: bottomOffset + 20 }]}>
+      <Action
+        icon="reel_heart"
+        size={24}
+        label="Like"
+        active={liked}
+        count={upvotesCount}
         onPress={
           !item?.privacy?.upvote
-            ? () =>
-                ToastMessage("User has disabled upvoting on this post", "error")
+            ? blocked("User has disabled upvoting on this post")
             : handleLike
         }
-      >
-        <BlurView blurType="light" blurAmount={16} style={styles.blurStyle} />
-        <Icons
-          name={hasUpvoted() ? "favorite" : "favorite-border"}
-          size={20}
-          color={hasUpvoted() ? COLORS.red : COLORS.white}
-          family={"MaterialIcons"}
-        />
-      </TouchableOpacity>
-      <CustomText
-        label={formatNumber(upvotesCount)}
-        fontSize={12}
-        fontWeight="500"
-        color={COLORS.white}
-        marginTop={4}
-        marginBottom={26}
+      />
+      <Action
+        icon="reel_comment"
+        size={20}
+        label="Comments"
+        count={displayedCommentCount}
+        // reading the comments is always possible (as on the post detail);
+        // the sheet hides the composer when the author turned comments off
+        onPress={onCommentPress}
+      />
+      <Action
+        icon="reel_repost"
+        size={20}
+        label="Repost"
+        busy={isReposting}
+        count={item.repostsCount || item.reposts || 0}
+        onPress={
+          item?.privacy?.repost == false
+            ? blocked("User has disabled repost on this post")
+            : handleRepost
+        }
+      />
+      <Action
+        icon="reel_share"
+        size={20}
+        label="Share"
+        count={item.sharesCount || item.shares || 0}
+        onPress={
+          item?.privacy?.share == false
+            ? blocked("User has disabled share on this post")
+            : onSharePress
+        }
       />
     </View>
   );
@@ -262,17 +242,26 @@ export default RightBottomOverlay;
 const styles = StyleSheet.create({
   rightOverlay: {
     position: "absolute",
-    right: 16,
+    right: 12,
+    width: 40,
     alignItems: "center",
+    gap: 10,
     zIndex: 20,
+  },
+  action: {
+    width: 40,
+    alignItems: "center",
   },
   actionButton: {
     alignItems: "center",
     height: 40,
     width: 40,
-    borderRadius: 99,
+    borderRadius: 100,
     justifyContent: "center",
     overflow: "hidden",
+  },
+  actionButtonActive: {
+    backgroundColor: COLORS.white,
   },
   blurStyle: {
     backgroundColor: "rgba(255, 255, 255, 0.16)",

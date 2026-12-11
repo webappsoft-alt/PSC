@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
 import Icons from "../../../components/Icons";
+import SearchInput from "../../../components/SearchInput";
 import {
   createShow,
   deleteShow,
@@ -21,7 +21,7 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import DeleteShowSheet from "./molecules/DeleteShowSheet";
 import NewShowSheet from "./molecules/NewShowSheet";
 import { CircleButton, FormHeader, ListRow, Radio } from "./molecules/ShowForm";
-import { GlassFill, SHOWS } from "./molecules/showsLayout";
+import { SHOWS } from "./molecules/showsLayout";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
 /**
@@ -254,42 +254,11 @@ const SelectShow = ({ route }) => {
       <FormHeader blurVisible={edge.headerVisible}
         title="Search"
         topPad={12}
-        titleGap={12}
         onBack={() => navigation.goBack()}
         right={<CircleButton icon="add" onPress={() => setSheetVisible(true)} />}
       >
-        <View style={styles.search}>
-          <GlassFill fill={SHOWS.white04} glass />
-          <Icons
-            family="MaterialSymbolsRounded"
-            name="search"
-            size={22}
-            color={SHOWS.white64}
-          />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Sci-Fi..."
-            placeholderTextColor={SHOWS.white48}
-            selectionColor={SHOWS.gold}
-            autoCorrect={false}
-            style={styles.searchInput}
-          />
-          {search ? (
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setSearch("")}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icons
-                family="MaterialSymbolsRoundedFilled"
-                name="cancel"
-                size={22}
-                color={SHOWS.white48}
-              />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        {/* the one PSC search bar (Figma Search-bar component) */}
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Sci-Fi..." />
       </FormHeader>
 
       <NewShowSheet
@@ -327,23 +296,6 @@ const styles = StyleSheet.create({
   },
   listEmpty: {
     flex: 1,
-  },
-  search: {
-    height: 44,
-    borderRadius: 100,
-    overflow: "hidden",
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  searchInput: {
-    flex: 1,
-    height: 44,
-    padding: 0,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    color: SHOWS.white,
   },
   separator: {
     height: 1,

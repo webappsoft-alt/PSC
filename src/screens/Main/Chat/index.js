@@ -57,7 +57,7 @@ const Chat = ({navigation}) => {
           {/* <Header title="Chats" /> */}
           <View style={{paddingHorizontal: 16}}>
             <SearchInput
-              placeholder="Search By Name"
+              placeholder="Search by name..."
               marginBottom={20}
               value={searchQuery}
               marginTop={10}

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { SheetCloseButton } from "../../../../components/FloatingSheet";
 import { BlurView } from "@react-native-community/blur";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -36,7 +37,8 @@ const CommentOption = ({
   isPinned,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   // Check if the logged-in user is the comment author
   const isOwner = userData?._id === commentUserId;
   // client: the person's name, never "User"

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDisplayMoney } from "../../../../utils/currencies";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import FastImage from "react-native-fast-image";
 import Svg, { Path } from "react-native-svg";
@@ -30,6 +31,17 @@ export const storeCurrency = (code) =>
 /** "$60.00" (Figma product card price) */
 export const formatPrice = (price, currency) =>
   `${storeCurrency(currency).symbol}${Number(price || 0).toFixed(2)}`;
+
+/** Product price in the user's display currency (Settings › Preferred Currency). */
+const PriceText = ({ amount, currency, ...rest }) => {
+  const money = useDisplayMoney();
+  return (
+    <CustomText
+      {...rest}
+      label={money(amount, currency, { symbolOf: (c) => storeCurrency(c).symbol })}
+    />
+  );
+};
 
 /** NEW chip shows while the product is fresh (released within 7 days) */
 export const isNewProduct = (product) => {
@@ -104,8 +116,9 @@ export const ProductCard = ({ product, big, onPress, onLongPress, onStarPress, s
         marginTop={trim12.marginTop}
         marginBottom={trim12.marginBottom}
       />
-      <CustomText
-        label={formatPrice(product?.price, product?.currency)}
+      <PriceText
+        amount={product?.price}
+        currency={product?.currency}
         fontSize={12}
         letterSpacing={-0.24}
         fontFamily={fonts.semiBold}

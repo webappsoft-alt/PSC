@@ -1,16 +1,18 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import MapView from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../../assets/fonts";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
-import GlassBackButton, { GlassSurface } from "../../../../components/GlassBackButton";
+import GlassBackButton from "../../../../components/GlassBackButton";
 import Icons from "../../../../components/Icons";
+import SearchInput from "../../../../components/SearchInput";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { reverseGeocode } from "../../../../utils/LocationUtils";
-import { FieldBox, FieldLabel } from "../../TvShow/molecules/ShowForm";
+import { SelectField } from "../../../../components/FormField";
+
 
 /**
  * Figma Chat page "Select-Pickup-On-Map" (2212:6099): full-screen map; header
@@ -83,22 +85,18 @@ const SelectPickupOnMap = () => {
 
       {/* header */}
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.background }]}>
-        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.goBack()} style={styles.search}>
-          <GlassSurface />
-          <Icons family="MaterialSymbolsRounded" name="search" size={24} color={tint(0.64)} />
-          <CustomText label="Search your city" fontSize={16} fontFamily={fonts.medium} color={tint(0.48)} containerStyle={{ flex: 1 }} />
-        </TouchableOpacity>
-        <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
+        {/* the one PSC search bar (Figma Search-bar component), tappable, + Close-Big-Button */}
+        <SearchInput
+          editable={false}
+          placeholder="Search your city"
+          onPress={() => navigation.goBack()}
+          onClose={() => navigation.goBack()}
+        />
       </View>
 
       {/* bottom panel */}
       <View style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 34), backgroundColor: colors.background }]}>
-        <FieldBox>
-          <View style={styles.fieldColumn}>
-            <FieldLabel label="SET ADDRESS" />
-            <CustomText label={address || "Move the map to pick a place"} fontSize={16} fontFamily={fonts.medium} letterSpacing={-0.5} color={address ? colors.text : tint(0.48)} numberOfLines={1} marginTop={4} />
-          </View>
-        </FieldBox>
+        <SelectField label="Set address" value={address} placeholder="Move the map to pick a place" trailing="none" />
         <View style={styles.actions}>
           <View style={styles.buttons}>
             <GlassBackButton
@@ -135,22 +133,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  search: {
-    flex: 1,
-    height: 44,
-    borderRadius: 100,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  cancel: {
-    width: 40,
-    height: 40,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   pinWrap: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
@@ -173,10 +155,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: 12,
     gap: 12,
-  },
-  fieldColumn: {
-    flex: 1,
-    justifyContent: "center",
   },
   actions: {
     gap: 8,

@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSelector } from "react-redux";
@@ -22,9 +23,10 @@ const GOLD = "#A19375";
 const ConversationBox = ({ item, onLongPress }) => {
   const navigation = useNavigation();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const otherUser = item?.otherUser;
   // Figma: name 100%, preview 48%, on #121212 (mirrored for light mode)
   const tint = (o) =>
@@ -236,7 +238,13 @@ const ConversationBox = ({ item, onLongPress }) => {
   );
 };
 
-export default ConversationBox;
+// memo: the inbox list refreshes on every focus and every incoming
+// message; a row only changes with its conversation object (the long-press
+// handler is re-created by the list and closes over nothing but the row)
+export default memo(
+  ConversationBox,
+  (prev, next) => prev.item === next.item,
+);
 
 const createStyles = (colors, isDark) =>
   StyleSheet.create({

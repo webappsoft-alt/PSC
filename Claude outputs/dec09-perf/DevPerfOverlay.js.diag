@@ -1,0 +1,97 @@
+// TEMPORARY diagnostics (dev only): shows the slowest React commits per
+// profiled root and JS event-loop stalls. Remove when done.
+import { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+const entries = [];
+let listeners = [];
+const push = (line) => {
+  entries.unshift(`${new Date().toISOString().slice(14, 23)} ${line}`);
+  if (entries.length > 9) entries.length = 9;
+  listeners.forEach((l) => l([...entries]));
+};
+
+export const perfOnRender = (id, phase, actualDuration, baseDuration, startTime, commitTime) => {
+  const total = commitTime - startTime;
+  if (actualDuration >= 16 || total >= 50) {
+    push(`${id} ${phase} render ${Math.round(actualDuration)} / total ${Math.round(total)}ms`);
+  }
+};
+// timing of a named synchronous step (see TabStack handlePageChange)
+export const perfMark = (label, startedAt) => {
+  const d = Date.now() - startedAt;
+  if (d >= 8) push(`${label} ${d}ms`);
+};
+
+// Hermes sampling profiler: on for PROFILE_MS after mount, then written to
+// the project folder (the Simulator app runs as the Mac user).
+const PROFILE_MS = 70000;
+const PROFILE_PATH =
+  "/Users/muhammad/Documents/PscProject/PSC/Claude outputs/dec09-perf/hermes-trace.cpuprofile";
+const startProfiler = () => {
+  const H = global.HermesInternal;
+  if (!H?.enableSamplingProfiler) {
+    push("no HermesInternal profiler");
+    return () => {};
+  }
+  try {
+    H.enableSamplingProfiler();
+    push("profiler ON");
+  } catch (e) {
+    push(`profiler start failed ${e?.message}`);
+    return () => {};
+  }
+  const t = setTimeout(() => {
+    try {
+      H.dumpSampledTraceToFile(PROFILE_PATH);
+      H.disableSamplingProfiler?.();
+      push("profiler dumped");
+    } catch (e) {
+      push(`profiler dump failed ${e?.message}`);
+    }
+  }, PROFILE_MS);
+  return () => clearTimeout(t);
+};
+
+const DevPerfOverlay = () => {
+  const [lines, setLines] = useState([]);
+  useEffect(() => {
+    listeners.push(setLines);
+    const stopProfiler = startProfiler();
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const lag = now - last - 100;
+      last = now;
+      if (lag > 80) push(`JS stall ${lag}ms`);
+    }, 100);
+    return () => {
+      listeners = listeners.filter((l) => l !== setLines);
+      clearInterval(id);
+      stopProfiler();
+    };
+  }, []);
+  return (
+    <View pointerEvents="none" style={styles.wrap}>
+      {lines.map((l, i) => (
+        <Text key={i} style={styles.line}>
+          {l}
+        </Text>
+      ))}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: "absolute",
+    left: 4,
+    bottom: 110,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    padding: 4,
+    zIndex: 9999,
+  },
+  line: { color: "#0f0", fontSize: 9, fontFamily: "Menlo" },
+});
+
+export default DevPerfOverlay;

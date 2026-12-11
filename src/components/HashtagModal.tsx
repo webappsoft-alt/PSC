@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Images } from "../assets/images";
-import CustomInput from "./CustomInput";
+import SearchInput from "./SearchInput";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
 import Icons from "./Icons";
@@ -205,48 +205,16 @@ const HashtagModal: React.FC<HashtagModalProps> = ({
         ]}
       >
         <View style={{ borderBottomWidth: 2, borderColor: theme.border }}>
-          <View
-            style={{
-              flexDirection: "row",
-              gap: 8,
-              paddingHorizontal: 14,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <CustomInput
-                placeholder={forGenres ? "Search genres..." : "Enter a tag..."}
-                value={query}
-                onChangeText={setQuery}
-                search
-                height={44}
-                borderRadius={99}
-                isClear
-                marginBottom={8}
-                returnKeyType="Done"
-                editable={!isCreating}
-              />
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={{
-                height: 40,
-                width: 40,
-                borderRadius: 40,
-                backgroundColor: theme.cardBackground,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-              onPress={onClose}
-              disabled={isCreating}
-            >
-              <Icons
-                family="Entypo"
-                name="cross"
-                size={22}
-                color={theme.textSecondary}
-              />
-            </TouchableOpacity>
+          {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+          <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
+            <SearchInput
+              placeholder={forGenres ? "Search genres..." : "Enter a tag..."}
+              value={query}
+              onChangeText={setQuery}
+              returnKeyType="done"
+              editable={!isCreating}
+              onClose={onClose}
+            />
           </View>
 
           {selectedTags.length > 0 ? (

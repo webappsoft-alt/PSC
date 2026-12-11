@@ -10,7 +10,8 @@ import { Bone, SkeletonGroup } from "../../../../components/Skeleton";
 import AnimatedDashedBorder from "../../../../components/Auth/AnimatedDashedBorder";
 import { post } from "../../../../services/ApiRequest";
 import { ToastMessage } from "../../../../utils/ToastMessage";
-import { BoxIcon, GOLD, HelperRow, MS, MSF, WHITE_16, WHITE_4, WHITE_48, WHITE_64, WHITE_8, X } from "./CareerUI";
+import { BoxIcon, GOLD, MS, MSF, WHITE_16, WHITE_4, WHITE_48, WHITE_64, WHITE_8, X } from "./CareerUI";
+import { InfoLine } from "../../../../components/FormField";
 
 /**
  * Job-application documents — Figma Profile › "My-Documents" (8337:8870)
@@ -173,7 +174,7 @@ export const UploadDropZone = ({ onPress, busy }) => (
       <AnimatedDashedBorder color={WHITE_8} borderRadius={12} dashLength={8} gapLength={8} lineCap="round" />
       {busy ? <PscSpinner color={WHITE_48} /> : <Icons family={MS} name="add" size={40} color={WHITE_48} />}
     </TouchableOpacity>
-    <HelperRow label="PDF format only." color={WHITE_64} letterSpacing={-0.36} />
+    <InfoLine flush label="PDF format only." color={WHITE_64} />
   </View>
 );
 

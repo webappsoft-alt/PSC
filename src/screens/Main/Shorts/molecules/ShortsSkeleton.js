@@ -12,7 +12,9 @@ const ShortsSkeleton = () => {
   const { colors } = useTheme();
 
   useEffect(() => {
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -25,7 +27,9 @@ const ShortsSkeleton = () => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, []);
 
   const opacity = animatedValue.interpolate({

@@ -1,5 +1,6 @@
 import { View, TouchableOpacity, StyleSheet, Image } from "react-native";
 import React from "react";
+import { useMemo } from "react";
 import moment from "moment";
 import CustomButton from "../../../../components/CustomButton";
 import CustomText from "../../../../components/CustomText";
@@ -36,7 +37,8 @@ const TicketBottomBar = ({
   let mins = start?.isValid() && end?.isValid() ? end.diff(start, "minutes") : 0;
   if (mins < 0) mins += 24 * 60;
   const length = mins > 0 ? (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m`.replace(/^0h /, "") : `${mins / 60}h`) : "";
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   return (
     <View style={styles.container}>
       <View style={styles.rowBetween}>

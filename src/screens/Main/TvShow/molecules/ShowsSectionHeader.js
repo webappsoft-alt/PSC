@@ -10,6 +10,7 @@ import {
   capTop,
   fitLine,
 } from "./showsLayout";
+import { SeeMore } from "../../../../components/SectionTitle";
 
 /**
  * Figma Show-Feed section header ("Frame 18145"): title block · gap 18 ·
@@ -74,34 +75,8 @@ export const InlineLine = ({ line }) => (
   </CustomText>
 );
 
-export const SeeMore = ({ onPress }) => (
-  <TouchableOpacity
-    activeOpacity={0.7}
-    onPress={onPress}
-    disabled={!onPress}
-    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-    style={styles.seeMore}
-  >
-    <CustomText
-      label="See more"
-      textTransform="uppercase"
-      fontSize={12}
-      fontFamily={fonts.semiBold}
-      color={SHOWS.white64}
-      marginTop={fitLine(12, 16)}
-      marginBottom={fitLine(12, 16)}
-    />
-    <View style={styles.seeMoreCircle}>
-      <GlassFill fill={SHOWS.white04} />
-      <Glyph
-        family="MaterialSymbolsRounded"
-        name="chevron_right"
-        size={14}
-        color={SHOWS.gold}
-      />
-    </View>
-  </TouchableOpacity>
-);
+// "SEE MORE": the one shared link (components/SectionTitle)
+export { SeeMore };
 
 /**
  * "From The Feed" action (Figma 8813:7002): 16 circle (white 4 %) with a gold

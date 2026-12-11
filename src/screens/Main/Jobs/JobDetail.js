@@ -16,12 +16,14 @@ import { languageOf } from "../../../utils/languages";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { DetailSkeleton } from "./molecules/JobSkeletons";
 import { GlassFill } from "../BandMateMatching/molecules/matchLayout";
-import { CareerHeader, FieldBox, GOLD, HelperRow, INK, MSF, SHEET_BG, WHITE_48, WHITE_64, X, nameInitials } from "../Career/molecules/CareerUI";
+import { CareerHeader, GOLD, INK, MSF, SHEET_BG, WHITE_48, WHITE_64, X, nameInitials } from "../Career/molecules/CareerUI";
 
 const BLUE = "#007BFF";
 // Figma "Title Case": first letter of each word up, the rest untouched (iOS
 // `capitalize` would lowercase acronyms — "AG" → "Ag", "UI/UX" → "Ui/Ux")
 import { titleCase } from "../../../utils/career";
+import { InfoLine, SelectField } from "../../../components/FormField";
+import SectionTitle from "../../../components/SectionTitle";
 
 export { titleCase };
 // Figma Job-Apply: "0/150 characters."
@@ -30,33 +32,10 @@ export const ANSWER_MAX = 150;
 const formatMax = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "’");
 
 /** Figma section: #121212, padding 12, gap 16, title Medium 18 −0.5 (13 trimmed) */
-export const DetailSection = ({ title, icon, children, style, titleLetterSpacing = -0.5 }) => (
+export const DetailSection = ({ title, icon, children, style }) => (
   <View style={[styles.section, style]}>
-    {icon ? (
-      <View style={styles.iconTitle}>
-        <Icons family={MSF} name={icon} size={16} color="#FFFFFF" />
-        <CustomText
-          label={titleCase(title)}
-          fontSize={18}
-          letterSpacing={-0.09}
-          fontFamily={fonts.medium}
-          color="#FFFFFF"
-          marginTop={-X(18)}
-          marginBottom={-X(18)}
-          containerStyle={styles.shrink}
-        />
-      </View>
-    ) : (
-      <CustomText
-        label={titleCase(title)}
-        fontSize={18}
-        letterSpacing={titleLetterSpacing}
-        fontFamily={fonts.medium}
-        color="#FFFFFF"
-        marginTop={-X(18)}
-        marginBottom={-X(18)}
-      />
-    )}
+    {/* the one shared section title (components/SectionTitle) */}
+    <SectionTitle label={titleCase(title)} transform="none" icon={icon} iconSize={16} />
     {children}
   </View>
 );
@@ -146,10 +125,9 @@ export const AnswerBox = ({ label, value, onChangeText, editable, maxLength = AN
         style={styles.answerInput}
       />
     </View>
-    <HelperRow
+    <InfoLine flush
       label={error ? "Please answer this question to apply." : `${formatMax((value || "").length)}/${formatMax(maxLength)} characters.`}
-      color={error ? "#EE1045" : WHITE_48}
-      letterSpacing={0}
+      color={error ? "#EE1045" : undefined}
     />
   </View>
 );
@@ -242,14 +220,14 @@ export const JobInfoSections = ({ job, answers = [], editable, onAnswer, showQue
           )}
           {!!job.educationDegree && (
             <DetailSection title="Education Requirement" icon="location_on">
-              <FieldBox label="Education Degree" value={job.educationDegree} trailing="none" valueLetterSpacing={0} />
+              <SelectField label="Education Degree" value={job.educationDegree} trailing="none" />
             </DetailSection>
           )}
           {!!job.experience && (
             <DetailSection title="Experience Requirement" icon="location_on">
               <View style={styles.fieldGroup}>
-                <FieldBox label="Experience" value={job.experience} trailing="none" valueLetterSpacing={0} />
-                <HelperRow label="Have spent at least this amount of time in this industry." letterSpacing={-0.24} />
+                <SelectField label="Experience" value={job.experience} trailing="none" />
+                <InfoLine flush label="Have spent at least this amount of time in this industry." />
               </View>
             </DetailSection>
           )}
@@ -362,7 +340,6 @@ const JobDetail = ({ route }) => {
         <View style={styles.header}>
           <CareerHeader
             title={job?.title || ""}
-            titleLetterSpacing={-0.8}
             right={null}
           />
         </View>
@@ -417,7 +394,6 @@ const styles = StyleSheet.create({
   applyBand: { backgroundColor: INK, padding: 8 },
   applyBtn: { height: 40, borderRadius: 100, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
   section: { backgroundColor: INK, padding: 12, gap: 16 },
-  iconTitle: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
   bulletRow: { flexDirection: "row" },
   bullet: { width: 14.5 },
   langList: { gap: 12 },

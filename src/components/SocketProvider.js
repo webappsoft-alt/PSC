@@ -84,7 +84,7 @@ const SocketProvider = ({ children }) => {
 
     // Error handling
     newSocket.on("connect_error", (error) => {
-      console.error("Socket connection error:", error);
+      console.log("Socket connection error:", error?.message || error);
       setIsConnected(false);
     });
 
@@ -100,7 +100,7 @@ const SocketProvider = ({ children }) => {
     });
 
     newSocket.on("reconnect_error", (error) => {
-      console.error("Reconnection error:", error);
+      console.log("Reconnection error:", error?.message || error);
     });
 
     socketRef.current = newSocket;

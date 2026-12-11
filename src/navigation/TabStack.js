@@ -66,9 +66,15 @@ import Home from "../screens/Main/Home/Index";
 import {
   FEED_SCROLL_Y,
   combineNavHide,
+  getLastFeedScrollAt,
   resetPageNavHide,
   setHomeNavGate,
 } from "../utils/navBarMotion";
+import {
+  notePagerMoved,
+  notePagerScrollState,
+  setFocusedPagerPage,
+} from "../utils/pagerFocus";
 import Profile from "../screens/Main/Profile/Profile";
 import Shows from "../screens/Main/TvShow/Shows";
 import { COLORS } from "../utils/COLORS";
@@ -81,6 +87,8 @@ import {
   setNavRect,
   setNavToneEnabled,
 } from "../utils/navTone";
+import FeedLanguageSheet from "../screens/Main/Home/molecules/FeedLanguageSheet";
+import { setFeedLanguage, useFeedLanguage } from "../utils/feedLanguage";
 import FeedFilterSheet, {
   DEFAULT_FEED_FILTERS,
 } from "../screens/Main/Home/molecules/FeedFilterSheet";
@@ -112,7 +120,10 @@ const PAGE_GAP = 4;
 const PAGE_SCALE_DRAG = 0.96;
 const PAGE_BACKDROP = "#000000";
 
-const PagerPage = ({
+// memo: the pager container re-renders on every page change; a wrapper whose
+// props and child element did not change is skipped (its Animated.View
+// otherwise re-created its animated props and was re-committed each time)
+const PagerPage = memo(({
   index,
   pageScroll,
   pagerChrome,
@@ -183,7 +194,7 @@ const PagerPage = ({
       </Animated.View>
     </View>
   );
-};
+});
 
 // native-driven onPageScroll (Animated.event) so the tab chip follows the
 // swipe on the UI thread
@@ -316,7 +327,23 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     [registerPagerRef],
   );
 
-  const [currentPage, setCurrentPage] = useState(HOME_PAGE_INDEX);
+  const [currentPageState, setCurrentPage] = useState(HOME_PAGE_INDEX);
+  // "idle" | "dragging" | "settling" (onPageScrollStateChanged)
+  const pagerStateRef = useRef("idle");
+  // A bar tap sets activePagerPage (provider) and, one effect later,
+  // currentPage — two full renders + Fabric commits of the pager per tap
+  // (profiled Dec 9). While the pager is idle the tapped page IS the
+  // current one, so it is derived in the same render; the state catches up
+  // in the effect below with an identical result (cheap commit).
+  const currentPage =
+    pagerStateRef.current === "idle" && activePagerPage !== currentPageState
+      ? activePagerPage
+      : currentPageState;
+  // pages that only need the focus for effects read it from this store
+  // (utils/pagerFocus) and are never re-rendered for a tab change
+  useEffect(() => {
+    setFocusedPagerPage(isFocused ? currentPage : -1);
+  }, [currentPage, isFocused]);
   // Lazy pages: pager-view 6 on Fabric renders every child, so all 8 screens
   // (feeds, players, sockets, API calls) used to be built at launch and kept
   // re-rendering. A page is built the first time it is shown or becomes a
@@ -354,6 +381,13 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     let timer = null;
     const next = () => {
       if (i >= order.length) return;
+      // Perf (measured): building a page while the feed is being scrolled
+      // dropped the JS frame rate to 0–20 fps for a second or two. Wait for
+      // a quiet moment (no feed scroll for 1.5 s) before each build.
+      if (Date.now() - getLastFeedScrollAt() < 1500) {
+        timer = setTimeout(next, 1000);
+        return;
+      }
       const page = order[i++];
       ensurePagesMounted([page]);
       // spaced out so a building page never competes with the user's
@@ -408,6 +442,9 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   const [topicSheetVisible, setTopicSheetVisible] = useState(false);
   // Header tune button → Figma "Filters" sheet (sorting / time period / topics)
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  // feed header globe → Feed Language (posts + video subtitles)
+  const [languageSheetVisible, setLanguageSheetVisible] = useState(false);
+  const feedLanguage = useFeedLanguage();
   const [feedFilters, setFeedFilters] = useState(DEFAULT_FEED_FILTERS);
   const [topicPrefs, setTopicPrefs] = useState(() => resolveFeedTopics(null));
   const enabledTopics = useMemo(() => enabledTopicNames(topicPrefs), [topicPrefs]);
@@ -530,7 +567,6 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // the header copies) between two tabs (client screenshot: pill stuck
   // between Jobs and Events).
   const selectedPageRef = useRef(HOME_PAGE_INDEX);
-  const pagerStateRef = useRef("idle");
   const settleTimerRef = useRef(null);
   const settleToSelectedPage = useCallback(() => {
     const page = selectedPageRef.current;
@@ -553,10 +589,29 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     },
     [],
   );
+  // onPageSelected arrives late on iOS (seconds while the JS thread is busy)
+  // or not at all. Until then `selectedPageRef` still named the page the
+  // swipe left: the idle snap put the header / tab chip / camera state back
+  // on the Feed while the camera was on screen (the "frozen camera" and the
+  // dimmed Feed header over it). A finished swipe's last scroll event
+  // (offset 0) says where the pager is: commit that page.
+  const handlePageChangeRef = useRef(null);
+  const swipeSeenRef = useRef(false);
+  const commitScrolledPage = useCallback(() => {
+    if (!swipeSeenRef.current) return;
+    const { position, offset } = lastPagerScrollRef.current;
+    if (Math.abs(offset) > 0.001) return;
+    swipeSeenRef.current = false;
+    if (position !== selectedPageRef.current) {
+      handlePageChangeRef.current?.({ nativeEvent: { position } });
+    }
+  }, []);
   const handlePageScrollStateChanged = useCallback(
     (e) => {
       const state = e.nativeEvent.pageScrollState;
       pagerStateRef.current = state;
+      notePagerScrollState(state);
+      if (state === "dragging") swipeSeenRef.current = true;
       if (state === "dragging") {
         // the tab chip tracks the swipe natively from here on
         setChipFollow(1);
@@ -580,6 +635,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         }
       } else if (state === "idle") {
         releaseChrome(false);
+        commitScrolledPage();
         // A cancelled swipe never emits onPageSelected (UIPageViewController
         // reports completed=false), so the last onPageScroll could leave the
         // progress values a few points off the page — and the header copies
@@ -594,11 +650,16 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       setChipFollow,
       releaseChrome,
       settleToSelectedPage,
+      commitScrolledPage,
     ],
   );
 
+  // Shorts hides the Feed header (overlay toggle, comment sheet): a hidden
+  // header must not take touches either
+  const [headerHiddenByPage, setHeaderHiddenByPage] = useState(false);
   const animateHeader = useCallback(
     (visible) => {
+      setHeaderHiddenByPage(!visible);
       Animated.timing(headerAnim, {
         toValue: visible ? 1 : 0,
         duration: 300,
@@ -610,7 +671,18 @@ const HomeWithCameraPager = ({ route, navigation }) => {
 
   useEffect(() => {
     if (!isFocused || !pagerRef.current) return;
-    setIsTabBarVisible(true);
+    // coming back from a pushed screen: the bar follows the page it left
+    // (hidden on Camera and Shorts — Figma Shorts is full-bleed with its
+    // own footer; showing it there covered the Short's input / follow row)
+    const page = selectedPageRef.current;
+    setIsTabBarVisible(page !== 0 && page !== PAGER_SHORTS_INDEX);
+    // back on the camera page from a pushed screen: the session was stopped
+    // when the screen lost focus (below) and nothing started it again — the
+    // camera showed its last frame, frozen (client recording, Dec 11)
+    if (page === 0 && !isCameraActiveRef.current) {
+      isCameraActiveRef.current = true;
+      setIsCameraActive(true);
+    }
   }, [isFocused, setIsTabBarVisible]);
 
   useEffect(() => {
@@ -639,13 +711,14 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     (e) => {
       const pageIndex = e.nativeEvent.position;
       selectedPageRef.current = pageIndex;
+      lastPagerScrollRef.current = { position: pageIndex, offset: 0 };
+      swipeSeenRef.current = false;
       setCurrentPage((prevPage) =>
         prevPage === pageIndex ? prevPage : pageIndex,
       );
       setActivePagerPage(pageIndex);
       // adaptive tab bar tone only follows media on the Home feed
       setNavToneEnabled(pageIndex === PAGER_HOME_INDEX);
-
       pagerProgress.setValue(pageIndex);
       pageScroll.setValue(pageIndex);
       pagerProgressShared.setValue(pageIndex);
@@ -684,11 +757,13 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     },
     [isFocused, setActivePagerPage, setIsTabBarVisible],
   );
+  handlePageChangeRef.current = handlePageChange;
 
   const handlePageScroll = useCallback(
     (e) => {
       const { position, offset } = e.nativeEvent;
       lastPagerScrollRef.current = { position, offset };
+      if (offset !== 0) notePagerMoved();
       const val = position + offset;
       pagerProgress.setValue(val);
       pageScroll.setValue(val);
@@ -708,7 +783,10 @@ const HomeWithCameraPager = ({ route, navigation }) => {
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
       settleTimerRef.current = setTimeout(() => {
         settleTimerRef.current = null;
-        if (pagerStateRef.current !== "dragging") settleToSelectedPage();
+        if (pagerStateRef.current !== "dragging") {
+          commitScrolledPage();
+          settleToSelectedPage();
+        }
       }, 140);
       if (chromeOnRef.current) {
         if (offset === 0 && chromeMovedRef.current) {
@@ -731,15 +809,23 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         isCameraActiveRef.current = nextIsCameraActive;
         setIsCameraActive(nextIsCameraActive);
       }
+
+      // between the camera and the Feed the bar follows the swipe (its
+      // slide is native, see CustomTabBar `cameraHide`); its shown/hidden
+      // state flips at half way instead of waiting for onPageSelected, so
+      // it is back the moment the Feed returns (it came back ~3 s late)
+      if (position === 0) setIsTabBarVisible(offset > 0.5);
     },
     [
       isFocused,
+      setIsTabBarVisible,
       pagerProgress,
       pagerProgressShared,
       pagerPositionNative,
       pagerOffsetNative,
       releaseChrome,
       settleToSelectedPage,
+      commitScrolledPage,
     ],
   );
   // native mirror of the scroll for the tab chip; the JS handler above still
@@ -760,9 +846,39 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     [handlePageScroll, pagerPositionNative, pagerOffsetNative],
   );
 
-  const onSetPage = useCallback((index) => {
-    pagerRef.current?.setPageWithoutAnimation(index);
+  // The camera page's Back: slide back to the Feed, like the swipe. It
+  // used to reset the whole navigator to a NEW TabStack — every page was
+  // rebuilt (the Feed refetched behind its skeleton and lost its scroll),
+  // and a post detail pushed meanwhile could show up instead of the Feed.
+  const closeCamera = useCallback(() => {
+    const pager = pagerRef.current;
+    if (!pager) return;
+    try {
+      pager.setPage(HOME_PAGE_INDEX);
+    } catch (err) {
+      pager.setPageWithoutAnimation?.(HOME_PAGE_INDEX);
+    }
+    // a programmatic page change may report neither a drag nor
+    // onPageSelected (iOS): finish the switch once the slide is over
+    setTimeout(() => {
+      if (selectedPageRef.current !== HOME_PAGE_INDEX) {
+        handlePageChangeRef.current?.({
+          nativeEvent: { position: HOME_PAGE_INDEX },
+        });
+      }
+    }, 450);
   }, []);
+
+  const onSetPage = useCallback(
+    (index) => {
+      pagerRef.current?.setPageWithoutAnimation(index);
+      // iOS (pager-view Fabric) doesn't always report onPageSelected for
+      // setPageWithoutAnimation: run the page change here too (idempotent),
+      // or the Feed → Shorts title tap left the bar / header state of Feed
+      handlePageChange({ nativeEvent: { position: index } });
+    },
+    [handlePageChange],
+  );
 
   // Header visible on pages 1 (Home), 2 (Shorts)
   // Fades in from page 0→1, fades out from page 2→3
@@ -835,25 +951,40 @@ const HomeWithCameraPager = ({ route, navigation }) => {
     [feedScrollY],
   );
 
+  // Figma Shorts (2214:12368) always shows the "Feed Shorts" title row: the
+  // row follows the feed's scroll on the Feed page and eases to fully shown
+  // as the pager moves onto Shorts (row + (1 − row) · s, all native).
+  const headerRowAnim = useMemo(() => {
+    const onShorts = Animated.add(pagerPositionNative, pagerOffsetNative).interpolate({
+      inputRange: [PAGER_HOME_INDEX, PAGER_SHORTS_INDEX],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    });
+    return Animated.add(
+      feedRowAnim,
+      Animated.multiply(Animated.subtract(1, feedRowAnim), onShorts),
+    );
+  }, [feedRowAnim, pagerPositionNative, pagerOffsetNative]);
+
   // which header blur is on (see render): a hard 0/1 step on the native row
   // value, so neither blur is ever part-transparent
   const feedBlurFull = useMemo(
     () =>
-      feedRowAnim.interpolate({
+      headerRowAnim.interpolate({
         inputRange: [0, 0.499, 0.5, 1],
         outputRange: [0, 0, 1, 1],
         extrapolate: "clamp",
       }),
-    [feedRowAnim],
+    [headerRowAnim],
   );
   const feedBlurShort = useMemo(
     () =>
-      feedRowAnim.interpolate({
+      headerRowAnim.interpolate({
         inputRange: [0, 0.499, 0.5, 1],
         outputRange: [1, 1, 0, 0],
         extrapolate: "clamp",
       }),
-    [feedRowAnim],
+    [headerRowAnim],
   );
 
   // touchable only on Feed / Shorts. activePagerPage is set right away by a
@@ -866,9 +997,12 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // Shows' own scroll handler ignored events as "not focused". Follow the
   // tapped page once the pager is not mid-swipe.
   useEffect(() => {
-    if (activePagerPage === currentPage) return;
+    if (activePagerPage === currentPageState) return;
     if (pagerStateRef.current !== "idle") return;
     selectedPageRef.current = activePagerPage;
+    lastPagerScrollRef.current = { position: activePagerPage, offset: 0 };
+    // the render already used activePagerPage (derived currentPage); this
+    // only brings the state in line, so the re-render changes nothing
     setCurrentPage(activePagerPage);
     setNavToneEnabled(activePagerPage === PAGER_HOME_INDEX);
     setIsTabBarVisible(
@@ -915,10 +1049,29 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // mount in between the Feed sat headerless for seconds before the page
   // changed (client recording, Dec 9); left to onPageSelected (Dec 8) it
   // came back seconds late. Swipes keep feeding them from onPageScroll.
+  // Dec 10: a native setValue reaches the screen BEFORE the heavy commit of
+  // the tap is mounted, and the pager jump lands with that mount — so the
+  // header hid ~0.4 s before the Feed left (empty top) and showed ~0.15 s
+  // before it came back (header over Shows). Visibility is now the plain
+  // `headerGateOpen` wrapper below, mounted in the same transaction as the
+  // jump; these values are moved early only when the target shows the
+  // header (it is still hidden by the wrapper until the page is there).
   useLayoutEffect(() => {
-    headerPageGate.setValue(headerPageAllowed ? 1 : 0);
-    pagerPositionNative.setValue(activePagerPage);
-    pagerOffsetNative.setValue(0);
+    if (headerPageAllowed) {
+      headerPageGate.setValue(1);
+      pagerPositionNative.setValue(activePagerPage);
+      pagerOffsetNative.setValue(0);
+      return undefined;
+    }
+    // far page: moving the position now would slide the header off the
+    // still-visible Feed; onPageSelected moves it, this is the fallback
+    // (setPageWithoutAnimation doesn't always report onPageSelected on iOS)
+    const t = setTimeout(() => {
+      if (pagerStateRef.current !== "idle") return;
+      pagerPositionNative.setValue(activePagerPage);
+      pagerOffsetNative.setValue(0);
+    }, 400);
+    return () => clearTimeout(t);
   }, [headerPageAllowed, headerPageGate, activePagerPage, pagerPositionNative, pagerOffsetNative]);
   // the pager (re)mounts on its initial page — keep the shared active page in
   // step with it (a pending bar-tap jump still wins, see setActivePagerPage)
@@ -944,6 +1097,69 @@ const HomeWithCameraPager = ({ route, navigation }) => {
   // stable handlers for the memo'd pager pages
   const openLocationModal = useCallback(() => setLocationModalVisible(true), []);
   const openTopicSheet = useCallback(() => setTopicSheetVisible(true), []);
+  const openFilterSheet = useCallback(() => setFilterSheetVisible(true), []);
+  const openLanguageSheet = useCallback(() => setLanguageSheetVisible(true), []);
+
+  // Page elements, memoised on their real inputs. A tab change used to
+  // re-create all eight elements, so every PagerPage wrapper (and its
+  // Animated.View) re-rendered and was re-committed; now only the two pages
+  // whose focus flips get a new element and the other wrappers are skipped
+  // (PagerPage is memo). Shows / Jobs / Events take no focus prop at all —
+  // they read it from utils/pagerFocus — so they never re-render for it.
+  const homeFocused = currentPage === PAGER_HOME_INDEX && isFocused;
+  const shortsFocused = currentPage === PAGER_SHORTS_INDEX && isFocused;
+  const viewerFocused = currentPage === PAGER_SHOWS_FROM_SHORTS_INDEX && isFocused;
+  const matchingFocused = currentPage === PAGER_MATCHING_INDEX && isFocused;
+  const profileFocused = currentPage === PAGER_PROFILE_INDEX && isFocused;
+  const homeEl = useMemo(
+    () => (
+      <Home
+        route={route}
+        pagerProgress={pagerProgress}
+        onSetPage={onSetPage}
+        isFocusedPage={homeFocused}
+        sharedTab={tab}
+        sharedTabNames={enabledTopics}
+        sharedElectionId={electionId}
+        sharedTag={feedTag}
+        feedFilters={feedFilters}
+      />
+    ),
+    [route, pagerProgress, onSetPage, homeFocused, tab, enabledTopics, electionId, feedTag, feedFilters],
+  );
+  const shortsEl = useMemo(
+    () => (
+      <Shorts
+        pagerProgress={pagerProgress}
+        onSetPage={onSetPage}
+        isFocusedPage={shortsFocused}
+        sharedTab={tab}
+        animateHeader={animateHeader}
+      />
+    ),
+    [pagerProgress, onSetPage, shortsFocused, tab, animateHeader],
+  );
+  const viewerEl = useMemo(
+    () => <ViewerWatchScreen isFocusedPage={viewerFocused} suppressOverlay />,
+    [viewerFocused],
+  );
+  const matchingEl = useMemo(
+    () => <BandMateMatching isFocusedPage={matchingFocused} />,
+    [matchingFocused],
+  );
+  const jobsEl = useMemo(
+    () => <JobMarketplace onLocationPress={openLocationModal} />,
+    [openLocationModal],
+  );
+  const eventsEl = useMemo(() => <Event />, []);
+  const showsEl = useMemo(
+    () => <Shows topics={enabledTopics} onAddTopicPress={openTopicSheet} />,
+    [enabledTopics, openTopicSheet],
+  );
+  const profileEl = useMemo(
+    () => <Profile isFocusedPage={profileFocused} />,
+    [profileFocused],
+  );
 
   const renderPageHeader = () => (
       <Animated.View
@@ -957,7 +1173,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           paddingTop: insets.top,
           pointerEvents: "box-none",
         }}
-        pointerEvents={isHeaderVisible ? "box-none" : "none"}
+        pointerEvents={isHeaderVisible && !headerHiddenByPage ? "box-none" : "none"}
       >
         {/* Figma Header: progressive background blur 16 → 0, a frosted
             overlay — only while the feed sits under it. Deliberately NOT
@@ -999,10 +1215,11 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           tab={tab}
           setTab={setTab}
           tabNames={enabledTopics}
-          feedRowAnim={feedRowAnim}
-          onLocationPress={() => setLocationModalVisible(true)}
-          onAddTopicPress={() => setTopicSheetVisible(true)}
-          onFilterPress={() => setFilterSheetVisible(true)}
+          feedRowAnim={headerRowAnim}
+          onLocationPress={openLocationModal}
+          onAddTopicPress={openTopicSheet}
+          onFilterPress={openFilterSheet}
+          onLanguagePress={openLanguageSheet}
           elections={elections}
           electionId={electionId}
           onElectionPress={pickElection}
@@ -1048,6 +1265,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
             <CameraScreen
               navigation={navigation}
               isCameraActive={isCameraActive}
+              onClose={closeCamera}
             />
           </Animated.View>
           <Animated.View
@@ -1067,35 +1285,23 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <Home
-            route={route}
-            pagerProgress={pagerProgress}
-            onSetPage={onSetPage}
-            isFocusedPage={currentPage === PAGER_HOME_INDEX && isFocused}
-            sharedTab={tab}
-            sharedTabNames={enabledTopics}
-            sharedElectionId={electionId}
-            sharedTag={feedTag}
-            feedFilters={feedFilters}
-          />
+          {homeEl}
         </PagerPage>
 
         {/* Page 2 - Shorts */}
+        {/* full-bleed (Figma Shorts 2214:12368): without bleedTop the page
+            was shifted one status-bar inset down and its footer (input +
+            progress) sat below the screen edge */}
         <PagerPage
           key="shorts"
           index={2}
+          bleedTop
           mounted={mountedPages.has(2)}
           pageScroll={pageScroll}
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <Shorts
-            pagerProgress={pagerProgress}
-            onSetPage={onSetPage}
-            isFocusedPage={currentPage === PAGER_SHORTS_INDEX && isFocused}
-            sharedTab={tab}
-            animateHeader={animateHeader}
-          />
+          {shortsEl}
         </PagerPage>
 
         {/* Page 3 - Live from Shorts (tab bar hidden, header hidden) */}
@@ -1107,12 +1313,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <ViewerWatchScreen
-            isFocusedPage={
-              currentPage === PAGER_SHOWS_FROM_SHORTS_INDEX && isFocused
-            }
-            suppressOverlay
-          />
+          {viewerEl}
         </PagerPage>
 
         {/* Page 4 - Matching */}
@@ -1125,9 +1326,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <BandMateMatching
-            isFocusedPage={currentPage === PAGER_MATCHING_INDEX && isFocused}
-          />
+          {matchingEl}
         </PagerPage>
 
         {/* Page 5 - Jobs (job marketplace) */}
@@ -1140,10 +1339,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <JobMarketplace
-            isFocusedPage={currentPage === PAGER_JOBS_INDEX && isFocused}
-            onLocationPress={openLocationModal}
-          />
+          {jobsEl}
         </PagerPage>
 
         {/* Page 6 - Events */}
@@ -1155,9 +1351,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <Event
-            isFocusedPage={currentPage === PAGER_EVENTS_INDEX && isFocused}
-          />
+          {eventsEl}
         </PagerPage>
 
         {/* Page 7 - Shows (tab bar visible). Full-bleed: the Figma
@@ -1171,11 +1365,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <Shows
-            isFocusedPage={currentPage === PAGER_SHOWS_INDEX && isFocused}
-            topics={enabledTopics}
-            onAddTopicPress={openTopicSheet}
-          />
+          {showsEl}
         </PagerPage>
 
         {/* Page 8 - Profile */}
@@ -1190,9 +1380,7 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           pagerChrome={pagerChrome}
           pagerDrag={pagerDrag}
         >
-          <Profile
-            isFocusedPage={currentPage === PAGER_PROFILE_INDEX && isFocused}
-          />
+          {profileEl}
         </PagerPage>
       </AnimatedPagerView>
 
@@ -1201,12 +1389,19 @@ const HomeWithCameraPager = ({ route, navigation }) => {
           it and the Feed/Shorts titles transform (FeedHeader). It only
           travels with the pages beyond that pair: towards Camera (left)
           and Shows (right). */}
-      <Animated.View
-        pointerEvents="box-none"
-        style={[StyleSheet.absoluteFill, { opacity: headerContainerOpacity, transform: [{ translateX: headerSlideX }] }]}
+      {/* plain (non-animated) gate: changes in the same mount as the
+          bar-tap page jump, so the header leaves/arrives with its page */}
+      <View
+        pointerEvents={headerPageAllowed ? "box-none" : "none"}
+        style={[StyleSheet.absoluteFill, { opacity: headerPageAllowed ? 1 : 0 }]}
       >
-        {renderPageHeader()}
-      </Animated.View>
+        <Animated.View
+          pointerEvents="box-none"
+          style={[StyleSheet.absoluteFill, { opacity: headerContainerOpacity, transform: [{ translateX: headerSlideX }] }]}
+        >
+          {renderPageHeader()}
+        </Animated.View>
+      </View>
 
       <CustomModalGooglePlaces
         isVisible={locationModalVisible}
@@ -1230,6 +1425,12 @@ const HomeWithCameraPager = ({ route, navigation }) => {
         onApply={setFeedFilters}
         enabledTopics={enabledTopics}
         onToggleTopic={handleTopicToggle}
+      />
+      <FeedLanguageSheet
+        visible={languageSheetVisible}
+        onDismiss={() => setLanguageSheetVisible(false)}
+        value={feedLanguage}
+        onConfirm={setFeedLanguage}
       />
     </View>
   );
@@ -1279,7 +1480,9 @@ const EVENT_ITEM = {
 };
 const CREATE_MENU_BY_PAGE = {
   [PAGER_HOME_INDEX]: ["Go Live", "Story", "Radio", "Poll", "Picture", "Audio Post", "Post"],
-  [PAGER_SHORTS_INDEX]: ["Go Live", "Story", "Short"],
+  // Figma Shorts (2214:12368): no "+" — the header camera creates, and a
+  // floating "+" covered the Short's comment input
+  [PAGER_SHORTS_INDEX]: [],
   [PAGER_SHOWS_FROM_SHORTS_INDEX]: ["Go Live", "Show"],
   [PAGER_MATCHING_INDEX]: [],
   [PAGER_JOBS_INDEX]: ["Job Offer"],
@@ -1371,6 +1574,10 @@ export const TabBarVisibilityProvider = ({ children }) => {
   const dispatch = useDispatch();
 
   const [activePagerPage, setActivePagerPageState] = useState(PAGER_HOME_INDEX);
+  // last rendered active page + a bar-tap jump waiting for its commit
+  const renderedActivePageRef = useRef(PAGER_HOME_INDEX);
+  renderedActivePageRef.current = activePagerPage;
+  const pendingJumpRef = useRef(null);
 
   const pagerProgressShared = useRef(
     new Animated.Value(PAGER_HOME_INDEX),
@@ -1544,6 +1751,22 @@ export const TabBarVisibilityProvider = ({ children }) => {
     // effect (see there): right after this render's commit, in step with the
     // page swap — not here (a turn too early) and not in onPageSelected
     // (seconds late while the JS thread is busy)
+    // Dec 10: the jump itself is sent from the layout effect below, right
+    // after the commit that hides / shows the Feed header — sent here, before
+    // that commit, the two reached the screen at different times
+    if (pagerRefHolder.current && renderedActivePageRef.current !== pageIndex) {
+      pendingJumpRef.current = pageIndex;
+      setActivePagerPageState((prevPage) =>
+        prevPage === pageIndex ? prevPage : pageIndex,
+      );
+      // safety net: never leave a tap without its jump
+      setTimeout(() => {
+        if (pendingJumpRef.current !== pageIndex) return;
+        pendingJumpRef.current = null;
+        pagerRefHolder.current?.setPageWithoutAnimation(pageIndex);
+      }, 600);
+      return;
+    }
     setActivePagerPageState((prevPage) =>
       prevPage === pageIndex ? prevPage : pageIndex,
     );
@@ -1555,6 +1778,13 @@ export const TabBarVisibilityProvider = ({ children }) => {
 
     setRequestedPagerPage(pageIndex);
   }, []);
+
+  useLayoutEffect(() => {
+    const jump = pendingJumpRef.current;
+    if (jump === null || jump !== activePagerPage) return;
+    pendingJumpRef.current = null;
+    pagerRefHolder.current?.setPageWithoutAnimation(jump);
+  }, [activePagerPage]);
 
   useEffect(() => {
     pagerNavigatorRef.current = navigateToPagerPage;
@@ -1942,17 +2172,48 @@ const CustomTabBar = ({ state, navigation }) => {
       useNativeDriver: true,
     }).start();
   }, [barHiddenByState, tabTranslateY]);
-  // 0 shown … 1 hidden, from either source (JS state or the feed scroll)
+  // The camera is pager page 0: the bar (and the floating "+") slide away
+  // WITH the swipe towards it, natively, and are gone when the camera
+  // arrives. They used to wait for onPageSelected — late or never on iOS
+  // (pager-view Fabric) — so the bar sat over the camera for seconds
+  // (client recording, Dec 11). 1 on the camera … 0 from the Feed on.
+  const cameraHide = useMemo(
+    () =>
+      Animated.add(pagerPositionNative, pagerOffsetNative).interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0],
+        extrapolate: "clamp",
+      }),
+    [pagerPositionNative, pagerOffsetNative],
+  );
+  const plusCameraGate = useMemo(
+    () =>
+      Animated.add(pagerPositionNative, pagerOffsetNative).interpolate({
+        inputRange: [0.5, 1],
+        outputRange: [0, 1],
+        extrapolate: "clamp",
+      }),
+    [pagerPositionNative, pagerOffsetNative],
+  );
+  // 0 shown … 1 hidden, from any source (JS state, the feed scroll, the
+  // swipe to the camera)
   const navHide = useMemo(
     () =>
-      combineNavHide(
-        tabTranslateY.interpolate({
-          inputRange: [0, 300],
-          outputRange: [0, 1],
-          extrapolate: "clamp",
-        }),
-      ),
-    [tabTranslateY],
+      Animated.add(
+        combineNavHide(
+          tabTranslateY.interpolate({
+            inputRange: [0, 300],
+            outputRange: [0, 1],
+            extrapolate: "clamp",
+          }),
+        ),
+        cameraHide,
+      ).interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 1],
+        extrapolate: "clamp",
+      }),
+    [tabTranslateY, cameraHide],
   );
   const navTranslateY = useMemo(
     () =>
@@ -2001,10 +2262,16 @@ const CustomTabBar = ({ state, navigation }) => {
   // (same scroll value), so it is there the instant the bar is gone
   const plusAnim = useMemo(
     () =>
-      menuItems.length > 0 && activePagerPage !== 0
-        ? combineNavHide(plusAnimState)
-        : plusAnimState,
-    [plusAnimState, menuItems.length, activePagerPage],
+      Animated.multiply(
+        menuItems.length > 0 && activePagerPage !== 0
+          ? combineNavHide(plusAnimState)
+          : plusAnimState,
+        // never over the camera, not even mid-swipe (the bar state flips
+        // at half way — see TabStack handlePageScroll — so the "+" stays
+        // out until the Feed is more than half on screen)
+        plusCameraGate,
+      ),
+    [plusAnimState, menuItems.length, activePagerPage, plusCameraGate],
   );
   // Liquid Glass drops out of a layer that is faded, so with native glass
   // the "+" is hidden by scaling to 0 only; the fallback keeps the fade

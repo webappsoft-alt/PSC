@@ -93,7 +93,6 @@ const ChatFooter = ({
   const [inputBox, setInputBox] = useState(null);
   const [inputScroll, setInputScroll] = useState(0);
   const [picSpots, setPicSpots] = useState({});
-  const keyboardHeight = useRef(new Animated.Value(0)).current;
   const audioRecorderRef = useRef(null);
   const scrollFade = useRef(new Animated.Value(showScrollDown ? 1 : 0)).current;
   useEffect(() => {
@@ -110,33 +109,23 @@ const ChatFooter = ({
     if (editingMessage) setTimeout(() => inputRef.current?.focus(), 250);
   }, [editingMessage]);
 
+  // only the "@" card's row count reads this — the bar itself is moved by
+  // the conversation screen on the UI thread, together with the keyboard
+  // (it used to animate its own margin here, out of step with the keyboard)
   useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const show = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardShown(true);
-      if (Platform.OS === "ios") {
-        Animated.timing(keyboardHeight, { duration: event.duration, toValue: event.endCoordinates.height, useNativeDriver: false }).start();
-      } else {
-        keyboardHeight.setValue(event.endCoordinates.height);
-      }
-    });
-    const hide = Keyboard.addListener(hideEvent, (event) => {
-      setKeyboardShown(false);
-      if (Platform.OS === "ios") {
-        Animated.timing(keyboardHeight, { duration: event.duration, toValue: 0, useNativeDriver: false }).start();
-      } else {
-        keyboardHeight.setValue(0);
-      }
-    });
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKeyboardShown(true));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboardShown(false));
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
 
-  // Figma pad 8 top / 34 bottom (home indicator); 8 above the keyboard
-  const bottomPad = keyboardShown ? 8 : Math.max(insets.bottom, 34);
+  // Figma pad 8 top / 34 bottom (home indicator). Constant: with the
+  // keyboard up the screen lifts the bar by the keyboard height − 26, which
+  // leaves the Figma 8 above the keyboard (switching 34 → 8 here made the
+  // bar jump by 26 the moment the keyboard started to move)
+  const bottomPad = Math.max(insets.bottom, 34);
   const hasText = !!inputText && inputText.trim() !== "";
   // editing with the text unchanged (or emptied): nothing to save, the
   // send button stays off — like WhatsApp
@@ -384,15 +373,7 @@ const ChatFooter = ({
         />
       )}
 
-      <Animated.View
-        style={[
-          styles.footer,
-          {
-            paddingBottom: bottomPad,
-            marginBottom: Platform.OS === "android" && Platform.Version < 35 ? 0 : keyboardHeight,
-          },
-        ]}
-      >
+      <View style={[styles.footer, { paddingBottom: bottomPad }]}>
         {/* Figma: #121212 64% + background blur 32 — plain blur, no iOS
             material tint (that lifted the bar to a lighter grey) */}
         <BlurView
@@ -534,7 +515,7 @@ const ChatFooter = ({
               </MetalButton>,
             )
           : null}
-      </Animated.View>
+      </View>
     </View>
   );
 };

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import GlassBackButton from "../../../../components/GlassBackButton";
 import {
   FlatList,
@@ -75,7 +76,8 @@ const SelectionModal = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const styles = createStyles(colors);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const getOptions = () => {
     switch (type) {

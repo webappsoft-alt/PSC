@@ -1,13 +1,14 @@
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
 import FastImage from "react-native-fast-image";
 import LinearGradient from "react-native-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import fonts from "../../../assets/fonts";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
+import GlassBackButton from "../../../components/GlassBackButton";
+import SearchInput from "../../../components/SearchInput";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, { ScreenHeaderInsetConsumer } from "../../../components/ScreenWrapper";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -156,25 +157,13 @@ const CreateGroupInvite = ({ route }) => {
         headerBlurColor={colors.background}
         headerUnScrollable={() => (
           <View style={styles.header}>
-            <View style={styles.searchBar}>
-              <GlassSurface />
-              <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search by name..."
-                placeholderTextColor={tint(0.48)}
-                style={[styles.input, { color: colors.text }]}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-              />
-              {search.length > 0 && (
-                <TouchableOpacity onPress={() => setSearch("")} hitSlop={8}>
-                  <Icons family="MaterialSymbolsRoundedFilled" name="cancel" size={20} color={tint(0.48)} />
-                </TouchableOpacity>
-              )}
-            </View>
+            {/* the one PSC search bar (Figma Search-bar component) */}
+            <SearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search by name..."
+              autoCapitalize="none"
+            />
           </View>
         )}
         scrollEnabled
@@ -269,21 +258,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 8,
     marginBottom: 4,
-  },
-  searchBar: {
-    height: 40,
-    borderRadius: 100,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingLeft: 12,
-    paddingRight: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    paddingVertical: 0,
   },
   block: {
     paddingVertical: 16,

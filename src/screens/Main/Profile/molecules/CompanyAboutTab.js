@@ -21,6 +21,7 @@ import { BoxIcon } from "../../Career/molecules/CareerUI";
 import { AboutIcon } from "./AboutIcons";
 import CompanyInsightsSections, { RichSub, UNLOCK_COPY, UnlockCard } from "./CompanyInsightsSections";
 import TabEmptyState from "./TabEmptyState";
+import SectionTitle from "../../../../components/SectionTitle";
 
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
 const INK = "#121212";
@@ -53,19 +54,7 @@ const initials = (name) =>
 const compact = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}K` : String(n || 0));
 
 /** Figma section header: title Medium 18 −0.5pt · "SEE MORE" SemiBold 12 + 16 circle with gold chevron */
-const SectionHeader = ({ title, onMore }) => (
-  <View style={styles.headerRow}>
-    <T fs={18} ls={-0.5} ff={fonts.medium} label={title} containerStyle={styles.grow} />
-    {!!onMore && (
-      <TouchableOpacity activeOpacity={0.7} onPress={onMore} style={styles.more} hitSlop={8}>
-        <T fs={12} ff={fonts.semiBold} color={W64} label="SEE MORE" />
-        <View style={styles.moreCircle}>
-          <AboutIcon name="see" size={14} color="#A19375" />
-        </View>
-      </TouchableOpacity>
-    )}
-  </View>
-);
+const SectionHeader = ({ title, onMore }) => <SectionTitle label={title} onMore={onMore} />;
 
 /** 96pt round avatar + name (Medium 12) + caption (Regular 10 −0.4) — Key Individuals / Similar Companies */
 const PersonCard = ({ name, avatar, color, caption, icon, onPress, isLogo }) => (
@@ -455,9 +444,6 @@ const styles = StyleSheet.create({
   empText: { flex: 1, gap: 6 },
   inline: { flexDirection: "row", alignItems: "center", gap: 4 },
   carouselSection: { paddingBottom: 16, gap: 16 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 18, minHeight: 16 },
-  more: { flexDirection: "row", alignItems: "center", gap: 4 },
-  moreCircle: { width: 16, height: 16, borderRadius: 100, backgroundColor: W4, alignItems: "center", justifyContent: "center" },
   carousel: { gap: 16, paddingRight: 12 },
   card: { width: 96, gap: 12, alignItems: "center" },
   cardAvatar: { width: 96, height: 96, borderRadius: 100, overflow: "hidden" },

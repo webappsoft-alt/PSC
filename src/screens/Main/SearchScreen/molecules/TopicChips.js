@@ -27,6 +27,9 @@ const TopicChips = ({
   showForYou = true,
   gap = 4,
   paddingHorizontal = 8,
+  // without For You: tapping the picked chip again clears it (Circles
+  // search — no topic = the featured Circles)
+  allowDeselect = false,
 }) => {
   const { colors } = useTheme();
   const forYouActive = value == null;
@@ -70,7 +73,9 @@ const TopicChips = ({
             activeOpacity={0.7}
             // without For You there is nothing to fall back to: a picked
             // chip stays picked
-            onPress={() => onChange?.(active ? (showForYou ? null : t) : t)}
+            onPress={() =>
+              onChange?.(active ? (showForYou || allowDeselect ? null : t) : t)
+            }
             style={[
               styles.topicChip,
               { backgroundColor: active ? COLORS.white : colors.surfaceAlt },

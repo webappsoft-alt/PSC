@@ -9,20 +9,8 @@ import Icons from "../../../components/Icons";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { del, post, put } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import {
-  CareerHeader,
-  FieldBox,
-  FooterButton,
-  HelperRow,
-  INK,
-  LogoBox,
-  MS,
-  SectionTitle,
-  WHITE_4,
-  WHITE_48,
-  WHITE_64,
-  X,
-} from "./molecules/CareerUI";
+import { CareerHeader, FooterButton, INK, LogoBox, MS, SectionTitle, WHITE_4, WHITE_48, WHITE_64, X } from "./molecules/CareerUI";
+import { InfoLine, SelectField } from "../../../components/FormField";
 
 const ERROR = "#EE1045";
 const DESCRIPTION_MAX = 250;
@@ -108,7 +96,7 @@ const AddEducation = ({ route }) => {
   };
 
   const helper = (error, label = "Please pick one") => (
-    <HelperRow label={label} color={submitted && error ? ERROR : WHITE_48} />
+    <InfoLine flush label={label} color={submitted && error ? ERROR : undefined} />
   );
 
   return (
@@ -125,7 +113,7 @@ const AddEducation = ({ route }) => {
           <SectionTitle label="General" />
           <View style={styles.fields}>
             <View style={styles.fieldGroup}>
-              <FieldBox
+              <SelectField
                 label="School"
                 value={school?.name}
                 placeholder="Select a school"
@@ -142,7 +130,7 @@ const AddEducation = ({ route }) => {
               {helper(errors.school)}
             </View>
             <View style={styles.fieldGroup}>
-              <FieldBox
+              <SelectField
                 label="Degree"
                 value={degree}
                 placeholder="Select a degree"
@@ -164,7 +152,7 @@ const AddEducation = ({ route }) => {
         <View style={styles.section}>
           <SectionTitle label="Timeline" />
           <View style={styles.fields}>
-            <FieldBox
+            <SelectField
               label="Currently studying there"
               value={current ? "Yes" : "No"}
               trailing="switch"
@@ -185,12 +173,10 @@ const AddEducation = ({ route }) => {
               </View>
               <View style={styles.grow}>
                 {current ? (
-                  <FieldBox
+                  <SelectField
                     label="Ending date"
                     value="Present"
                     valueColor={WHITE_64}
-                    valueLetterSpacing={0}
-                    valueRowGap={4}
                     leading={<Icons family={MS} name="event" size={16} color={WHITE_64} />}
                     trailing="none"
                   />
@@ -232,7 +218,7 @@ const AddEducation = ({ route }) => {
                 style={styles.textareaInput}
               />
             </View>
-            <HelperRow label={`Maximum characters ${description.length}/${DESCRIPTION_MAX}`} />
+            <InfoLine flush label={`Maximum characters ${description.length}/${DESCRIPTION_MAX}`} />
           </View>
           {isEdit && (
             <TouchableOpacity activeOpacity={0.7} onPress={remove} disabled={saving} style={styles.removeRow}>

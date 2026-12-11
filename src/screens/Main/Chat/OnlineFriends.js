@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -12,7 +11,8 @@ import fonts from "../../../assets/fonts";
 import CustomButton from "../../../components/CustomButton";
 import CustomText from "../../../components/CustomText";
 import EmptyState from "../../../components/EmptyState";
-import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
+import GlassBackButton from "../../../components/GlassBackButton";
+import SearchInput from "../../../components/SearchInput";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
 import ScreenWrapper from "../../../components/ScreenWrapper";
@@ -229,35 +229,13 @@ const OnlineFriends = ({ embedded = false }) => {
           {/* New chat picker (Inbox "+"): same back button as the app Header */}
           {/* Figma Inbox-1-on-1: 40 circle white 4%, chevron_left 24 @64% */}
           <GlassBackButton onPress={() => navigation.goBack()} />
-          <View style={styles.searchBar}>
-            <GlassSurface />
-            <Icons
-              family="MaterialSymbolsRounded"
-              name="search"
-              size={22}
-              color={tint(0.64)}
-            />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search by name..."
-              placeholderTextColor={tint(0.48)}
-              style={[styles.input, { color: colors.text }]}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch("")} hitSlop={8}>
-                <Icons
-                  family="MaterialSymbolsRoundedFilled"
-                  name="cancel"
-                  size={22}
-                  color={tint(0.48)}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
+          {/* the one PSC search bar (Figma Search-bar component) */}
+          <SearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search by name..."
+            autoCapitalize="none"
+          />
           </View>
         </View>
       )}
@@ -330,22 +308,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  searchBar: {
-    flex: 1,
-    height: 44,
-    borderRadius: 100,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingLeft: 12,
-    paddingRight: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    paddingVertical: 0,
   },
   block: {
     paddingVertical: 16,

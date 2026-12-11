@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Alert,
   Image,
@@ -40,7 +41,8 @@ const EventLocation = ({ address }) => {
   };
 
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   return (
     <View style={styles.mainContainer}>

@@ -25,6 +25,61 @@ import { Images } from "../assets/images";
 
 const { width, height } = Dimensions.get("window");
 
+// Perf: this was declared INSIDE ImageFast's render — a new component type
+// on every render, so the placeholder remounted and started another
+// never-stopped shimmer loop each time a loading image's parent re-rendered.
+// One module-level component; the loop stops when the placeholder leaves.
+const SkeletonLoader = () => {
+  const animatedValue = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(animatedValue, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(animatedValue, {
+          toValue: 0,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [animatedValue]);
+
+  const interpolatedBackground = animatedValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#e0e0e0", "#c0c0e0"],
+  });
+
+  return (
+    <View style={styles.skeletonContainer}>
+      <Animated.View
+        style={[
+          styles.skeleton,
+          { backgroundColor: interpolatedBackground },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.skeleton,
+          styles.skeletonShort,
+          { backgroundColor: interpolatedBackground },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.skeleton,
+          { backgroundColor: interpolatedBackground },
+        ]}
+      />
+    </View>
+  );
+};
+
 const ImageFast = forwardRef(
   (
     {
@@ -50,55 +105,6 @@ const ImageFast = forwardRef(
       showModal: () => setIsViewModal(true),
       hideModal: () => setIsViewModal(false),
     }));
-
-    const SkeletonLoader = () => {
-      const animatedValue = useRef(new Animated.Value(0)).current;
-      useEffect(() => {
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(animatedValue, {
-              toValue: 1,
-              duration: 1000,
-              useNativeDriver: true,
-            }),
-            Animated.timing(animatedValue, {
-              toValue: 0,
-              duration: 1000,
-              useNativeDriver: true,
-            }),
-          ]),
-        ).start();
-      }, [animatedValue]);
-
-      const interpolatedBackground = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ["#e0e0e0", "#c0c0e0"],
-      });
-
-      return (
-        <View style={styles.skeletonContainer}>
-          <Animated.View
-            style={[
-              styles.skeleton,
-              { backgroundColor: interpolatedBackground },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.skeleton,
-              styles.skeletonShort,
-              { backgroundColor: interpolatedBackground },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.skeleton,
-              { backgroundColor: interpolatedBackground },
-            ]}
-          />
-        </View>
-      );
-    };
 
     return (
       <TouchableOpacity

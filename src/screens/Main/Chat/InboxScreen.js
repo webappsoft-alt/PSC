@@ -1,11 +1,10 @@
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { CameraRoll } from "@react-native-camera-roll/camera-roll";
 import { check, PERMISSIONS, RESULTS } from "react-native-permissions";
 import {
   AppState,
   FlatList,
-  Keyboard,
   LayoutAnimation,
   PermissionsAndroid,
   Platform,
@@ -51,6 +50,12 @@ import ImageFast from "../../../components/ImageFast";
 import UserBadge from "../../../components/UserBadge";
 import TrimText from "../../../components/TrimText";
 import InitialsFill from "../../../components/InitialsFill";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  KeyboardChatScrollView,
+  KeyboardStickyView,
+  useKeyboardController,
+} from "react-native-keyboard-controller";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -165,7 +170,8 @@ const InboxScreen = ({ route }) => {
   const userId = userData?._id;
   const isFocus = useIsFocused();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [loading, setLoading] = useState(true);
   const [messages, setMessages] = useState([]);
@@ -179,7 +185,6 @@ const InboxScreen = ({ route }) => {
   const [otherUserTyping, setOtherUserTyping] = useState(false);
   const [imageModal, setImageModal] = useState(false);
   const [imgLoading, setImgLoading] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   // Group / Circle welcome text, shown (centred) only to a new member
   const [welcome, setWelcome] = useState(null);
@@ -322,7 +327,31 @@ const InboxScreen = ({ route }) => {
 
       const res = await getMessages(idToUse);
       if (res?.data?.success) {
-        setMessages(res.data.messages || []); // Ensure array
+        const next = res.data.messages || [];
+        setMessages((prev) => {
+          // a quiet refresh that brings back the same messages keeps the
+          // list on screen (new objects re-rendered every bubble)
+          if (prev.length === next.length) {
+            let same = true;
+            for (let i = 0; i < next.length; i++) {
+              const a = prev[i];
+              const b = next[i];
+              if (
+                a?._id !== b?._id ||
+                a?.content !== b?.content ||
+                a?.editedAt !== b?.editedAt ||
+                a?.reactionCount !== b?.reactionCount ||
+                JSON.stringify(a?.deliveryStatus) !== JSON.stringify(b?.deliveryStatus) ||
+                JSON.stringify(a?.meeting) !== JSON.stringify(b?.meeting)
+              ) {
+                same = false;
+                break;
+              }
+            }
+            if (same) return prev;
+          }
+          return next;
+        });
         const info = res.data.conversationInfo;
         setWelcome(info?.showWelcome ? info.initialMessage : null);
         setSecurity(info?.security || {});
@@ -341,9 +370,7 @@ const InboxScreen = ({ route }) => {
           socket.emit(
             "message:read",
             { messageId: res.data.messages[0]._id },
-            (res) => {
-              console.log("message:read response", res);
-            },
+            () => {},
           );
         }
       }
@@ -354,8 +381,13 @@ const InboxScreen = ({ route }) => {
     }
   };
 
+  // first open: skeleton; a return to the screen (profile, PIN, media
+  // viewer…) keeps the messages on screen and refreshes them quietly
+  const loadedOnceRef = useRef(false);
   useEffect(() => {
-    fetchMessages(true);
+    if (!isFocus) return;
+    fetchMessages(!loadedOnceRef.current);
+    loadedOnceRef.current = true;
   }, [isFocus]);
 
   // --- Socket Listeners ---
@@ -363,7 +395,7 @@ const InboxScreen = ({ route }) => {
     if (!socket) return;
 
     // A. New Message Received
-    socket.on("new:message", (data) => {
+    const onNewMessage = (data) => {
       // Check if message belongs to this conversation
       // If using conversationId check: data.conversationId === conversationId
       // Or check sender/receiver:
@@ -407,14 +439,13 @@ const InboxScreen = ({ route }) => {
 
         // Mark as delivered/read immediately if we are here?
         // Let's emit 'read'
-        socket.emit("message:read", { messageId: msg._id }, (res) => {
-          console.log("message:read response", res);
-        });
+        socket.emit("message:read", { messageId: msg._id }, () => {});
       }
-    });
+    };
+    socket.on("new:message", onNewMessage);
 
     // B. Message Reaction Update
-    socket.on("message:reaction", (data) => {
+    const onReaction = (data) => {
       setMessages((prev) =>
         prev.map((msg) =>
           msg._id === data.messageId
@@ -426,11 +457,12 @@ const InboxScreen = ({ route }) => {
             : msg,
         ),
       );
-    });
+    };
+    socket.on("message:reaction", onReaction);
 
-    // C. Message Status Update
-    socket.on("message:status", (data) => {
-      fetchMessages(false);
+    // C. Message Status Update — applied locally (this used to re-fetch the
+    // whole conversation on every delivered / read event of every message)
+    const onStatus = (data) => {
       setMessages((prev) =>
         prev.map((msg) =>
           msg._id === data.messageId
@@ -441,24 +473,27 @@ const InboxScreen = ({ route }) => {
             : msg,
         ),
       );
-    });
+    };
+    socket.on("message:status", onStatus);
 
     // C2. Meeting accepted / declined (card updates for everyone)
-    socket.on("meeting:status", (data) => {
+    const onMeetingStatus = (data) => {
       setMessages((prev) =>
         prev.map((msg) =>
           msg._id === data.messageId ? { ...msg, meeting: data.meeting } : msg,
         ),
       );
-    });
+    };
+    socket.on("meeting:status", onMeetingStatus);
 
     // C3. A message was deleted / edited by its sender (any device)
-    socket.on("message:deleted", (data) => {
+    const onDeleted = (data) => {
       if (data?.conversationId && conversationId && String(data.conversationId) !== String(conversationId)) return;
       smoothLayout();
       setMessages((prev) => prev.filter((m) => String(m._id) !== String(data.messageId)));
-    });
-    socket.on("message:edited", (data) => {
+    };
+    socket.on("message:deleted", onDeleted);
+    const onEdited = (data) => {
       setMessages((prev) =>
         prev.map((m) =>
           String(m._id) === String(data.messageId)
@@ -466,45 +501,60 @@ const InboxScreen = ({ route }) => {
             : m,
         ),
       );
-    });
+    };
+    socket.on("message:edited", onEdited);
 
     // D. User Typing Status
-    socket.on("user:typing", (data) => {
+    const onTyping = (data) => {
       if (data.userId === recipientId) {
         setOtherUserTyping(data.isTyping);
       }
-    });
+    };
+    socket.on("user:typing", onTyping);
 
+    // only THIS screen's handlers: `socket.off("new:message")` with no
+    // handler removed every listener of the event app-wide (the inbox list
+    // and the feed header's unread badge went deaf after closing a chat)
     return () => {
-      socket.off("new:message");
-      socket.off("message:reaction");
-      socket.off("message:status");
-      socket.off("meeting:status");
-      socket.off("message:deleted");
-      socket.off("message:edited");
-      socket.off("user:typing");
+      socket.off("new:message", onNewMessage);
+      socket.off("message:reaction", onReaction);
+      socket.off("message:status", onStatus);
+      socket.off("meeting:status", onMeetingStatus);
+      socket.off("message:deleted", onDeleted);
+      socket.off("message:edited", onEdited);
+      socket.off("user:typing", onTyping);
     };
   }, [socket, recipientId, conversationId, userId]);
 
   // --- Keyboard ---
-  useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const show = Keyboard.addListener(showEvent, (e) => {
-      setKeyboardHeight(e.endCoordinates.height);
-    });
-    const hide = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  // The composer and the messages ride on the keyboard together, in the
+  // same frame, like WhatsApp (client, Dec 10). react-native-keyboard-
+  // controller drives both from the keyboard's own native animation on the
+  // UI thread (Reanimated's useAnimatedKeyboard lagged on close: the bar
+  // stayed up until the keyboard had gone, then jumped):
+  //  · footer: KeyboardStickyView — up by the keyboard height minus the
+  //    home-indicator padding it already has (34 → 8 above the keyboard)
+  //  · list: KeyboardChatScrollView (inverted) — content inset + offset by
+  //    the same amount, so the latest message stays above the composer
+  //    (no layout pass per frame)
+  const insets = useSafeAreaInsets();
+  const restPad = Math.max(insets.bottom, 34);
+  const keyboardOffset = restPad - 8;
+  const stickyOffset = useMemo(() => ({ closed: 0, opened: keyboardOffset }), [keyboardOffset]);
+  const renderChatScroll = useCallback(
+    (props) => <KeyboardChatScrollView {...props} inverted offset={keyboardOffset} />,
+    [keyboardOffset],
+  );
+  // Android: the module is off app-wide (adjustResize elsewhere); on while
+  // this chat is on screen
+  const { setEnabled: setKeyboardModule } = useKeyboardController();
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "android") return undefined;
+      setKeyboardModule(true);
+      return () => setKeyboardModule(false);
+    }, [setKeyboardModule]),
+  );
 
   // --- Handlers ---
 
@@ -642,8 +692,15 @@ const InboxScreen = ({ route }) => {
     setMediaPreview(null);
     setGifPreview(null);
 
-    const isVideo = result.mime.startsWith("video");
+    const isVideo = String(result.mime || "").startsWith("video");
     const tempId = Date.now().toString();
+    // the chat card takes the media's shape (Figma 16:9 / 9:16 video cards)
+    const dimensions =
+      Number(result.width) > 0 && Number(result.height) > 0
+        ? { width: Number(result.width), height: Number(result.height) }
+        : undefined;
+    // image-crop-picker: video duration in ms
+    const durationSec = isVideo && Number(result.duration) > 0 ? Math.round(Number(result.duration) / 1000) : undefined;
 
     // Optimistic message
     const optimisticMsg = {
@@ -652,7 +709,7 @@ const InboxScreen = ({ route }) => {
       receiverId: recipientId,
       content: caption,
       type: isVideo ? "file" : "image",
-      attachment: { url: result.path, source: result.source },
+      attachment: { url: result.path, source: result.source, dimensions, duration: durationSec },
       status: "sending",
       timestamp: new Date().toISOString(),
       createdAt: new Date().toISOString(),
@@ -685,9 +742,8 @@ const InboxScreen = ({ route }) => {
             mimetype: result.mime,
             size: result.size,
             ...(result.source ? { source: result.source } : {}),
-            ...(isVideo
-              ? {}
-              : { dimensions: { width: result.width, height: result.height } }),
+            ...(dimensions ? { dimensions } : {}),
+            ...(durationSec ? { duration: durationSec } : {}),
           },
           ...(replyMessage && { replyTo: replyMessage._id }),
         };
@@ -986,7 +1042,8 @@ const InboxScreen = ({ route }) => {
       footerUnScrollable={() => (
         // Figma: the footer (#121212 64% + blur 32) floats OVER the messages,
         // which scroll underneath it — measured so the list can end above it
-        <View
+        <KeyboardStickyView
+          offset={stickyOffset}
           style={styles.floatingFooter}
           onLayout={(e) => {
             const h = Math.round(e.nativeEvent.layout.height);
@@ -1041,7 +1098,7 @@ const InboxScreen = ({ route }) => {
             // This needs implementation in ChatFooter to pick file
           }}
         />
-        </View>
+        </KeyboardStickyView>
       )}
     >
       {/* <ListHeader  title={recipientName}/> */}
@@ -1058,6 +1115,11 @@ const InboxScreen = ({ route }) => {
           ref={flatListRef}
           data={messages}
           showsVerticalScrollIndicator={false}
+          // WhatsApp / iMessage: drag the messages down to pull the keyboard
+          // away with your finger (the composer follows it)
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
+          renderScrollComponent={renderChatScroll}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(item, i) => item._id || i.toString()}
           contentContainerStyle={[
             styles.contentContainer,

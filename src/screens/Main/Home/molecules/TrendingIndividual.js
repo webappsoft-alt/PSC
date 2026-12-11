@@ -19,6 +19,7 @@ import { del, get, post } from "../../../../services/ApiRequest";
 import { COLORS } from "../../../../utils/COLORS";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import LogoAvatar, { isLogoAvatar } from "../../../../components/LogoAvatar";
+import { SeeMore } from "../../../../components/SectionTitle";
 
 // Figma text boxes are cap-trimmed: CustomText's 1.4 line box − 0.35 × fs per side
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
@@ -89,30 +90,7 @@ const TrendingIndividual = () => {
             fontSize={18}
             letterSpacing={-0.5}
           />
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.seeMore}
-            onPress={() =>
-              navigation.navigate("SearchScreen", { tab: "people" })
-            }
-          >
-            {/* Figma: "See more" SemiBold 12 white 48% · 16 circle white 4%
-                with a gold (#A19375) chevron */}
-            <CustomText
-              label={"SEE MORE"}
-              fontSize={12}
-              fontFamily={fonts.semiBold}
-              color={COLORS.gray48}
-            />
-            <View style={[styles.seeMoreIcon, { backgroundColor: colors.surface }]}>
-              <Icons
-                family="MaterialSymbolsRounded"
-                name="chevron_right"
-                size={12}
-                color={COLORS.gray48}
-              />
-            </View>
-          </TouchableOpacity>
+          <SeeMore onPress={() => navigation.navigate("SearchScreen", { tab: "people" })} />
         </View>
 
         <ScrollView
@@ -298,18 +276,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   // Figma: "See more" #A19375 + 16 circle (white 4%) with a 48% chevron, gap 4
-  seeMore: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  seeMoreIcon: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   // bleed the row to the screen edges (section pads 12) so cards scroll off
   // the edge instead of being clipped 12pt in; first / last card keep the 12
   cardsScroll: { marginHorizontal: -12 },

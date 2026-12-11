@@ -53,6 +53,8 @@ import BirthdaySheet, { useBirthdayGreeting } from "../../../components/Birthday
 // Figma Profile tabs: Posts · Career · Reposts · Mentions · Media · Replies ·
 // Liked · Saved (Career = the Jobs module's experience / education / skills)
 const CAREER_TAB = 1;
+// own profile: quiet re-download of the profile at most this often
+const PROFILE_REFRESH_MS = 60 * 1000;
 const MEDIA_TAB = 4;
 
 const OWN_TABS = ["Posts", "Career", "Reposts", "Mentions", "Media", "Replies", "Liked", "Saved"];
@@ -149,10 +151,14 @@ const Profile = ({ isFocusedPage }) => {
 
   useFocusEffect(
     useCallback(() => {
+      // only the visible pager page may show the bar: coming back from a
+      // pushed screen (e.g. Create Short) re-focuses every mounted page, and
+      // this showed the bar over the full-bleed Shorts page
+      if (isFocusedPage === false) return;
       tabBarVisibleRef.current = true;
       setIsTabBarVisible(true);
       resetPageNavHide(lastContentOffset.current);
-    }, []),
+    }, [isFocusedPage]),
   );
 
   useEffect(() => {
@@ -181,10 +187,30 @@ const Profile = ({ isFocusedPage }) => {
     { useNativeDriver: false },
   );
 
+  // Perf: this used to run on every focus flip (also when the tab LOST
+  // focus) and re-download the profile each time. Fetch only while focused,
+  // refresh the profile at most once a minute, and keep the current list
+  // object when the server sends back the same posts (no list re-render).
+  const lastProfileAtRef = useRef(0);
   useEffect(() => {
+    if (!isFocus) return;
     fetchPosts();
-    dispatch(getProfile());
+    if (Date.now() - lastProfileAtRef.current >= PROFILE_REFRESH_MS) {
+      lastProfileAtRef.current = Date.now();
+      dispatch(getProfile());
+    }
   }, [isFocus, tab, sortKey]);
+
+  const keepIfSamePosts = (prev, next) => {
+    if (prev === next) return prev;
+    if (!Array.isArray(prev) || !Array.isArray(next)) return next;
+    if (prev.length !== next.length) return next;
+    try {
+      return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+    } catch (e) {
+      return next;
+    }
+  };
 
   const fetchPosts = async (isRefreshing = false) => {
     try {
@@ -242,9 +268,12 @@ const Profile = ({ isFocusedPage }) => {
             isMediaTab: true,
           }));
         }
+        resultData = keepIfSamePosts(postsCache.current[tab], resultData);
         postsCache.current[tab] = resultData;
         // a slow answer for a tab I already left must not replace this one
-        if (tabRef.current === tab) setPosts(resultData);
+        if (tabRef.current === tab) {
+          setPosts((prev) => keepIfSamePosts(prev, resultData));
+        }
       } else {
         setError("Failed to fetch posts");
       }
@@ -382,7 +411,7 @@ const Profile = ({ isFocusedPage }) => {
 
   const openComments = useCallback(
     (item, postData) =>
-      navigation.navigate("CommentScreen", { item, postData }),
+      navigation.navigate("DetailPage", { item, focusComments: true }),
     [navigation],
   );
 
@@ -419,11 +448,15 @@ const Profile = ({ isFocusedPage }) => {
   }, []);
 
   // Same post rendering as the Home feed (FeedPostItem)
+  // the post allowed to play: the viewable one while this page is shown.
+  // Folded into one value so a tab switch with no video on screen does not
+  // change renderItem (which re-rendered every cell of the list)
+  const playingPostId = pageActive ? viewablePostId : null;
   const renderItem = useCallback(
     ({ item }) => (
       <FeedPostItem
         post={item}
-        shouldPlay={item?._id === viewablePostId && pageActive}
+        shouldPlay={item?._id === playingPostId}
         formatCount={formatCount}
         onOpenComments={openComments}
         onDeletePress={deletePost}
@@ -433,7 +466,7 @@ const Profile = ({ isFocusedPage }) => {
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [viewablePostId, pageActive, formatCount, openComments, hidePost, hideUserPosts],
+    [playingPostId, formatCount, openComments, hidePost, hideUserPosts],
   );
   // the swiped-in neighbour's posts: same cards, nothing plays
   const renderIdleItem = useCallback(

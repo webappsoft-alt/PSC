@@ -1,7 +1,7 @@
 import { PSC_TOPIC_NAMES } from "../../../utils/feedTopics";
 import { useNavigation } from "@react-navigation/native";
 import moment from "moment";
-import { useEffect, useRef, useState, memo } from "react";
+import { useMemo, useEffect, useRef, useState, memo } from "react";
 import {
   Animated,
   Dimensions,
@@ -82,12 +82,16 @@ const Event = () => {
   const navigation = useNavigation();
   const userData = useSelector((state) => state.users.userData);
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [openFilter, setOpenFilter] = useState(false);
   const [tab, setTab] = useState(null);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  // header search (the backend's `search` on GET events); debounced
+  const [search, setSearch] = useState("");
+  const searchRef = useRef("");
   // Active filter state
   const [activeFilters, setActiveFilters] = useState({
     sortBy: null,
@@ -114,6 +118,8 @@ const Event = () => {
     try {
       // client (Nov 27): passed events don't belong in the Events list
       const params = ["upcoming=true"];
+      const q = searchRef.current.trim();
+      if (q) params.push(`search=${encodeURIComponent(q)}`);
 
       if (selectedTab !== null) {
         params.push(`category=${TAB_NAMES[selectedTab]}`);
@@ -185,6 +191,18 @@ const Event = () => {
     getEvents(tab, activeFilters);
   }, [tab]);
 
+  // typing re-queries after a short pause (skeleton while it loads)
+  const searchMounted = useRef(false);
+  useEffect(() => {
+    searchRef.current = search;
+    if (!searchMounted.current) {
+      searchMounted.current = true;
+      return undefined;
+    }
+    const t = setTimeout(() => getEvents(tab, activeFilters), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const handleApplyFilters = (filters) => {
     setActiveFilters(filters);
     getEvents(tab, filters);
@@ -234,9 +252,8 @@ const Event = () => {
                 it works, so it is never drawn in a disabled grey (client) */}
             <SearchInput
               placeholder={"Search event..."}
-              isCross
-              isChange
-              height={40}
+              value={search}
+              onChangeText={setSearch}
               rightAccessory={
                 // Figma Select-Location (8204:5601): search · 8 · tickets
                 // (40 glass, confirmation_number 20 @64%) · 8 · filters

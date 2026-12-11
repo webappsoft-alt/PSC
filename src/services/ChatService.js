@@ -27,6 +27,21 @@ export const updateConversationSettings = async (otherUserId, body) => {
   return await patch(`conversations/with/${otherUserId}/settings`, body);
 };
 
+/** Inbox labels: [{ _id, title, isDefault, count }] (presets + my own). */
+export const getChatLabels = async () => {
+  return await get("conversations/labels", { t: Date.now() });
+};
+
+/** Create Label — title ≤ 27 characters. */
+export const createChatLabel = async (title) => {
+  return await post("conversations/labels", { title });
+};
+
+/** Delete one of my own labels (its chats lose it). */
+export const deleteChatLabel = async (labelId) => {
+  return await del(`conversations/labels/${labelId}`);
+};
+
 /** Conversation settings › "Delete All Messages": hides them for me only. */
 export const deleteAllMessages = async (conversationId) => {
   return await del(`conversations/${conversationId}/messages/mine`);

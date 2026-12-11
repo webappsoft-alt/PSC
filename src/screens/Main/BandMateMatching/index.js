@@ -22,7 +22,9 @@ import MatchingHeader from "./molecules/MatchingHeader";
 
 const TAB_NAMES = ["For You", "Nearby"];
 
-const BandMateMatching = () => {
+const BandMateMatching = ({ isFocusedPage }) => {
+  // undefined outside the tab pager (always on screen then)
+  const isActivePage = isFocusedPage !== undefined ? isFocusedPage : true;
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const { colors } = useTheme();
@@ -108,6 +110,7 @@ const BandMateMatching = () => {
           data={cardData}
           onExtrasNeeded={setExtrasSheet}
           onMatch={setMatch}
+          isActive={isActivePage}
         />
       ) : (
         <View style={styles.emptyContainer}>

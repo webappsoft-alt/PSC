@@ -41,10 +41,22 @@ const CommentComposerBar = ({
   emojis = [],
   onEmojiPress,
   children, // reply / edit indicators, drawn above the input row
+  // the text field component: a @gorhom sheet footer passes
+  // BottomSheetTextInput so the sheet follows the keyboard on the UI thread
+  InputComponent = TextInput,
+  // bump to start the field fresh (empty native text) — after a send
+  fieldKey,
 }) => {
   const { colors, isDark } = useTheme();
   const muted = isDark ? "rgba(255, 255, 255, 0.48)" : "rgba(18, 18, 18, 0.48)";
   const canSend = !!value?.trim() || !!selectedImageUrl;
+  // The progressive blur covers the bar itself (12 · input 40 · 12 · emoji
+  // row 24 · 34) at a FIXED height from the bottom. A reply / edit chip
+  // makes the bar taller, and a native progressive blur that grows keeps
+  // the gradient of its first size: the new bottom strip had no blur (the
+  // comments showed through, sharp, under the emoji row). The chip carries
+  // its own blur.
+  const blurHeight = 12 + 40 + (emojis.length > 0 ? 12 + 24 : 0) + 34;
 
   return (
     <View style={styles.bar}>
@@ -54,14 +66,15 @@ const CommentComposerBar = ({
         intensity={16}
         tint={isDark ? "dark" : "light"}
         borderRadius={0}
-        height={undefined}
-        style={StyleSheet.absoluteFill}
+        height={blurHeight}
+        style={styles.blur}
       />
       {children}
       <View style={styles.inputRow}>
         <View style={styles.inputWrapper}>
           <GlassSurface fill={isDark ? "rgba(255, 255, 255, 0.04)" : undefined} />
-          <TextInput
+          <InputComponent
+            key={fieldKey}
             ref={inputRef}
             value={value}
             style={[styles.input, { color: colors.text }, !!value && { fontFamily: fonts.medium }]}
@@ -70,7 +83,12 @@ const CommentComposerBar = ({
             onChangeText={onChangeText}
             multiline
             maxLength={500}
-            editable={editable}
+            // never locked while a comment is being sent: on iOS (Fabric) a
+            // field that turns read-only in the same update that clears it
+            // keeps its old text on screen — the sent comment stayed in the
+            // box (client, Dec 11). The send button already blocks a second
+            // send while one is in flight.
+            editable={editable || !!isSubmitting}
             onFocus={onFocus}
           />
           {selectedImageUrl ? (
@@ -139,6 +157,12 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(255, 255, 255, 0.04)",
     paddingTop: 12,
     paddingBottom: 34,
+  },
+  blur: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   inputRow: {
     flexDirection: "row",

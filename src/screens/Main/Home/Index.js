@@ -63,6 +63,9 @@ import QuestionModal from "../../../components/QuestionModal";
 import GiftModal from "../../../components/GiftModal";
 
 const TAB_NAMES = PSC_TOPIC_NAMES;
+// a return to the feed re-fetches posts / the meta batch only if older than
+// this (client: tabs refresh about once a minute, not on every visit)
+const FEED_STALE_MS = 60 * 1000;
 
 const areTopicListsEqual = (current = [], next = []) => {
   if (current.length !== next.length) return false;
@@ -126,7 +129,16 @@ const Home = ({
 
   const [error, setError] = useState(null);
   const storyUploadStatus = useSelector(selectStoryUploadStatus);
-  const feedLocation = useSelector((state) => state.users.location);
+  // Only the part of the location the feed query uses: the stored location
+  // object changes on every GPS fix (timestamp, accuracy…) and used to
+  // re-create fetchPosts → a second full feed load right after launch
+  const feedAreaKey = useSelector((state) => {
+    const loc = state.users.location;
+    if (!loc?.feedArea) return "";
+    if (loc.city) return `city:${loc.city}`;
+    if (loc.latitude && loc.longitude) return `geo:${loc.latitude},${loc.longitude}`;
+    return "";
+  });
 
   const [feedType, setFeedType] = useState(route?.params?.feedType || "social");
   const {
@@ -164,6 +176,11 @@ const Home = ({
   const hasFeedContentRef = useRef(false);
   const isFirstLoadRef = useRef(true);
   const viewedPostIdsRef = useRef(new Set());
+  // when the post lists / the meta batch were last requested (see the focus
+  // effects below) — stamped by every caller so a pull, the pill or the
+  // per-minute refresh never doubles up with the focus reload of the meta
+  const lastFetchRef = useRef({ fn: null, at: 0 });
+  const lastMetaRef = useRef(0);
 
   const tabBarVisibleRef = useRef(true);
 
@@ -234,12 +251,14 @@ const Home = ({
 
   useFocusEffect(
     useCallback(() => {
-      // When screen comes into focus, always show bottom tab
+      // When the Feed page comes into focus, show the bottom tab — not
+      // while the pager sits on Shorts (full-bleed, no bar: Figma Shorts)
+      if (!activeFocus) return;
       tabBarVisibleRef.current = true;
       setIsTabBarVisible(true);
       setFeedRowVisible?.(true);
       resetHomeNavHide(lastContentOffset.current);
-    }, [setIsTabBarVisible, setFeedRowVisible]),
+    }, [activeFocus, setIsTabBarVisible, setFeedRowVisible]),
   );
 
   useEffect(() => {
@@ -355,6 +374,7 @@ const Home = ({
   }, []);
 
   const fetchMetaData = useCallback(async () => {
+    lastMetaRef.current = Date.now();
     try {
       await Promise.all([
         getStories(),
@@ -392,6 +412,7 @@ const Home = ({
 
   const fetchPosts = useCallback(
     async (isManualRefresh = false, fromPull = false) => {
+      lastFetchRef.current.at = Date.now();
       try {
         // Only a user pull shows the RefreshControl. Starting it
         // programmatically leaves UIRefreshControl's ~60pt content inset stuck
@@ -448,11 +469,12 @@ const Home = ({
           // — except while an election chip filters the feed: the election is
           // country-wide (its poll sits in Paris), so the area must not
           // empty it for viewers who picked their own city
-          if (!sharedElectionId && feedLocation?.feedArea) {
-            if (feedLocation.city) {
-              endpoint += `&city=${encodeURIComponent(feedLocation.city)}`;
-            } else if (feedLocation.latitude && feedLocation.longitude) {
-              endpoint += `&lat=${feedLocation.latitude}&lng=${feedLocation.longitude}&radius=50`;
+          if (!sharedElectionId && feedAreaKey) {
+            if (feedAreaKey.startsWith("city:")) {
+              endpoint += `&city=${encodeURIComponent(feedAreaKey.slice(5))}`;
+            } else {
+              const [lat, lng] = feedAreaKey.slice(4).split(",");
+              endpoint += `&lat=${lat}&lng=${lng}&radius=50`;
             }
           }
         }
@@ -492,8 +514,8 @@ const Home = ({
           const response = await get(endpoint);
           await releasePull(fromPull);
           if (response?.data?.success && response?.data?.data) {
-            setPosts(response.data.data);
-            setUnfollowedPosts([]);
+            setPosts(keepIfSame(response.data.data));
+            setUnfollowedPosts((prev) => (prev.length ? [] : prev));
           } else {
             setPosts([]);
             setUnfollowedPosts([]);
@@ -520,7 +542,7 @@ const Home = ({
       sharedElectionId,
       sharedTag,
       feedFilters,
-      feedLocation,
+      feedAreaKey,
       releasePull,
     ],
   );
@@ -538,7 +560,19 @@ const Home = ({
   }, [fetchMetaData, fetchPosts]);
   onRefreshRef.current = onRefresh;
 
+  // Client rule (Dec 7): a tab keeps what it loaded and refreshes quietly
+  // about once a minute — never just because it was opened again. This
+  // used to reload both lists on EVERY focus change (even on the way out).
+  // A parameter change (topic, filter, feed type…) always reloads; a return
+  // to the feed reloads only when the posts are older than FEED_STALE_MS
+  // (the pill, the socket and the per-minute refresh keep it fresh between).
   useEffect(() => {
+    const paramsChanged = lastFetchRef.current.fn !== fetchPosts;
+    if (!paramsChanged && !isFocus) return;
+    if (!paramsChanged && Date.now() - lastFetchRef.current.at < FEED_STALE_MS) {
+      return;
+    }
+    lastFetchRef.current = { fn: fetchPosts, at: Date.now() };
     fetchPosts(!isFocus);
   }, [fetchPosts, isFocus]);
 
@@ -647,7 +681,13 @@ const Home = ({
     if (DEMO_NEW_POSTS_PILL) setTimeout(() => setShowNewPosts(true), 2000);
   }, [fetchPosts, fetchMetaData, setFeedRowVisible, DEMO_NEW_POSTS_PILL]);
 
+  // stories / hashtags / radios / profile: five requests that used to run on
+  // every focus change (in and out); now at most once a minute on a return
+  // (a pull, the pill and an upload still refresh them at once)
   useEffect(() => {
+    if (!isFocus) return;
+    if (Date.now() - lastMetaRef.current < FEED_STALE_MS) return;
+    lastMetaRef.current = Date.now();
     fetchMetaData();
   }, [fetchMetaData, isFocus]);
 
@@ -787,7 +827,6 @@ const Home = ({
         // real poll posts render their own options (item.poll); the old
         // random dummy voting block is gone
         isChange: false,
-        isVideo: Math.random() > 0.8,
       });
       postsAdded++;
 
@@ -831,12 +870,18 @@ const Home = ({
     if (!stillListed) setViewablePostId(null);
   }, [processedPosts, viewablePostId]);
 
+  // comment button + the card's swipe-right: the ONE post detail, scrolled
+  // to its comments (it opened a separate comment screen: no image, a
+  // composer stuck at the bottom and behind the keyboard — client, Dec 11)
   const handleOpenComments = useCallback(
-    (post, postData) => {
-      navigation.navigate("CommentScreen", {
-        item: post,
-        postData,
-      });
+    (post) => {
+      if (post?.poll?.election?._id) {
+        navigation.navigate("ElectionDetail", { electionId: post.poll.election._id });
+      } else if (post?.kind === "topic" && post?.topicId) {
+        navigation.navigate("TopicDetail", { topicId: post.topicId });
+      } else {
+        navigation.navigate("DetailPage", { item: post, focusComments: true });
+      }
     },
     [navigation],
   );
@@ -850,13 +895,21 @@ const Home = ({
     return map;
   }, [trendingTopics]);
 
+  // the post allowed to play: the viewable one while the Feed page is shown.
+  // One value, so a tab switch with no video on screen keeps renderItem (a
+  // new renderItem re-ran every mounted cell)
+  const playingPostId = activeFocus ? viewablePostId : null;
+  // the reel strip reads the focus through a ref (see ReelCard: it also
+  // receives the live value through its own prop below)
+  const reelActiveRef = useRef(activeFocus);
+  reelActiveRef.current = activeFocus;
   const renderItem = useCallback(
     ({ item, index }) => {
       if (item.type === "reelCard") {
         return (
           <>
             {/* <Divider marginBottom={12} marginTop={8} thickness={4} /> */}
-            <ReelCard onSetPage={onSetPage} isScreenActive={activeFocus} />
+            <ReelCard onSetPage={onSetPage} isScreenActive={reelActiveRef.current} />
           </>
         );
       }
@@ -910,7 +963,7 @@ const Home = ({
       return (
         <FeedPostItem
           post={post}
-          shouldPlay={post?._id === viewablePostId && activeFocus}
+          shouldPlay={post?._id === playingPostId}
           formatCount={formatCount}
           onOpenComments={handleOpenComments}
           onDeletePress={handleDeletePost}
@@ -922,7 +975,7 @@ const Home = ({
       );
     },
     [
-      activeFocus,
+      playingPostId,
       formatCount,
       topicCounts,
       handleDeletePost,
@@ -931,7 +984,6 @@ const Home = ({
       handleHideUserPosts,
       handleOpenComments,
       onSetPage,
-      viewablePostId,
     ],
   );
 
@@ -1131,10 +1183,15 @@ const Home = ({
             // and showed blank space until it caught up. Inactive posts no
             // longer hold a video player (PostCard), so more of them can be
             // kept ready ahead of the viewport.
-            maxToRenderPerBatch={10}
-            updateCellsBatchingPeriod={30}
-            initialNumToRender={6}
-            windowSize={21}
+            maxToRenderPerBatch={6}
+            updateCellsBatchingPeriod={40}
+            initialNumToRender={5}
+            // Perf: 21 viewports (~40 posts, each with its blur passes,
+            // modals and native colour work) were kept mounted — most of
+            // the feed at once. 9 viewports keep ~4 screens ready on each
+            // side, enough for a fast flick, and roughly halves the live
+            // view count, memory and the per-card native work.
+            windowSize={9}
             contentContainerStyle={{
               paddingTop: listTopPadding,
               paddingBottom: 100 + (radioPlayerShown ? 72 : 0),

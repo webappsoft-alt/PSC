@@ -1,4 +1,4 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, { useMemo, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {Animated,
   View,
   TouchableOpacity,
@@ -22,7 +22,8 @@ const NUM_BARS = 40;
 
 const AudioRecorder = React.forwardRef(({ onSend, onCancel }, ref) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [recordingPath, setRecordingPath] = useState("");
   const { state, startRecorder, stopRecorder } = useSoundWithStates();
   const soundRef = useRef(createSound());

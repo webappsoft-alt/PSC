@@ -20,9 +20,10 @@ import Icons from "../../../components/Icons";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { post } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import { InfoLine, InputField, SelectField } from "../TvShow/molecules/ShowForm";
+
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
+import { InfoLine, InputField, SelectField } from "../../../components/FormField";
 /**
  * Figma Chat page "Submit-a-report" (2212:6145, 375×812), from Conversation
  * settings › "Report this user".
@@ -138,7 +139,7 @@ const ReportChat = () => {
 
           {/* reason */}
           <View style={styles.field}>
-            <SelectField label="Select A REASON" value={reason?.name} placeholder="Adult content" valueSize={16} chevron="expand_more" onPress={() => setPicking(true)} />
+            <SelectField label="Select A REASON" value={reason?.name} placeholder="Adult content" chevron="expand_more" onPress={() => setPicking(true)} />
             <InfoLine label="Please select the reason that suits better the situation." color="#828282" />
           </View>
 
@@ -149,7 +150,6 @@ const ReportChat = () => {
               value={note}
               onChangeText={(t) => setNote(t.slice(0, NOTE_MAX))}
               placeholder="e.g. Here is exactly what happened..."
-              valueSize={16}
               height={160}
               multiline
               maxLength={NOTE_MAX}

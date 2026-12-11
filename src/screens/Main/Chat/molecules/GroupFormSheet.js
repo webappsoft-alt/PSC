@@ -21,9 +21,10 @@ import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { uploadAndGetUrl } from "../../../../utils/constants";
 import { ToastMessage } from "../../../../utils/ToastMessage";
-import { InfoLine, InputField, SelectField } from "../../TvShow/molecules/ShowForm";
+
 import { TopicPicker } from "../../TvShow/SelectGenre";
 import AnimatedDashedBorder from "../../../../components/Auth/AnimatedDashedBorder";
+import { InfoLine, InputField, SelectField } from "../../../../components/FormField";
 
 /**
  * Figma Chat page "Create-A-Group" (7921:3043) / "Create-A-Circle" (7924:9969)
@@ -160,7 +161,6 @@ const GroupFormSheet = ({ visible, type = "group", onDismiss, onContinue, saving
           value={form.name}
           onChangeText={(name) => change({ name: name.slice(0, TITLE_MAX) })}
           placeholder="Marketing Team"
-          valueSize={16}
           maxLength={TITLE_MAX}
         />
         <InfoLine label={`Maximum characters ${form.name.length}/${TITLE_MAX}.`} />
@@ -175,7 +175,6 @@ const GroupFormSheet = ({ visible, type = "group", onDismiss, onContinue, saving
             change({ description: description.slice(0, DESCRIPTION_MAX) })
           }
           placeholder="E.g. We are unveiling..."
-          valueSize={16}
           height={160}
           multiline
           maxLength={DESCRIPTION_MAX}
@@ -192,7 +191,6 @@ const GroupFormSheet = ({ visible, type = "group", onDismiss, onContinue, saving
             change({ initialMessage: initialMessage.slice(0, DESCRIPTION_MAX) })
           }
           placeholder="E.g. Welcome! Introduce yourself..."
-          valueSize={16}
           height={100}
           multiline
           maxLength={DESCRIPTION_MAX}
@@ -207,7 +205,6 @@ const GroupFormSheet = ({ visible, type = "group", onDismiss, onContinue, saving
             label="Select A TOPIC"
             value={form.topic}
             placeholder="Technology"
-            valueSize={16}
             onPress={() => setPickingTopic(true)}
           />
           <InfoLine label="Select the Category that suits your Circle." color="#828282" />

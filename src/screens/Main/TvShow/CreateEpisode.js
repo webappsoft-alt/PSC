@@ -38,19 +38,16 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import PeopleSelection from "../PublishPost/molecules/PeopleSelection";
 import {
   BottomCTA,
-  FieldBox,
   FormDivider,
   FormHeader,
-  InfoLine,
-  InputField,
   SectionTitle,
-  SelectField,
-  ToggleField,
 } from "./molecules/ShowForm";
-import { GlassFill, SHOWS, capGap, capTop } from "./molecules/showsLayout";
+import { GlassFill, SHOWS } from "./molecules/showsLayout";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
 import { titleCase } from "../../../utils/career";
+import { InfoLine, InputField, SelectField, ToggleField } from "../../../components/FormField";
+import FigmaIcon from "../../../components/FigmaIcon";
 /**
  * Figma Shows › "Create-A-Show" (7580:13422) — "Create An Episode".
  * 375 wide, #121212, pad 116 (header 100 + 16) / 12 / 126; blocks 24 apart
@@ -465,7 +462,6 @@ const CreateEpisode = () => {
               <InfoLine
                 center
                 icon="cancel"
-                iconSize={14}
                 color={SHOWS.red}
                 label="Video too long"
                 style={{ marginTop: 8 }}
@@ -605,7 +601,6 @@ const CreateEpisode = () => {
               />
               <InfoLine
                 multiline
-                color={SHOWS.white48}
                 label="You can’t select a minimum age below 18 globally, 20 in Thailand, and 21 in Indonesia."
               />
             </View>
@@ -618,10 +613,8 @@ const CreateEpisode = () => {
               label="Make it subscribers only?"
               value={subscribersOnly}
               onValueChange={setSubscribersOnly}
-              valueSize={16}
             />
             <InfoLine
-              color={SHOWS.white48}
               label="Episodes will be permanently available for subscribers."
             />
           </View>
@@ -653,7 +646,6 @@ const CreateEpisode = () => {
               })}
             </View>
             <InfoLine
-              color={SHOWS.white48}
               label="Episodes will be available only for a limited time."
               style={{ marginTop: 0 }}
             />
@@ -702,7 +694,6 @@ const CreateEpisode = () => {
               <SelectField
                 label="Currency"
                 value={cur.title}
-                valueSize={16}
                 onPress={() =>
                   navigation.navigate("ShowOptionPicker", {
                     kind: "currency",
@@ -731,7 +722,6 @@ const CreateEpisode = () => {
                   setPrice(rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole);
                 }}
                 placeholder={`${cur.symbol}0.00 (free)`}
-                valueSize={16}
                 keyboardType="decimal-pad"
               />
               <InfoLine
@@ -752,7 +742,6 @@ const CreateEpisode = () => {
                 onValueChange={setContainsAI}
               />
               <InfoLine
-                color={SHOWS.white48}
                 label="If your ad was alternated or enhanced with AI."
                 style={{ marginTop: 8 }}
               />
@@ -764,7 +753,6 @@ const CreateEpisode = () => {
                 onValueChange={setConfirmed}
               />
               <InfoLine
-                color={SHOWS.white48}
                 label="Posting a fair product will avoid further complaints."
                 style={{ marginTop: 8 }}
               />
@@ -773,7 +761,6 @@ const CreateEpisode = () => {
               <ToggleField label="I accept the TOS" value={tos} onValueChange={setTos} />
               <InfoLine
                 multiline
-                color={SHOWS.white48}
                 style={{ marginTop: 8 }}
                 parts={[
                   { text: "By publishing this " },
@@ -817,38 +804,17 @@ const CreateEpisode = () => {
   );
 };
 
-/** STARTING DATE / TIME box: label + 16 icon @64% · 4 · Medium 14. */
+/** STARTING DATE / TIME box — the shared field with a 16 leading icon. */
 const DateField = ({ label, icon, value, onPress, flex }) => (
-  <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={{ flex }}>
-    <FieldBox>
-      <View style={styles.flex}>
-        <CustomText
-          label={label}
-          textTransform="uppercase"
-          fontSize={12}
-          fontFamily={fonts.medium}
-          color={SHOWS.white64}
-          marginTop={capTop(12)}
-        />
-        {/* label cap → 16pt icon row at 18 (cap-trimmed label is 8) */}
-        <View style={[styles.dateRow, { marginTop: capGap(10, 12, 0) }]}>
-          <Icons
-            family="MaterialSymbolsRoundedFilled"
-            name={icon}
-            size={16}
-            color={SHOWS.white64}
-          />
-          <CustomText
-            label={value}
-            fontSize={14}
-            fontFamily={fonts.medium}
-            color={SHOWS.white}
-            numberOfLines={1}
-          />
-        </View>
-      </View>
-    </FieldBox>
-  </TouchableOpacity>
+  <View style={{ flex }}>
+    <SelectField
+      label={label}
+      value={value}
+      onPress={onPress}
+      trailing="none"
+      leading={<FigmaIcon name={icon} size={16} color={SHOWS.white64} />}
+    />
+  </View>
 );
 
 export default CreateEpisode;
@@ -937,12 +903,6 @@ const styles = StyleSheet.create({
   },
   dates: {
     gap: 8,
-  },
-  dateRow: {
-    height: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
   },
   chips: {
     flexDirection: "row",

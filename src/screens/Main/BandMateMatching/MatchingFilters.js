@@ -39,6 +39,9 @@ import {
 import { GlassFill, capGap } from "./molecules/matchLayout";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
+import SectionTitle from "../../../components/SectionTitle";
+import { InfoLine } from "../../../components/FormField";
+import { HeaderRow } from "../../../components/Header";
 /**
  * Figma › Matching › "Filters" (375 × 1140): #262626 page, #121212 sections
  * stacked 2pt apart, fixed header (status bar + 56) and fixed CTA (12 / 56 /
@@ -55,11 +58,13 @@ const CTA_PAD_TOP = 12;
 const CTA_HEIGHT = 56;
 const TITLE_SIZE = 18;
 // section title cap top sits 16 below the section top
-const TITLE_PAD_TOP = capGap(16, 0, TITLE_SIZE);
+// (the shared SectionTitle is cap-trimmed: its box starts at the cap)
+const TITLE_PAD_TOP = 16;
 // title → first control (row / chips / slider frame), 16 apart
-const TITLE_TO_CONTENT = capGap(16, TITLE_SIZE, 0);
+const TITLE_TO_CONTENT = 16;
 // a 12pt-icon row whose 12pt text box (16.8) overhangs the icon by 2.4
-const ROW12_OVERHANG = (12 * 1.4 - 12) / 2;
+// the shared InfoLine trims its text to the 12 icon row: no overhang
+const ROW12_OVERHANG = 0;
 const SEEK_FRAME = 24; // track + 12pt thumbs, centred 10 below the frame top
 const INDUSTRY_COLLAPSED = 6;
 const NICHE_COLLAPSED = 7;
@@ -81,34 +86,13 @@ const Chip = ({ label, active, onPress }) => (
   </TouchableOpacity>
 );
 
-const SectionTitle = ({ label }) => (
-  <CustomText
-    label={label}
-    fontSize={TITLE_SIZE}
-    fontFamily={fonts.medium}
-    letterSpacing={-0.5}
-    color={COLORS.white}
-  />
-);
 
-const InfoRow = ({ label, color, style }) => (
-  <View style={[styles.infoRow, style]}>
-    <Icons
-      family="MaterialSymbolsRounded"
-      name="info"
-      size={12}
-      color={color}
-    />
-    <CustomText
-      label={label}
-      fontSize={12}
-      fontFamily={fonts.regular}
-      letterSpacing={-0.36}
-      color={color}
-      containerStyle={styles.flex}
-    />
-  </View>
-);
+// the one shared info line (components/FormField); a plain white + 48%
+// opacity request is the standard info colour
+const InfoRow = ({ label, color, style }) => {
+  const { opacity, ...rest } = StyleSheet.flatten(style) || {};
+  return <InfoLine flush label={label} color={color === COLORS.white ? undefined : color} style={rest} />;
+};
 
 const ChipsSection = ({
   title,
@@ -522,31 +506,18 @@ const MatchingFilters = () => {
         <HeaderProgressiveBlur visible={edge.headerVisible} />
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <GlassBackButton
-              onPress={() => navigation.goBack()}
-              fill={colors.surfaceAlt}
-              iconSize={20}
-              color={COLORS.white}
+            {/* the shared header row (components/Header) + active-count badge */}
+            <HeaderRow
+              title="Filters"
+              backFill={colors.surfaceAlt}
+              titleAccessory={
+                activeCount > 0 ? (
+                  <View style={styles.badge}>
+                    <CustomText label={String(activeCount)} fontSize={14} fontFamily={fonts.medium} color="#121212" />
+                  </View>
+                ) : null
+              }
             />
-            <View style={styles.titleRow}>
-              <CustomText
-                label="Filters"
-                fontSize={20}
-                fontFamily={fonts.semiBold}
-                letterSpacing={-0.1}
-                color={COLORS.white}
-              />
-              {activeCount > 0 && (
-                <View style={styles.badge}>
-                  <CustomText
-                    label={String(activeCount)}
-                    fontSize={14}
-                    fontFamily={fonts.medium}
-                    color="#121212"
-                  />
-                </View>
-              )}
-            </View>
           </View>
           <TouchableOpacity
             activeOpacity={0.7}
@@ -659,11 +630,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
   },
   switchRow: {
     height: 28,

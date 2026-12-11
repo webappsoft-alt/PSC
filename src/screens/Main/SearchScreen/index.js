@@ -12,7 +12,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import GlassBackButton from "../../../components/GlassBackButton";
-import { SearchPill } from "../Career/molecules/CareerUI";
+import SearchInput from "../../../components/SearchInput";
 import TopTab from "../../../components/TopTab";
 import PeopleSearchList from "./molecules/PeopleSearchList";
 import PeopleTab from "./molecules/PeopleTab";
@@ -140,8 +140,7 @@ const SearchScreen = ({ route }) => {
 
   // Raycast "home → search" transition (client reference): on open the pill
   // grows from the 40 search circle of the header it came from to the full
-  // row while the close button and the chips settle in; explore ↔ typing
-  // reshapes the pill smoothly instead of snapping
+  // row while the close button and the chips settle in
   // Reanimated (UI thread): the RN Animated width sometimes stayed at its
   // first frame on the new architecture after a re-render — the "circle"
   // the pill got stuck as (Dec 2)
@@ -149,22 +148,20 @@ const SearchScreen = ({ route }) => {
   // the row is the screen minus the header's 12 + 12 padding (it used to be
   // measured with onLayout; a too-narrow first measure kept the circle)
   const { width: winW } = useWindowDimensions();
-  const fullW = Math.max(44, winW - 24 - 48);
+  const fullW = Math.max(40, winW - 24 - 48);
   useEffect(() => {
     open.value = withTiming(1, { duration: 420, easing: Easing.bezier(0.22, 1, 0.36, 1) });
   }, [open]);
-  // explore ↔ typing: the pill reshapes itself (SearchPill — the icon and
-  // the clear button pop, the height eases, like the chat composer's
-  // field) and the chips / tabs row cross-fades while the header eases to
-  // its new gap (client, Dec 7/9: this used to snap; RN LayoutAnimation
-  // did nothing for it on the new architecture)
+  // explore ↔ typing: the chips / tabs row cross-fades while the header
+  // eases to its new gap (client, Dec 7/9: this used to snap; RN
+  // LayoutAnimation did nothing for it on the new architecture)
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
   }, []);
   const rowIn = mounted.current ? FadeIn.duration(SHAPE_MS) : undefined;
   const rowOut = FadeOut.duration(SHAPE_MS - 60);
-  const pillStyle = useAnimatedStyle(() => ({ width: 44 + (fullW - 44) * open.value }));
+  const pillStyle = useAnimatedStyle(() => ({ width: 40 + (fullW - 40) * open.value }));
   const closeStyle = useAnimatedStyle(() => ({ opacity: open.value, transform: [{ scale: open.value }] }));
   const settle = useAnimatedStyle(() => ({
     opacity: open.value,
@@ -178,34 +175,22 @@ const SearchScreen = ({ route }) => {
       headerBlur
       headerUnScrollable={() => (
         // Figma Search-Posts header (8508:11725): padding 52/12/8/12, gap 12
-        // — search pill 44 (padding L12 R16, gap 10, `search` 24, Medium 16
-        // white 48%, `cancel` 22) + 40 close circle (`close` 20 white 48%) ·
-        // topic chips (gap 3). Typing (Search-People 8574:5589): gap 8 —
-        // pill 40 (padding L16 R10, gap 4, no icon, Medium 14 −4%, `cancel`
-        // 20 white 64%) · close (white 64%) · Posts / People
+        // — the one PSC search bar (Figma Search-bar component, 40) + 40
+        // close circle (`close` 20 white 48%) · topic chips (gap 3). Typing
+        // (Search-People 8574:5589): gap 8 — same bar · close (white 64%) ·
+        // Posts / People. Client (Dec 10): one search component everywhere,
+        // so the pill no longer reshapes between the two states.
         <Animated.View layout={shapeLayout} style={[styles.header, { gap: explore ? 12 : 8 }]}>
           <Animated.View layout={shapeLayout} style={styles.fieldRow}>
             <Animated.View style={[styles.pill, pillStyle]}>
               {/* one element for both states: swapping it would remount
                   the TextInput and drop the keyboard on the first letter */}
-              <SearchPill
+              <SearchInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder="Search"
                 suggestions={globalPeople ? suggestions : undefined}
                 outline={globalPeople ? SEARCH_OUTLINE : undefined}
-                height={explore ? 44 : 40}
-                showIcon={explore}
-                iconSize={24}
-                iconColor={W48}
-                fontSize={explore ? 16 : 14}
-                letterSpacing={explore ? 0 : -0.56}
-                placeholderColor={W48}
-                paddingLeft={explore ? 12 : 16}
-                paddingRight={explore ? 16 : 10}
-                gap={explore ? 10 : 4}
-                clearSize={explore ? 22 : 20}
-                clearColor={explore ? W48 : W64}
               />
             </Animated.View>
             <Animated.View style={closeStyle}>

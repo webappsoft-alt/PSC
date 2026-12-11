@@ -9,14 +9,12 @@ import {
 import {
   Dimensions,
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   StyleSheet,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
-  Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Reanimated, {
@@ -27,13 +25,17 @@ import Reanimated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+// The sheet rides on the keyboard by transform, on the UI thread, in the
+// same frame as the keyboard. A KeyboardAvoidingView re-laid the modal out
+// on every frame (padding), and the blurred sheet lagged behind the keyboard
+// (simulator check, Dec 12: the keyboard was gone, the sheet still half up)
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import fonts from "../assets/fonts";
 import { useTheme } from "../contexts/ThemeContext";
 import { COLORS } from "../utils/COLORS";
 import CustomText from "./CustomText";
 import GlobalToast from "./GlobalToast";
-import { GlassSurface } from "./GlassBackButton";
-import { HEADER_ICON_OPACITY, splitAlpha } from "./HeaderIconButton";
+import GlassBackButton from "./GlassBackButton";
 import Icons from "./Icons";
 import UserBadge from "./UserBadge";
 
@@ -295,10 +297,8 @@ const FloatingSheet = ({
         {overlay}
         {/* sheets with inputs (e.g. Shows › New Show) rise above the keyboard */}
         <TouchableWithoutFeedback onPress={onDismiss}>
-          <KeyboardAvoidingView
-            style={styles.overlay}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-          >
+          <View style={styles.overlay}>
+            <KeyboardStickyView>
             <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
               <Reanimated.View
                 style={[
@@ -373,7 +373,8 @@ const FloatingSheet = ({
                 </View>
               </Reanimated.View>
             </TouchableWithoutFeedback>
-          </KeyboardAvoidingView>
+            </KeyboardStickyView>
+          </View>
         </TouchableWithoutFeedback>
         {/* toasts fired while the sheet is open render in the modal's own
             window, above the blur, instead of behind it */}
@@ -494,67 +495,39 @@ export const SheetSectionLabel = ({ label }) => (
   />
 );
 
-/** Figma: 32px translucent circle with a 18px icon (close / more / person_add). */
-export const SheetIconButton = ({
-  name,
-  onPress,
-  family = "MaterialSymbolsRounded",
-  size = 18,
-  color,
-}) => {
-  const { colors, isDark } = useTheme();
-  // "muted" = Figma Chat sheets: icon @64%
-  const iconColor =
-    color === "muted"
-      ? isDark
-        ? "rgba(255, 255, 255, 0.64)"
-        : "rgba(18, 18, 18, 0.64)"
-      : color;
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.7}
-      style={[styles.close, { backgroundColor: colors.surfaceAlt }]}
-    >
-      <Icons
-        family={family}
-        name={name}
-        size={size}
-        color={iconColor || colors.text}
-      />
-    </TouchableOpacity>
-  );
-};
+/**
+ * Figma: 32 glass circle with an 18 icon (close / more / person_add) — the
+ * shared glass icon button (GlassBackButton) at the Close-Small size.
+ */
+export const SheetIconButton = ({ name, onPress, family = "MaterialSymbolsRounded", size = 18, color }) => (
+  <GlassBackButton
+    onPress={onPress}
+    size={32}
+    icon={name}
+    iconFamily={family}
+    iconSize={size}
+    // "muted" = Figma Chat sheets: icon @64% idle (pure while pressed)
+    color={color && color !== "muted" ? color : undefined}
+    accessibilityLabel={name}
+  />
+);
 
 /**
  * Sheet close (Figma Close-Small-Button: 32 glass circle, `close` @64%): idle glyph at
  * its Figma strength (64%, or the alpha of `color`), pure white / ink while
  * pressed — same rule as the back button.
  */
-export const SheetCloseButton = ({ onPress, size, color }) => {
-  const { colors, isDark } = useTheme();
-  const [pressed, setPressed] = useState(false);
-  const base = color && color !== "muted" ? color : isDark ? "#FFFFFF" : "#121212";
-  const { color: glyph, alpha } = splitAlpha(base);
-  const idle = alpha != null ? alpha : HEADER_ICON_OPACITY.inactive;
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel="Close"
-      style={styles.close}
-    >
-      {/* Figma Close-Small-Button: 32, white 4% + GLASS */}
-      <GlassSurface />
-      <View style={{ opacity: pressed ? 1 : idle }}>
-        <Icons family="MaterialSymbolsRounded" name="close" size={size || 18} color={glyph} />
-      </View>
-    </Pressable>
-  );
-};
+export const SheetCloseButton = ({ onPress, size, color }) => (
+  // the shared glass icon button (GlassBackButton) at the Close-Small size
+  <GlassBackButton
+    onPress={onPress}
+    size={32}
+    icon="close"
+    iconSize={size || 18}
+    color={color && color !== "muted" ? color : undefined}
+    accessibilityLabel="Close"
+  />
+);
 
 /**
  * Figma "Post-more-options" / "Post-creator-summary" header: 32 avatar · gap 8 ·
@@ -694,6 +667,41 @@ export const SheetOptionRow = ({
   );
 };
 
+/**
+ * Figma filter-sheet radio row (Filters-Sorting-Comments 9004:11077): 48
+ * tall, pad 12 / 16, label Medium 16 / −0.5 %, 24 radio on the right — gold
+ * when picked, white 48 % idle (same radio as the Feed language sheet).
+ */
+export const SheetRadioRow = ({ label, selected, onPress }) => {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={onPress}
+      style={styles.radioRow}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: !!selected }}
+      accessibilityLabel={label}
+    >
+      <CustomText
+        label={label}
+        fontSize={16}
+        letterSpacing={-0.5}
+        fontFamily={fonts.medium}
+        color={colors.text}
+        numberOfLines={1}
+        containerStyle={{ flex: 1 }}
+      />
+      <Icons
+        family="MaterialSymbolsRounded"
+        name={selected ? "radio_button_checked" : "radio_button_unchecked"}
+        size={24}
+        color={selected ? COLORS.buttonColor : COLORS.gray48}
+      />
+    </TouchableOpacity>
+  );
+};
+
 /** Figma: full-width white Confirm button, h48 r100, Medium 16. */
 export const SheetPrimaryButton = ({
   label = "Confirm",
@@ -756,13 +764,6 @@ const styles = StyleSheet.create({
   },
   // Figma: user header row is 32 tall (avatar); text column overflows it
   userHeader: { height: 32 },
-  close: {
-    width: 32,
-    height: 32,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   actions: {
     flexDirection: "row",
     gap: 4,
@@ -793,6 +794,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   // Figma: 24 box with a 20 ring (2px stroke @48%)
+  radioRow: {
+    height: 48,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+  },
   radioBox: {
     width: 24,
     height: 24,

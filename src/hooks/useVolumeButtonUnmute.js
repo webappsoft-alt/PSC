@@ -86,6 +86,8 @@ export function useVolumeButtonUnmute() {
 
     // Backup for the event: iOS doesn't always send volume-change events
     // (never on the Simulator, and not while the audio session is inactive).
+    // Perf: a native call every 500ms for the whole session; once a second
+    // is plenty for a backup (the listener above reacts at once).
     const pollTimer = setInterval(() => {
       if (AppState.currentState !== "active") return;
       VolumeManager.getVolume()
@@ -95,7 +97,7 @@ export function useVolumeButtonUnmute() {
           }
         })
         .catch(() => {});
-    }, 500);
+    }, 1000);
 
     return () => {
       cancelled = true;

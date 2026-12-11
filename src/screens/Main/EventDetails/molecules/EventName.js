@@ -1,5 +1,6 @@
 import {Image, StyleSheet, TouchableOpacity, View} from "react-native";
 import React from "react";
+import { useMemo } from "react";
 import { COLORS } from "../../../../utils/COLORS";
 import { Images } from "../../../../assets/images";
 import CustomText from "../../../../components/CustomText";
@@ -15,7 +16,8 @@ const EventName = ({ detail }) => {
   console.log("details---", detail);
   const navigation = useNavigation();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   return (
     <View style={[styles.container, styles.row]}>
       <View style={[styles.row, { flex: 1 }]}>

@@ -61,8 +61,14 @@ let lastOffsetJs = 0;
 let gateOn = true;
 
 /** feed the offset of every scroll event (JS listener) */
+// when the feed last scrolled (TabStack delays the background page builds
+// while the user is scrolling, so they never compete for the JS thread)
+let lastFeedScrollAt = 0;
+export const getLastFeedScrollAt = () => lastFeedScrollAt;
+
 export const trackHomeNavScroll = (offset) => {
   const y = Number(offset) || 0;
+  lastFeedScrollAt = Date.now();
   lastOffsetJs = y;
   const value = y - baseJs;
   if (prevValueJs == null) prevValueJs = value;

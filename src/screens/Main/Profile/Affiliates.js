@@ -5,7 +5,6 @@ import { useSelector } from "react-redux";
 
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, { ScreenFlatList, ScreenHeaderSpacer } from "../../../components/ScreenWrapper";
 import { SkeletonGroup } from "../../../components/Skeleton";
@@ -14,7 +13,7 @@ import { openPagerTab } from "../../../navigation/TabStack";
 import { del, get, post } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { accentA } from "../../../utils/profileTier";
-import { SearchPill } from "../Career/molecules/CareerUI";
+import SearchInput from "../../../components/SearchInput";
 import { PersonRow, RowSkeleton } from "../SearchScreen/molecules/PeopleSearchList";
 
 const X = (fs) => Math.round(fs * 0.35 * 10) / 10;
@@ -159,21 +158,13 @@ const Affiliates = () => {
       headerUnScrollable={() => (
         <View style={styles.header}>
           <View style={styles.fieldRow}>
-            <View style={styles.grow}>
-              <SearchPill
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search for people or job titles..."
-                height={40}
-                iconSize={20}
-                fontSize={14}
-                letterSpacing={-0.28}
-                placeholderColor={W64}
-                paddingHorizontal={10}
-                gap={4}
-              />
-            </View>
-            <GlassBackButton icon="close" iconSize={20} color={W64} onPress={() => navigation.goBack()} accessibilityLabel="Close" />
+            {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+            <SearchInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search for people or job titles..."
+              onClose={() => navigation.goBack()}
+            />
           </View>
           <TopTab
             rounded

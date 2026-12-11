@@ -30,6 +30,7 @@ import { LanguageRow } from "../../Jobs/JobDetail";
 import LanguageSheet from "../../Jobs/molecules/LanguageSheet";
 import { CareerSkeleton } from "../../Jobs/molecules/JobSkeletons";
 import TabEmptyState from "./TabEmptyState";
+import SectionTitle from "../../../../components/SectionTitle";
 
 /**
  * Profile › "Career" tab (Figma Profile-Premium+ 8030:10693 own / edit view,
@@ -43,31 +44,24 @@ import TabEmptyState from "./TabEmptyState";
 const TEXT_14 = { fontSize: 14, letterSpacing: -0.56, fontFamily: fonts.medium };
 
 const SectionHeader = ({ title, isOwner, editing, onToggle }) => (
-  <View style={styles.titleRow}>
-    <CustomText
-      label={title}
-      fontSize={18}
-      letterSpacing={-0.09}
-      fontFamily={fonts.medium}
-      color="#FFFFFF"
-      marginTop={-X(18) + (16 - 13) / 2}
-      marginBottom={-X(18) + (16 - 13) / 2}
-      containerStyle={styles.grow}
-    />
-    {isOwner && (
-      <TouchableOpacity activeOpacity={0.7} onPress={onToggle} hitSlop={8} style={styles.editBtn}>
-        <CustomText
-          label={editing ? "DONE" : "EDIT"}
-          fontSize={12}
-          fontFamily={fonts.semiBold}
-          color={WHITE_64}
-          marginTop={-X(12) + (16 - 8) / 2}
-          marginBottom={-X(12) + (16 - 8) / 2}
-        />
-        <Icons family={MSF} name={editing ? "check" : "edit"} size={16} color="#FFFFFF" />
-      </TouchableOpacity>
-    )}
-  </View>
+  <SectionTitle
+    label={title}
+    right={
+      isOwner ? (
+        <TouchableOpacity activeOpacity={0.7} onPress={onToggle} hitSlop={8} style={styles.editBtn}>
+          <CustomText
+            label={editing ? "DONE" : "EDIT"}
+            fontSize={12}
+            fontFamily={fonts.semiBold}
+            color={WHITE_64}
+            marginTop={-X(12) + (16 - 8) / 2}
+            marginBottom={-X(12) + (16 - 8) / 2}
+          />
+          <Icons family={MSF} name={editing ? "check" : "edit"} size={16} color="#FFFFFF" />
+        </TouchableOpacity>
+      ) : null
+    }
+  />
 );
 
 /** 32 circle: white 4% idle, white when the viewer verified / in edit mode */
@@ -444,7 +438,6 @@ const styles = StyleSheet.create({
   // no line of any kind between Current Position / Experience / Education /
   // Language / Skills; each section's own 16pt padding (Figma section
   // padding) leaves a clean 32pt gap between them
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 16, height: 16 },
   editBtn: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
   list: { gap: 12 },
   itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

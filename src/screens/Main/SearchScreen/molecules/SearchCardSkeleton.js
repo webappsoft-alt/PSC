@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useMemo, useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { COLORS } from "../../../../utils/COLORS";
 import Divider from "../../../../components/Divider";
@@ -6,11 +6,14 @@ import { useTheme } from "../../../../contexts/ThemeContext";
 
 const SearchCardSkeleton = ({ isChange }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const animatedValue = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -23,7 +26,9 @@ const SearchCardSkeleton = ({ isChange }) => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [animatedValue]);
 
   const opacity = animatedValue.interpolate({

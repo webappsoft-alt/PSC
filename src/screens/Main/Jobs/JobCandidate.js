@@ -18,7 +18,7 @@ import {
 } from "../../../utils/career";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { GlassFill } from "../BandMateMatching/molecules/matchLayout";
-import { CareerHeader, FieldBox, GOLD, INK, MS, MSF, SHEET_BG, WHITE_4, WHITE_48, WHITE_64 } from "../Career/molecules/CareerUI";
+import { CareerHeader, GOLD, INK, MS, MSF, SHEET_BG, WHITE_4, WHITE_48, WHITE_64 } from "../Career/molecules/CareerUI";
 import { Item } from "../Profile/molecules/CareerTab";
 import { FilterChip } from "./JobMarketplace";
 import { AnswerBox, BodyText, DetailHero, DetailSection, LanguageRow } from "./JobDetail";
@@ -26,6 +26,7 @@ import { DocumentRow, openDocument } from "../Career/molecules/DocumentUI";
 import { fullName, userPlace } from "./JobOffer";
 import { GREEN, RED } from "./molecules/OfferUI";
 import { DetailSkeleton } from "./molecules/JobSkeletons";
+import { SelectField } from "../../../components/FormField";
 
 const TABS = ["Profile", "Q&A", "Documents", "Notes"];
 const NOTE_MAX = 500;
@@ -170,7 +171,7 @@ const JobCandidate = ({ route }) => {
       headerBlurColor={INK}
       headerUnScrollable={() => (
         <View style={styles.header}>
-          <CareerHeader title={job?.title || ""} titleLetterSpacing={-0.8} />
+          <CareerHeader title={job?.title || ""} />
         </View>
       )}
     >
@@ -328,16 +329,15 @@ const JobCandidate = ({ route }) => {
               )}
               {(typeof candidate.hasDegree === "boolean" && !!job.educationDegree) && (
                 <DetailSection title="Education Requirement">
-                  <FieldBox label="Education Degree" value={`${job.educationDegree} · ${candidate.hasDegree ? "Yes" : "No"}`} trailing="none" valueLetterSpacing={0} />
+                  <SelectField label="Education Degree" value={`${job.educationDegree} · ${candidate.hasDegree ? "Yes" : "No"}`} trailing="none" />
                 </DetailSection>
               )}
               {(typeof candidate.hasExperience === "boolean" || !!candidate.experience) && (
                 <DetailSection title="Experience Requirement">
-                  <FieldBox
+                  <SelectField
                     label="Experience"
                     value={[candidate.experience, typeof candidate.hasExperience === "boolean" ? (candidate.hasExperience ? "Has this experience" : "Doesn’t have this experience") : null].filter(Boolean).join(" · ")}
                     trailing="none"
-                    valueLetterSpacing={0}
                   />
                 </DetailSection>
               )}
@@ -361,11 +361,9 @@ const JobCandidate = ({ route }) => {
                 <BodyText label={`${first} hasn’t shared any documents yet.`} />
               ) : null}
               {!!candidate.portfolioUrl && (
-                <FieldBox
+                <SelectField
                   label="Portfolio URL"
                   value={candidate.portfolioUrl}
-                  valueLetterSpacing={0}
-                  chevronColor={WHITE_64}
                   onPress={() => {
                     const url = /^https?:\/\//i.test(candidate.portfolioUrl) ? candidate.portfolioUrl : `https://${candidate.portfolioUrl}`;
                     Linking.openURL(url).catch(() => ToastMessage("Could not open the link", "error"));

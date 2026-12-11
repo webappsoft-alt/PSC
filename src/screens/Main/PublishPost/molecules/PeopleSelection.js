@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useMemo, useEffect, useRef, useState } from "react";
 import { Animated } from "react-native";
 import {
   Dimensions,
@@ -40,7 +40,8 @@ const PeopleSelection = ({
   const sheetRef = useRef(null);
   const userData = useSelector((state) => state.users.userData);
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [tab, setTab] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -268,15 +269,9 @@ const PeopleSelection = ({
             <View style={styles.sheetContent}>
               <View style={styles.searchWrapper}>
                 <SearchInput
-                  height={46}
                   placeholder="Eg. Viktor, Ana..."
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  isChange
-                  CrossPress={() => {
-                    setSearchQuery("");
-                    onClose();
-                  }}
                 />
               </View>
 

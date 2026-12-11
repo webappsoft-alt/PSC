@@ -17,7 +17,8 @@ import { useTheme } from "../../../../contexts/ThemeContext";
 
 const AllTickets = ({ ticketing, id, onPayloadChange, address }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const ticketsDetail = ticketing?.ticketsDetails ?? [];
 
   const eventId = id;
@@ -209,6 +210,7 @@ const AllTickets = ({ ticketing, id, onPayloadChange, address }) => {
             key={t._id}
             title={t.ticketName}
             pricePerPerson={t.ticketPrice}
+            currency={t.currency}
             subtitle={t.ticketDescription}
             note={t.includeExtra?.join(", ")}
             isSoldOut={t.availableTickets <= 0}

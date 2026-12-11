@@ -3,7 +3,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
-import CustomToggle from "../../../../components/CustomToggle";
+import CustomSwitch from "../../../../components/CustomSwitch";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import useSettingsAccent from "../../../../hooks/useSettingsAccent";
@@ -103,10 +103,10 @@ export const PreferenceCard = ({
           color={selected ? accent : white(isDark, 0.32)}
         />
       ) : (
-        <CustomToggle
+        <CustomSwitch
           value={!!value}
           setValue={onValueChange}
-          activeColor={accent}
+          bgColor={accent}
           disabled={disabled}
         />
       )}

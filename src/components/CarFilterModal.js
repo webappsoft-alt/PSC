@@ -6,7 +6,7 @@ import {
   View,
 } from "react-native";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Gesture,
   GestureDetector,
@@ -245,7 +245,8 @@ const FilterModal = ({
 }) => {
   const insests = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [selectedIndex, setSelectedIndex] = useState(null);
   // Topic Lotties load from asset URIs off the main thread (see

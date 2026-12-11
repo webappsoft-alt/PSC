@@ -1,12 +1,18 @@
 import PscSpinner from "../../../components/PscSpinner";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
+import { usePageFocusEffect } from "../../../utils/pagerFocus";
+
+// this screen's page in the tab pager (TabStack PAGER_JOBS_INDEX)
+const JOBS_PAGER_INDEX = 5;
+// a return to the tab reloads quietly only if the list is older than this
+const TAB_REFRESH_MS = 60 * 1000;
 import { useCallback, useEffect, useRef, useState, memo } from "react";
 import { ActivityIndicator, Dimensions, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
+import SearchInput from "../../../components/SearchInput";
 import { PULL_TINT } from "../../../components/PullRefreshIndicator";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, {
@@ -20,7 +26,7 @@ import { get } from "../../../services/ApiRequest";
 import { setJobFilters } from "../../../store/reducer/MatchingSlice";
 import { JOB_STATUS_FILTERS, JOB_TOPICS, countJobFilters, jobFilterParams, resolveJobFilters } from "../../../utils/career";
 import { GlassFill } from "../BandMateMatching/molecules/matchLayout";
-import { HEADER_TOP_GAP, INK, MSF, SHEET_BG, SearchPill, WHITE_4, WHITE_48, WHITE_64, X } from "../Career/molecules/CareerUI";
+import { HEADER_TOP_GAP, INK, SHEET_BG, WHITE_4, WHITE_48, WHITE_64, X } from "../Career/molecules/CareerUI";
 import { feedLocationLabel } from "../Home/molecules/FeedHeader";
 import JobCard from "./molecules/JobCard";
 import JobFiltersSheet from "./molecules/JobFiltersSheet";
@@ -82,7 +88,7 @@ const HeaderIcon = ({ name, size, onPress, dot, family = "MaterialSymbolsRounded
  * close circle (`close` 20) · topic chips · Type / Active / Paused / Expired
  * chips (gap 6). Filters: Figma "Filters-Job-Marketplace" sheet.
  */
-const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
+const JobMarketplace = ({ onLocationPress }) => {
   const { reportPageEdges } = useTabBarActions();
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -110,8 +116,11 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
 
   // mode: "refresh" = pull (spinner) · "silent" = focus reload · default =
   // new query / filter (list cleared → skeleton)
+  // when the list was last requested (focus reloads are rate-limited)
+  const lastLoadAtRef = useRef(0);
   const load = useCallback(
     async (nextPage = 1, mode) => {
+      lastLoadAtRef.current = Date.now();
       const id = ++reqRef.current;
       try {
         if (mode === "refresh") setRefreshing(true);
@@ -151,16 +160,43 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
     return () => clearTimeout(t);
   }, [load]);
 
-  // refresh when the tab comes back (an offer created / edited elsewhere)
+  // refresh when the tab comes back (an offer created / edited elsewhere).
+  // Page focus comes from utils/pagerFocus — no re-render of the list for a
+  // tab change (the prop used to re-render it on every switch)
   const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
+  const focusedRef = useRef(false);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  // Client rule (Dec 7): the tab keeps its list and refreshes quietly about
+  // once a minute — not on every visit
+  usePageFocusEffect(JOBS_PAGER_INDEX, (focused) => {
+    focusedRef.current = focused;
+    if (!focused) return;
+    if (firstFocus.current) {
+      firstFocus.current = false;
+      return;
+    }
+    if (Date.now() - lastLoadAtRef.current < TAB_REFRESH_MS) return;
+    lastLoadAtRef.current = Date.now();
+    loadRef.current(1, "silent");
+  });
+
+  // one stable renderItem + a memo'd card: the list used to rebuild every
+  // card on each tab switch and silent refresh
+  const openJob = useCallback(
+    (item) => {
+      // the poster manages their own offer (Figma Jobs Pro Management)
+      if (String(item.postedBy?._id || item.postedBy) === String(myId)) {
+        navigation.navigate("JobOffer", { jobId: item._id });
+      } else {
+        navigation.navigate("JobDetail", { jobId: item._id });
       }
-      if (isFocusedPage) load(1, "silent");
-    }, [isFocusedPage]), // eslint-disable-line react-hooks/exhaustive-deps
+    },
+    [navigation, myId],
+  );
+  const renderJob = useCallback(
+    ({ item }) => <JobCard job={item} onPress={openJob} />,
+    [openJob],
   );
 
   const closeSearch = () => {
@@ -191,24 +227,14 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
           searchOpen ? (
             <View style={[styles.header, styles.headerSearch]}>
               <View style={[styles.row1, styles.rowSearch]}>
-                <View style={styles.searchPill}>
-                  <SearchPill
-                    value={query}
-                    onChangeText={setQuery}
-                    placeholder="Search topics..."
-                    height={44}
-                    iconSize={24}
-                    fontSize={16}
-                    letterSpacing={0}
-                    placeholderColor={WHITE_64}
-                    paddingHorizontal={12}
-                    gap={10}
-                    clearFamily={MSF}
-                    clearSize={22}
-                    autoFocus
-                  />
-                </View>
-                <GlassBackButton icon="close" iconSize={20} color={WHITE_64} onPress={closeSearch} accessibilityLabel="Close search" />
+                {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+                <SearchInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search topics..."
+                  autoFocus
+                  onClose={closeSearch}
+                />
               </View>
               {topicsRow}
               <View style={styles.filters}>
@@ -269,17 +295,7 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
                   <View style={styles.band} />
                 </>
               }
-              renderItem={({ item }) => (
-                <JobCard
-                  job={item}
-                  onPress={() =>
-                    // the poster manages their own offer (Figma Jobs Pro Management)
-                    String(item.postedBy?._id || item.postedBy) === String(myId)
-                      ? navigation.navigate("JobOffer", { jobId: item._id })
-                      : navigation.navigate("JobDetail", { jobId: item._id })
-                  }
-                />
-              )}
+              renderItem={renderJob}
               ItemSeparatorComponent={() => <View style={styles.cardRule} />}
               style={styles.list}
               contentContainerStyle={styles.listContent}
@@ -288,7 +304,7 @@ const JobMarketplace = ({ isFocusedPage, onLocationPress }) => {
               }
               onScroll={(e) => {
                                 // client (Dec 2): same bar / "+" motion as the Home feed
-                if (isFocusedPage) trackPageNavScroll(e.nativeEvent.contentOffset.y);
+                if (focusedRef.current) trackPageNavScroll(e.nativeEvent.contentOffset.y);
               }}
               ListEmptyComponent={
                 loading || stale ? (
@@ -368,7 +384,6 @@ const styles = StyleSheet.create({
   locationBtn: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   headerSearch: { gap: 8 },
   // Figma "Field + Cancel" row is 40 tall; the 44 pill overhangs it by 2
-  searchPill: { flex: 1, height: 44, marginVertical: -2, flexDirection: "row" },
   topics: { flexDirection: "row", gap: 3 },
   topicChip: {
     height: 32,

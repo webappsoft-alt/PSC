@@ -431,18 +431,7 @@ const PostTab = ({ isActive, topic }) => {
           <TouchableOpacity
             activeOpacity={0.9}
             onPress={() =>
-              navigation.navigate("CommentScreen", {
-                item: trendingPost,
-                postData: {
-                  displayName,
-                  username: author.username,
-                  description,
-                  likesCount: trendingPost.stats?.upvotes || 0,
-                  commentsCount: trendingPost.stats?.comments || 0,
-                  repostsCount: trendingPost.stats?.reposts || 0,
-                  images: trendingPost.images || [],
-                },
-              })
+              navigation.navigate("DetailPage", { item: trendingPost })
             }
           >
             {/* Figma Post-No-Image 375 × 228: image + #121212 64% veil */}

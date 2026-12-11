@@ -1,5 +1,5 @@
 import { PSC_TOPIC_OPTIONS } from "../../utils/feedTopics";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useMemo, useCallback, useEffect, useState } from "react";
 import {Image,
   ScrollView,
   StyleSheet,
@@ -45,6 +45,7 @@ import { createMeeting } from "../../services/videosdk";
 import { COLORS } from "../../utils/COLORS";
 import { useTheme } from "../../contexts/ThemeContext";
 import Text from "../../components/ScaledText";
+import TagChip from "../../components/TagChip";
 
 // Constants
 const topics = PSC_TOPIC_OPTIONS;
@@ -62,7 +63,8 @@ const PublishLive = () => {
   const isFocused = useIsFocused();
   const route = useRoute();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   useEffect(() => {
     if (isFocused) {
@@ -342,20 +344,7 @@ const PublishLive = () => {
         {hashtags.length > 0 && (
           <View style={styles.hashtagsContainer}>
             {hashtags.map((tag, index) => (
-              <View key={`hashtag-${index}`} style={styles.hashtagChip}>
-                <CustomText
-                  label={`#${tag}`}
-                  color={colors.text}
-                  fontSize={14}
-                  fontFamily={fonts.medium}
-                />
-                <TouchableOpacity
-                  onPress={() => handleRemoveHashtag(index)}
-                  style={styles.removeHashtagButton}
-                >
-                  <Image source={Images.crossGray} style={styles.closeIcon} />
-                </TouchableOpacity>
-              </View>
+              <TagChip key={`hashtag-${index}`} label={`#${tag}`} onRemove={() => handleRemoveHashtag(index)} />
             ))}
           </View>
         )}
@@ -627,25 +616,5 @@ const createStyles = (colors, isDark) =>
       flexWrap: "wrap",
       gap: 8,
       marginBottom: 8,
-    },
-    hashtagChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: "#A1937529",
-      borderRadius: 20,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      gap: 6,
-    },
-    removeHashtagButton: {
-      width: 16,
-      height: 16,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    closeIcon: {
-      width: 12,
-      height: 12,
-      tintColor: colors.text,
     },
   });

@@ -1,9 +1,6 @@
 import React from "react";
-import { View } from "react-native";
 
-import CustomText from "./CustomText";
-import Icons from "./Icons";
-import { COLORS } from "../utils/COLORS";
+import { InfoLine } from "./FormField";
 
 interface InfoComponentProps {
   text?: string;
@@ -15,6 +12,11 @@ interface InfoComponentProps {
   color?: string;
   paddingRight?: number;
 }
+
+/**
+ * Legacy info line — drawn by the one shared InfoLine (components/FormField).
+ * Props kept for the existing callers.
+ */
 const InfoComponent = ({
   text,
   children,
@@ -24,54 +26,17 @@ const InfoComponent = ({
   color,
   isSuccess,
   paddingRight = 12,
-}: InfoComponentProps) => {
-  const theme =  COLORS.black; 
-  const hasCustomBody = children != null;
-  const iconColor = color
-    ? color
-    : isError
-      ? COLORS.error
-      : isSuccess
-        ? COLORS.success
-        : theme.textSecondary;
-  const textColor = color
-    ? color
-    : isError
-      ? COLORS.error
-      : isSuccess
-        ? COLORS.success
-        : theme.textSecondary;
-
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        gap: 6,
-        marginBottom,
-        marginTop,
-        paddingRight,
-      }}
-    >
-      <Icons
-        family={isError ? "Entypo" : isSuccess ? "Octicons" : "MaterialIcons"}
-        name={
-          isError
-            ? "circle-with-cross"
-            : isSuccess
-              ? "check-circle-fill"
-              : "info-outline"
-        }
-        color={iconColor}
-        size={12}
-        style={{ marginTop: 2.4 }}
-      />
-      {hasCustomBody ? (
-        <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
-      ) : (
-        <CustomText label={text} fontSize={12} color={textColor} />
-      )}
-    </View>
-  );
-};
+}: InfoComponentProps) => (
+  <InfoLine
+    flush
+    multiline
+    label={children == null ? text : undefined}
+    color={color || (isError ? "#EE1045" : isSuccess ? "#64CD75" : undefined)}
+    icon={isError ? "cancel" : isSuccess ? "check_circle" : "info"}
+    style={{ marginTop, marginBottom, paddingRight }}
+  >
+    {children}
+  </InfoLine>
+);
 
 export default InfoComponent;

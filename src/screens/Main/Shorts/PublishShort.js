@@ -50,6 +50,7 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import { HELD_MESSAGE, blockedMessage, isHeld } from "../../../utils/moderation";
 import PeopleSelection from "../PublishPost/molecules/PeopleSelection";
 import { useTheme } from "../../../contexts/ThemeContext";
+import TagChip from "../../../components/TagChip";
 
 // Validation function
 const validateForm = (values) => {
@@ -1276,20 +1277,7 @@ const PublishShort = ({ route }) => {
         {hashtags.length > 0 && (
           <View style={styles.hashtagsContainer}>
             {hashtags.map((tag, index) => (
-              <View key={`hashtag-${index}`} style={styles.hashtagChip}>
-                <CustomText
-                  label={`#${tag}`}
-                  color={colors.text}
-                  fontSize={14}
-                  fontFamily={fonts.medium}
-                />
-                <TouchableOpacity
-                  onPress={() => handleRemoveHashtag(index)}
-                  style={styles.removeHashtagButton}
-                >
-                  <Image source={Images.crossGray} style={[styles.closeIcon, { tintColor: colors.text }]} />
-                </TouchableOpacity>
-              </View>
+              <TagChip key={`hashtag-${index}`} label={`#${tag}`} onRemove={() => handleRemoveHashtag(index)} />
             ))}
           </View>
         )}
@@ -1777,25 +1765,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     marginBottom: 8,
-  },
-  hashtagChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#A1937529",
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    gap: 6,
-  },
-  removeHashtagButton: {
-    width: 16,
-    height: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  closeIcon: {
-    width: 12,
-    height: 12,
   },
   uploadingIndicator: {
     justifyContent: "center",

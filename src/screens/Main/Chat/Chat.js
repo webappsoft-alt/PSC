@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useMemo, Fragment, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   RefreshControl,
@@ -21,6 +21,7 @@ import SearchInput from "../../../components/SearchInput";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { useSocket } from "../../../components/SocketProvider";
 import {
+  getChatLabels,
   getConversations,
   getMyMeetings,
   updateConversationFlags,
@@ -105,17 +106,21 @@ const Chat = ({
   const isFocus = useIsFocused();
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
-  const [localTab, setLocalTab] = useState("chats"); // chats | matches | requests
+  // chats | matches | requests | "label:<id>" (Conversation settings › Add
+  // a label — client: a label is a tab of this header, nothing else)
+  const [localTab, setLocalTab] = useState("chats");
   const tab = kind === "direct" ? tabProp || localTab : "chats";
+  const labelTabId = tab.startsWith("label:") ? tab.slice(6) : null;
   const setTab = (t) => (onTabChange ? onTabChange(t) : setLocalTab(t));
   const [business, setBusiness] = useState(false);
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [search, setSearch] = useState("");
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   const { socket } = useSocket();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   // Figma uses white at 4/48/64% on #121212; mirror with #121212 in light mode
   const tint = (o) =>
     isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`;
@@ -145,6 +150,30 @@ const Chat = ({
     }
   };
   const [filterVisible, setFilterVisible] = useState(false);
+  // my labels in use (≥ 1 chat) → one header chip each, after "Chats"
+  const [labels, setLabels] = useState(null);
+  const loadLabels = async () => {
+    try {
+      const res = await getChatLabels();
+      const list = Array.isArray(res?.data?.data) ? res.data.data : [];
+      const next = list.filter((l) => l?._id && (l.count || 0) > 0);
+      setLabels((prev) =>
+        Array.isArray(prev) &&
+        prev.length === next.length &&
+        prev.every((l, i) => l._id === next[i]._id && l.title === next[i].title)
+          ? prev
+          : next,
+      );
+    } catch (e) {
+      setLabels((prev) => prev || []);
+    }
+  };
+  // a label tab whose label is gone / no longer used → back to Chats
+  useEffect(() => {
+    if (kind === "direct" && labelTabId && Array.isArray(labels) && !labels.some((l) => l._id === labelTabId)) {
+      setTab("chats");
+    }
+  }, [labels, labelTabId]);
 
   const newChat = () =>
     onNewChat ? onNewChat() : navigation.navigate("OnlineFriends");
@@ -167,7 +196,10 @@ const Chat = ({
 
   // coming back to the screen → refresh quietly (no skeleton flash)
   useEffect(() => {
-    if (isFocus) fetchConversations({ skeleton: false });
+    if (isFocus) {
+      fetchConversations({ skeleton: false });
+      loadLabels();
+    }
   }, [isFocus]);
 
   useEffect(() => {
@@ -194,13 +226,25 @@ const Chat = ({
       const params = { limit: 50, kind };
       if (kind === "direct" && currentTab === "matches") params.isMatching = true;
       if (kind === "direct" && currentTab === "requests") params.isRequest = true;
+      if (kind === "direct" && currentTab.startsWith("label:")) params.labelId = currentTab.slice(6);
       if (currentSearch) params.search = currentSearch;
 
       const res = await getConversations(userData._id, params);
 
       if (requestId !== requestIdRef.current) return; // stale response
       if (res?.data?.success) {
-        setChatData(res.data.data || []);
+        const next = res.data.data || [];
+        // a refresh that brings back the same conversations keeps the row
+        // objects on screen (new objects re-rendered every row)
+        const sig = (c) =>
+          `${c?._id}|${c?.updatedAt || ""}|${c?.lastMessage?._id || ""}|${c?.lastMessage?.content || ""}|${c?.lastMessage?.type || ""}|${c?.lastMessage?.createdAt || c?.lastMessage?.timestamp || ""}|${c?.unreadCount ?? ""}|${c?.isPinned ? 1 : 0}|${c?.isFavorite ? 1 : 0}|${c?.isBusiness ? 1 : 0}|${c?.isOnline ? 1 : 0}|${c?.status || ""}|${c?.isBirthday ? 1 : 0}|${c?.name || ""}|${c?.picture || ""}|${c?.memberCount ?? ""}|${c?.type || ""}|${c?.otherUser?.presence || ""}`;
+        setChatData((prev) => {
+          if (!Array.isArray(prev) || prev.length !== next.length) return next;
+          for (let i = 0; i < next.length; i++) {
+            if (sig(prev[i]) !== sig(next[i])) return next;
+          }
+          return prev;
+        });
         setCounts({
           matchesUnread: Number(res.data.counts?.matchesUnread) || 0,
           requestsUnread: Number(res.data.counts?.requestsUnread) || 0,
@@ -311,6 +355,11 @@ const Chat = ({
         label: "Find Matches",
         onPress: () => navigation.navigate("TabStack", { screen: "Matching" }),
       };
+    } else if (labelTabId) {
+      icon = "label";
+      title = "No Chats Here";
+      desc = "Chats you put under this label show up here.";
+      action = null;
     } else if (tab === "requests") {
       icon = "mark_chat_unread";
       title = "No Requests";
@@ -351,6 +400,7 @@ const Chat = ({
           fontSize={14}
           fontFamily={fonts.medium}
           color={active ? (isDark ? COLORS.primaryColor : COLORS.white) : icon64}
+          numberOfLines={1}
         />
         {count > 0 && (
           <CustomText
@@ -393,6 +443,9 @@ const Chat = ({
   );
 
   const listKey = kind === "direct" ? tab : kind;
+  const listLabel = labelTabId
+    ? `ALL ${String((labels || []).find((l) => l._id === labelTabId)?.title || "LABELED").toUpperCase()}`
+    : LIST_LABEL[listKey];
 
   return (
     <ScreenWrapper
@@ -487,9 +540,6 @@ const Chat = ({
                 value={search}
                 onChangeText={setSearch}
                 autoFocus
-                height={48}
-                marginBottom={0}
-                marginTop={0}
               />
             </Reanimated.View>
           ) : null}
@@ -513,6 +563,8 @@ const Chat = ({
                 <Icons family="MaterialSymbolsRoundedFilled" name="work" size={16} color={business ? COLORS.primaryColor : icon64} />
               </TouchableOpacity>
               {renderChip("chats", "Chats", 0)}
+              {/* Figma Main-Chat: label chips ("PSC Team") right after Chats */}
+              {(labels || []).map((l) => renderChip(`label:${l._id}`, l.title, 0))}
               {renderChip("matches", "Matches", counts.matchesUnread)}
               {renderChip("requests", "Requests", counts.requestsUnread)}
             </ScrollView>
@@ -579,7 +631,7 @@ const Chat = ({
           </>
         ) : showSkeleton ? (
           <>
-            <ListLabel label={LIST_LABEL[listKey]} count={0} />
+            <ListLabel label={listLabel} count={0} />
             {[1, 2, 3, 4, 5, 6, 7].map((_, index) => (
               <ConversationBoxSkeleton key={index} />
             ))}
@@ -592,7 +644,7 @@ const Chat = ({
                 {renderRows(pinnedChats)}
               </>
             )}
-            <ListLabel label={LIST_LABEL[listKey]} count={otherChats.length} />
+            <ListLabel label={listLabel} count={otherChats.length} />
             {groups.length === 0 && pinnedChats.length === 0 ? (
               <InboxEmpty />
             ) : (

@@ -299,7 +299,6 @@ const CreateEvent = () => {
         <ErrorComponent
           errorTitle={`${form?.aboutThisEvent?.length}/50 characters.`}
           marginBottom={8}
-          color={colors.iconMuted}
         />
         <CustomInput
           withLabel={"What guests can expect"}
@@ -312,7 +311,6 @@ const CreateEvent = () => {
         />
         <ErrorComponent
           errorTitle={`${form.whatGuestCanExpect.length}/200 characters.`}
-          color={colors.iconMuted}
         />
         <Divider thickness={1} color={colors.surfaceAlt} />
         <SwitchOption

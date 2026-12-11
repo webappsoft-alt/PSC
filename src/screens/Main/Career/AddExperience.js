@@ -10,21 +10,8 @@ import ScreenWrapper from "../../../components/ScreenWrapper";
 import { del, post, put } from "../../../services/ApiRequest";
 import { RATING_GROUPS, RATING_MAX, RECOMMEND_OPTIONS, ratingCount } from "../../../utils/career";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import {
-  CareerHeader,
-  FieldBox,
-  FooterButton,
-  HelperRow,
-  INK,
-  LogoBox,
-  MS,
-  SectionTitle,
-  SelectChip,
-  WHITE_4,
-  WHITE_48,
-  WHITE_64,
-  X,
-} from "./molecules/CareerUI";
+import { CareerHeader, FooterButton, INK, LogoBox, MS, SectionTitle, SelectChip, WHITE_4, WHITE_48, WHITE_64, X } from "./molecules/CareerUI";
+import { InfoLine, SelectField } from "../../../components/FormField";
 
 const ERROR = "#EE1045";
 const DESCRIPTION_MAX = 250;
@@ -147,7 +134,7 @@ const AddExperience = ({ route }) => {
   };
 
   const helper = (error, label = "Please pick one") => (
-    <HelperRow label={label} color={submitted && error ? ERROR : WHITE_48} />
+    <InfoLine flush label={label} color={submitted && error ? ERROR : undefined} />
   );
 
   return (
@@ -165,7 +152,7 @@ const AddExperience = ({ route }) => {
           <SectionTitle label="General" />
           <View style={styles.fields}>
             <View style={styles.fieldGroup}>
-              <FieldBox
+              <SelectField
                 label="Job Title"
                 value={title}
                 placeholder="Select a job title"
@@ -174,7 +161,7 @@ const AddExperience = ({ route }) => {
               {helper(errors.title)}
             </View>
             <View style={styles.fieldGroup}>
-              <FieldBox
+              <SelectField
                 label="Worked At"
                 value={company?.name}
                 placeholder="Select a company"
@@ -186,7 +173,7 @@ const AddExperience = ({ route }) => {
               {helper(errors.company)}
             </View>
             <View style={styles.fieldGroup}>
-              <FieldBox
+              <SelectField
                 label="Employment Type"
                 value={employmentType}
                 placeholder="Select a type"
@@ -203,7 +190,7 @@ const AddExperience = ({ route }) => {
         <View style={styles.section}>
           <SectionTitle label="Employment Timeline" />
           <View style={styles.fields}>
-            <FieldBox
+            <SelectField
               label="Currently working in this role"
               value={current ? "Yes" : "No"}
               trailing="switch"
@@ -211,7 +198,7 @@ const AddExperience = ({ route }) => {
               onSwitch={setCurrent}
             />
             {current && (
-              <FieldBox
+              <SelectField
                 label="Primary employer"
                 value={primary ? "Yes" : "No"}
                 trailing="switch"
@@ -233,12 +220,10 @@ const AddExperience = ({ route }) => {
               </View>
               <View style={styles.grow}>
                 {current ? (
-                  <FieldBox
+                  <SelectField
                     label="Ending date"
                     value="Present"
                     valueColor={WHITE_64}
-                    valueLetterSpacing={0}
-                    valueRowGap={4}
                     leading={<Icons family={MS} name="event" size={16} color={WHITE_64} />}
                     trailing="none"
                   />
@@ -348,7 +333,7 @@ const AddExperience = ({ route }) => {
                 style={styles.textareaInput}
               />
             </View>
-            <HelperRow label={`Maximum characters ${description.length}/${DESCRIPTION_MAX}`} />
+            <InfoLine flush label={`Maximum characters ${description.length}/${DESCRIPTION_MAX}`} />
           </View>
           {isEdit && (
             <TouchableOpacity activeOpacity={0.7} onPress={remove} disabled={saving} style={styles.removeRow}>

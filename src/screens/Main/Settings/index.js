@@ -5,7 +5,6 @@ import {
   Share,
   TouchableOpacity,
   Image,
-  TextInput,
 } from "react-native";
 import React, { useRef, useState } from "react";
 import ScreenWrapper, {
@@ -13,7 +12,9 @@ import ScreenWrapper, {
   ScreenFlatList,
   ScreenFooterSpacer,
 } from "../../../components/ScreenWrapper";
+import SearchInput from "../../../components/SearchInput";
 import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
+import { HeaderRow } from "../../../components/Header";
 import ExtrasCard from "./molecules/ExtrasCard";
 import SettingsRow from "./molecules/SettingsRow";
 import { SettingsIcon } from "./molecules/SettingsIcons";
@@ -223,46 +224,34 @@ const Settings = () => {
         // Figma header 152 (padding 52/12/8, gap 12): back 40 · "Settings"
         // SemiBold 20 −0.5% · Upgrade pill + search 40 · search bar 40
         <View style={styles.topHeader}>
-          <View style={styles.headerRow}>
-            <GlassBackButton onPress={() => navigation.goBack()} color={WHITE_64} />
-            <CustomText
-              label="Settings"
-              fontSize={20}
-              letterSpacing={-0.1}
-              fontFamily={fonts.semiBold}
-              color="#FFFFFF"
-              containerStyle={styles.grow}
-            />
-            <View style={styles.headerRight}>
-              <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate("Plans")} style={styles.upgrade}>
-                <GlassSurface borderRadius={100} />
-                <SettingsIcon name="diamond" size={16} color="#FFFFFF" />
-                <CustomText label="Upgrade" fontSize={14} fontFamily={fonts.medium} color="#FFFFFF" />
-              </TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.7} onPress={() => searchRef.current?.focus()} style={styles.headerCircle}>
-                <GlassSurface borderRadius={100} />
-                <SettingsIcon name="search" size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-          <View style={styles.searchBar}>
-            <GlassSurface borderRadius={100} />
-            <SettingsIcon name="search" size={20} color="#FFFFFF" opacity={0.64} />
-            <TextInput
-              ref={searchRef}
-              value={search}
-              onChangeText={onSearch}
-              placeholder="Search settings..."
-              placeholderTextColor={WHITE_48}
-              autoCorrect={false}
-              style={styles.searchInput}
-            />
-            {!!search && (
-              <TouchableOpacity hitSlop={8} onPress={() => onSearch("")}>
-                <Icons family="MaterialSymbolsRoundedFilled" name="cancel" size={20} color={WHITE_48} />
-              </TouchableOpacity>
-            )}
-          </View>
+          {/* the shared header row (components/Header): back · 16 · title */}
+          <HeaderRow
+            title="Settings"
+            backColor={WHITE_64}
+            right={
+              <View style={styles.headerRight}>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate("Plans")} style={styles.upgrade}>
+                  <GlassSurface borderRadius={100} />
+                  <SettingsIcon name="diamond" size={16} color="#FFFFFF" />
+                  <CustomText label="Upgrade" fontSize={14} fontFamily={fonts.medium} color="#FFFFFF" />
+                </TouchableOpacity>
+                <GlassBackButton
+                  iconSize={20}
+                  color="#FFFFFF"
+                  glyph={<SettingsIcon name="search" size={20} color="#FFFFFF" />}
+                  onPress={() => searchRef.current?.focus()}
+                  accessibilityLabel="Search settings"
+                />
+              </View>
+            }
+          />
+          {/* the one PSC search bar (Figma Search-bar component) */}
+          <SearchInput
+            ref={searchRef}
+            value={search}
+            onChangeText={onSearch}
+            placeholder="Search settings..."
+          />
         </View>
       )}
       paddingHorizontal={0.1}
@@ -463,7 +452,6 @@ export default Settings;
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   topHeader: { paddingTop: 8, paddingHorizontal: 12, paddingBottom: 8, gap: 12 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 16, height: 40 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 4 },
   upgrade: {
     // Figma pill 32 (padding 8 around a 16pt row); CustomText needs its
@@ -477,17 +465,6 @@ const styles = StyleSheet.create({
     gap: 4,
     overflow: "hidden",
   },
-  headerCircle: { width: 40, height: 40, borderRadius: 100, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  searchBar: {
-    height: 40,
-    borderRadius: 100,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    overflow: "hidden",
-  },
-  searchInput: { flex: 1, padding: 0, fontFamily: fonts.medium, fontSize: 16, color: "#FFFFFF" },
   // Figma: content starts 16 below the header; blocks 20 apart
   top: { paddingTop: 16, gap: 20, marginBottom: 20 },
   profile: { paddingVertical: 8, gap: 12, alignItems: "center" },

@@ -1,23 +1,18 @@
 import PscSpinner from "../../../components/PscSpinner";
 // import MultiSlider from "@ptomasroos/react-native-multi-slider";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
-  Dimensions,
-  Image,
   Linking,
-  PanResponder,
   Platform,
   StatusBar,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
-import { createThumbnail } from "react-native-create-thumbnail";
-import RNFS from "react-native-fs";
-import Reanimated from "react-native-reanimated";
+import Reanimated, { Easing as ReEasing, cancelAnimation, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle, Path } from "react-native-svg";
 import Icon from "react-native-vector-icons/Ionicons";
 import Video from "react-native-video";
@@ -32,6 +27,11 @@ import Blur from "../../../components/Blur";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Header from "../../../components/Header";
 import CustomButton from "../../../components/CustomButton";
+import CapturePreviewFooter, { CAPTURE_FOOTER_HEIGHT } from "../../../components/CapturePreviewFooter";
+import RecordGestureArea from "../../../components/RecordGestureArea";
+import RecordingAudioGuard from "../../../components/RecordingAudioGuard";
+import { TrimProgressBar, VideoTrimmer, useTrimPlayback } from "../../../components/VideoTrimEditor";
+import { useTabBarActions } from "../../../navigation/TabStack";
 import CustomText from "../../../components/CustomText";
 import Icons from "../../../components/Icons";
 import ImageFast from "../../../components/ImageFast";
@@ -49,49 +49,42 @@ const CAM_LOCK = "M11.9993 5.33335H11.3327V4.00002C11.3327 2.16002 9.83935 0.666
 const CAM_GRID_OFF = "M8.00047 3.99998V4.88998L10.0005 6.88998V3.99998H14.0005V7.99998H11.1105L13.1105 9.99998H14.0005V10.89L16.0005 12.89V9.99998H20.0005V14H17.1105L19.1105 16H20.0005V16.89L22.0005 18.89V3.99998C22.0005 2.89999 21.1005 1.99999 20.0005 1.99999H5.11047L7.11047 3.99998H8.00047ZM16.0005 3.99998H19.0005C19.5505 3.99998 20.0005 4.44999 20.0005 4.99998V7.99998H16.0005V3.99998ZM22.1605 21.88L2.12047 1.83999C1.73047 1.44999 1.10047 1.44999 0.710469 1.83999C0.320469 2.22999 0.320469 2.85999 0.710469 3.24999L2.00047 4.54999V20C2.00047 21.1 2.90047 22 4.00047 22H19.4505L20.7505 23.3C21.1405 23.69 21.7705 23.69 22.1605 23.3C22.5505 22.91 22.5505 22.27 22.1605 21.88ZM10.0005 12.55L11.4505 14H10.0005V12.55ZM4.00047 6.54998L5.45047 7.99998H4.00047V6.54998ZM8.00047 20H5.00047C4.45047 20 4.00047 19.55 4.00047 19V16H8.00047V20ZM8.00047 14H4.00047V9.99998H7.45047L8.00047 10.55V14ZM14.0005 20H10.0005V16H13.4505L14.0005 16.55V20ZM16.0005 20V18.55L17.4505 20H16.0005Z";
 
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TRIMMER_WIDTH = SCREEN_WIDTH - 32;
-const HANDLE_WIDTH = 10;
-const THUMB_COUNT = 10;
 
 const ReanimatedCamera = Reanimated.createAnimatedComponent(Camera);
-Reanimated.addWhitelistedNativeProps();
+// zoom is driven on the UI thread (pinch + the shutter's slide-up)
+Reanimated.addWhitelistedNativeProps({ zoom: true });
 
-// Animated Recording Border Component - Progress Indicator
-const AnimatedRecordingBorder = ({ size = 68, isRecording }) => {
-  const progressAnim = useRef(new Animated.Value(0)).current;
+// Recording ring (30 s): drawn on the UI thread (Reanimated + SVG). It ran
+// a JS-driven Animated.timing on strokeDashoffset for the whole recording
+// (and re-created its animated component on every render), which kept the
+// JS thread busy while recording — the shutter answered late or "stuck".
+const ReanimatedCircle = Reanimated.createAnimatedComponent(Circle);
+const RECORD_MS = 30000;
+
+const AnimatedRecordingBorder = memo(({ size = 68, isRecording }) => {
   const strokeWidth = 6;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
+  const p = useSharedValue(0);
 
   useEffect(() => {
+    cancelAnimation(p);
+    p.value = 0;
     if (isRecording) {
-      progressAnim.setValue(0);
-      Animated.timing(progressAnim, {
-        toValue: 1,
-        duration: 30000, // 30 seconds
-        useNativeDriver: false, // strokeDashoffset doesn't support native driver
-      }).start();
-    } else {
-      progressAnim.setValue(0);
+      p.value = withTiming(1, { duration: RECORD_MS, easing: ReEasing.linear });
     }
-  }, [isRecording, progressAnim]);
+  }, [isRecording, p]);
+
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - p.value),
+  }));
 
   if (!isRecording) return null;
 
-  const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
   return (
-    <View
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-      }}
-      pointerEvents="none"
-    >
+    <View style={styles.recordRing} pointerEvents="none">
       <Svg width={size} height={size}>
-        <AnimatedCircle
+        <ReanimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -99,10 +92,7 @@ const AnimatedRecordingBorder = ({ size = 68, isRecording }) => {
           strokeWidth={strokeWidth}
           fill="none"
           strokeDasharray={circumference}
-          strokeDashoffset={progressAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [circumference, 0],
-          })}
+          animatedProps={ringProps}
           strokeLinecap="round"
           rotation={-90}
           origin={`${size / 2}, ${size / 2}`}
@@ -110,9 +100,10 @@ const AnimatedRecordingBorder = ({ size = 68, isRecording }) => {
       </Svg>
     </View>
   );
-};
+});
+AnimatedRecordingBorder.displayName = "AnimatedRecordingBorder";
 
-const CameraScreen = ({ isCameraActive = true }) => {
+const CameraScreen = ({ isCameraActive = true, onClose }) => {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const isForeground = useIsForeground();
@@ -143,65 +134,17 @@ const CameraScreen = ({ isCameraActive = true }) => {
   const [uploadedMediaUri, setUploadedMediaUri] = useState(null);
   const [videoDuration, setVideoDuration] = useState(null);
   const recordingTimerRef = useRef(null);
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  // recording state the gesture callbacks can trust (state is a render late)
+  const recStateRef = useRef("idle"); // idle | recording | stopping
+  const recStartedAtRef = useRef(0);
+  // closed mid-recording: the file that still arrives is thrown away
+  const discardRecordingRef = useRef(false);
 
-  // Video trimmer states (PanResponder-based)
-  const [currentTime, setCurrentTime] = useState(0);
-  const [thumbnails, setThumbnails] = useState([]);
-  const [startTime, setStartTime] = useState(0);
-  const [endTime, setEndTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-
-  const leftHandle = useRef(new Animated.Value(0)).current;
-  const rightHandle = useRef(
-    new Animated.Value(TRIMMER_WIDTH - HANDLE_WIDTH),
-  ).current;
-  const scrubberX = useRef(new Animated.Value(0)).current;
-
-  const startTimeRef = useRef(0);
-  const endTimeRef = useRef(0);
-  const durationRef = useRef(0);
-  const leftHandleVal = useRef(0);
-  const rightHandleVal = useRef(TRIMMER_WIDTH - HANDLE_WIDTH);
-  const rightStartX = useRef(0);
-  const leftStartX = useRef(0);
-
-  const thumbnailsGenerated = useRef(false);
-
-  // Sync handle animated values to refs
-  useEffect(() => {
-    leftHandle.addListener(({ value }) => {
-      leftHandleVal.current = value;
-    });
-    rightHandle.addListener(({ value }) => {
-      rightHandleVal.current = value;
-    });
-    return () => {
-      leftHandle.removeAllListeners();
-      rightHandle.removeAllListeners();
-    };
-  }, []);
-
-  // Move scrubber as video plays
-  useEffect(() => {
-    if (durationRef.current === 0) return;
-    const leftPx = leftHandleVal.current + HANDLE_WIDTH;
-    const rightPx = rightHandleVal.current;
-    const selectedWidthPx = rightPx - leftPx;
-    const selectedDuration = endTimeRef.current - startTimeRef.current;
-    if (selectedDuration <= 0) return;
-    const progress = (currentTime - startTimeRef.current) / selectedDuration;
-    const clampedProgress = Math.min(Math.max(progress, 0), 1);
-    const newX = leftPx + clampedProgress * selectedWidthPx;
-    scrubberX.setValue(newX);
-  }, [currentTime]);
-
-  // Loop within trimmed range
-  useEffect(() => {
-    if (currentTime >= endTimeRef.current && endTimeRef.current > 0) {
-      videoRef.current?.seek(startTimeRef.current);
-    }
-  }, [currentTime]);
+  // preview: loop inside the kept part + the top bar (VideoTrimEditor)
+  const trim = useTrimPlayback(videoRef);
+  const trimRangeRef = useRef({ start: 0, end: 0 });
+  const [clipDuration, setClipDuration] = useState(0);
+  const [isScrubbing, setIsScrubbing] = useState(false);
 
   const device = useCameraDevice(cameraPosition);
   const isActive =
@@ -210,6 +153,34 @@ const CameraScreen = ({ isCameraActive = true }) => {
     !capturedPhoto &&
     !recordedVideo &&
     isCameraActive;
+
+  // Hands-free (Figma Take-a-Video lock 3899:1741 / active 3899:1786) and
+  // zoom: pinch anywhere, or slide up while holding the shutter
+  const [locked, setLocked] = useState(false);
+  const lockedRef = useRef(false);
+  const setHandsFree = (on) => {
+    lockedRef.current = on;
+    setLocked(on);
+  };
+  const minZoom = device?.minZoom ?? 1;
+  const neutralZoom = device?.neutralZoom ?? 1;
+  const maxZoom = Math.min(device?.maxZoom ?? 1, 10);
+  const zoom = useSharedValue(neutralZoom);
+  const pinchStart = useSharedValue(neutralZoom);
+  useEffect(() => {
+    zoom.value = neutralZoom;
+  }, [neutralZoom, zoom]);
+  const cameraZoomProps = useAnimatedProps(
+    () => ({ zoom: Math.max(minZoom, Math.min(maxZoom, zoom.value)) }),
+    [minZoom, maxZoom],
+  );
+  const pinch = Gesture.Pinch()
+    .onStart(() => {
+      pinchStart.value = zoom.value;
+    })
+    .onUpdate((e) => {
+      zoom.value = Math.max(minZoom, Math.min(maxZoom, pinchStart.value * e.scale));
+    });
 
   // Request camera permission
   const requestPermission = useCallback(async () => {
@@ -254,7 +225,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
 
   // Capture photo
   const handleCapture = async () => {
-    if (!cameraRef.current || isCapturing || isRecording) return;
+    if (!cameraRef.current || isCapturing || recStateRef.current !== "idle") return;
 
     try {
       setIsCapturing(true);
@@ -277,73 +248,94 @@ const CameraScreen = ({ isCameraActive = true }) => {
   };
 
   // Start video recording
-  const startRecording = async () => {
-    if (!cameraRef.current || isRecording) return;
+  const finishRecordingUi = () => {
+    recStateRef.current = "idle";
+    setIsRecording(false);
+    setHandsFree(false);
+    zoom.value = withTiming(neutralZoom, { duration: 200 });
+    if (recordingTimerRef.current) {
+      clearTimeout(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+  };
+
+  const startRecording = () => {
+    if (!cameraRef.current || recStateRef.current !== "idle") return;
+    recStateRef.current = "recording";
+    discardRecordingRef.current = false;
+    recStartedAtRef.current = Date.now();
+    setIsRecording(true);
+
+    // auto-stop at 30 s (through the ref: the closure's state is stale)
+    recordingTimerRef.current = setTimeout(() => {
+      stopRecordingRef.current?.();
+    }, RECORD_MS);
 
     try {
-      setIsRecording(true);
-
-      // Set 30-second timer to auto-stop recording
-      recordingTimerRef.current = setTimeout(() => {
-        stopRecording();
-      }, 30000); // 30 seconds
-
-      await cameraRef.current.startRecording({
+      cameraRef.current.startRecording({
         flash: flash,
         onRecordingFinished: (video) => {
-          console.log("Video recorded:", video);
+          if (discardRecordingRef.current) {
+            discardRecordingRef.current = false;
+            finishRecordingUi();
+            return;
+          }
           const videoPath = video.path.startsWith("file://")
             ? video.path
             : `file://${video.path}`;
           setRecordedVideo(videoPath.replace("file://file://", "file://"));
           const duration = video?.duration || 30;
           setVideoDuration(duration.toFixed(2));
-          // setMaxDuration(duration);
-          setIsRecording(false);
-          progressAnim.setValue(0);
-
-          // Clear timer
-          if (recordingTimerRef.current) {
-            clearTimeout(recordingTimerRef.current);
-            recordingTimerRef.current = null;
-          }
+          finishRecordingUi();
         },
         onRecordingError: (error) => {
           console.error("Recording error:", error);
           ToastMessage("Failed to record video", "error");
-          setIsRecording(false);
-
-          // Clear timer
-          if (recordingTimerRef.current) {
-            clearTimeout(recordingTimerRef.current);
-            recordingTimerRef.current = null;
-          }
+          finishRecordingUi();
         },
       });
     } catch (error) {
       console.error("Error starting recording:", error);
       ToastMessage("Failed to start recording", "error");
-      setIsRecording(false);
-
-      // Clear timer
-      if (recordingTimerRef.current) {
-        clearTimeout(recordingTimerRef.current);
-        recordingTimerRef.current = null;
-      }
+      finishRecordingUi();
     }
   };
 
-  // Stop video recording
-  const stopRecording = async () => {
-    if (!cameraRef.current || !isRecording) return;
+  // Stop video recording. A very short hold used to call stop before the
+  // camera had really started: it threw ("no recording in progress"), the
+  // UI went back to idle and the recording kept running underneath — the
+  // "stuck" shutter. The stop now waits for a minimum length and retries.
+  const stopRecording = () => {
+    if (!cameraRef.current || recStateRef.current !== "recording") return;
+    recStateRef.current = "stopping";
+    const wait = Math.max(0, 600 - (Date.now() - recStartedAtRef.current));
+    const attempt = async (left) => {
+      try {
+        await cameraRef.current?.stopRecording();
+      } catch (error) {
+        if (left > 0) setTimeout(() => attempt(left - 1), 300);
+        else {
+          console.error("Error stopping recording:", error);
+          finishRecordingUi();
+        }
+      }
+    };
+    setTimeout(() => attempt(3), wait);
+  };
+  const stopRecordingRef = useRef(null);
+  stopRecordingRef.current = stopRecording;
 
-    try {
-      await cameraRef.current.stopRecording();
-    } catch (error) {
-      console.error("Error stopping recording:", error);
-      ToastMessage("Failed to stop recording", "error");
-      setIsRecording(false);
+  // lock button: start a hands-free recording, lock the running one, or
+  // stop a hands-free one
+  const onLockPress = () => {
+    if (recStateRef.current === "stopping") return;
+    if (recStateRef.current === "recording") {
+      if (lockedRef.current) stopRecording();
+      else setHandsFree(true);
+      return;
     }
+    setHandsFree(true);
+    startRecording();
   };
 
   // Toggle camera position
@@ -371,25 +363,33 @@ const CameraScreen = ({ isCameraActive = true }) => {
     setRecordedVideo(null);
     setUploadedMediaUri(null);
     setVideoDuration(null);
-    setThumbnails([]);
-    setStartTime(0);
-    setEndTime(0);
-    setDuration(0);
-    setCurrentTime(0);
-    startTimeRef.current = 0;
-    endTimeRef.current = 0;
-    durationRef.current = 0;
-    leftHandleVal.current = 0;
-    rightHandleVal.current = TRIMMER_WIDTH - HANDLE_WIDTH;
-    leftHandle.setValue(0);
-    rightHandle.setValue(TRIMMER_WIDTH - HANDLE_WIDTH);
-    scrubberX.setValue(0);
-    progressAnim.setValue(0);
-    thumbnailsGenerated.current = false;
+    setClipDuration(0);
+    setIsScrubbing(false);
+    trimRangeRef.current = { start: 0, end: 0 };
+    trim.onLoad(0);
   };
 
   // Close camera screen
+  // The pager's camera page (onClose) slides back to the Feed and stays
+  // mounted, so its preview is cleared here; the pushed screen (Feed header,
+  // Story button) goes back to where it came from. Both used to reset the
+  // navigator to a new TabStack: every tab page was rebuilt, the Feed
+  // reloaded behind its skeleton and lost its scroll, and a screen pushed
+  // meanwhile could show instead of the Feed (client recording, Dec 11).
   const handleClose = () => {
+    if (onClose) {
+      if (recStateRef.current !== "idle") {
+        discardRecordingRef.current = true;
+        stopRecordingRef.current?.();
+      }
+      if (capturedPhoto || recordedVideo) handleRetake();
+      onClose();
+      return;
+    }
+    if (navigation.canGoBack?.()) {
+      navigation.goBack();
+      return;
+    }
     navigation.reset({
       index: 0,
       routes: [{ name: "TabStack", params: { screen: "Home" } }],
@@ -400,6 +400,24 @@ const CameraScreen = ({ isCameraActive = true }) => {
   useEffect(() => {
     requestPermission();
   }, [requestPermission]);
+
+  // The camera is the first page of the tab pager (and a pushed screen from
+  // the Feed header). While recording, or on the preview (trimmer), a
+  // horizontal drag must stay with the camera: dragging the trimmer's right
+  // handle (or sliding onto the lock) swiped the pager to the Feed.
+  const { setPagerScrollEnabled } = useTabBarActions() || {};
+  const holdsScreen = isRecording || !!recordedVideo || !!capturedPhoto;
+  const lockScreenGestures = useCallback(
+    (lock) => {
+      if (onClose) setPagerScrollEnabled?.(!lock);
+      else navigation.setOptions?.({ gestureEnabled: !lock });
+    },
+    [setPagerScrollEnabled, navigation, onClose],
+  );
+  useEffect(() => {
+    lockScreenGestures(holdsScreen);
+  }, [holdsScreen, lockScreenGestures]);
+  useEffect(() => () => setPagerScrollEnabled?.(true), [setPagerScrollEnabled]);
 
   // Upload captured image or video to server and create story
   const handleStoryUpload = useCallback(
@@ -467,7 +485,8 @@ const CameraScreen = ({ isCameraActive = true }) => {
     if (capturedPhoto) {
       handleStoryUpload({ uri: capturedPhoto, type: "image" });
     } else if (recordedVideo) {
-      const trimmedDuration = endTime - startTime;
+      const { start, end } = trimRangeRef.current;
+      const trimmedDuration = Math.max(0, end - start);
       handleStoryUpload({
         uri: recordedVideo,
         type: "video",
@@ -476,148 +495,41 @@ const CameraScreen = ({ isCameraActive = true }) => {
     }
   };
 
-  // ─── Trimmer helpers ────────────────────────────────────────────────────────
-  const positionToTime = (pos) =>
-    (pos / TRIMMER_WIDTH) * (durationRef.current || 1);
-
-  const moveToStablePath = async (uri) => {
-    const fileName = `video_${Date.now()}.mp4`;
-    const dest = `${RNFS.CachesDirectoryPath}/${fileName}`;
-
-    await RNFS.copyFile(uri, dest);
-
-    return `file://${dest}`;
-  };
-
-  const generateThumbnails = async (dur, uri) => {
-    try {
-      let thumbs = [];
-
-      // 🔥 FIX: move file to stable location first
-      const safeUri = await moveToStablePath(uri);
-
-      for (let i = 0; i < THUMB_COUNT; i++) {
-        const time = (dur / THUMB_COUNT) * i;
-
-        try {
-          const res = await createThumbnail({
-            url: safeUri,
-            timeStamp: Math.floor(time * 1000),
-          });
-
-          if (res?.path) thumbs.push(res.path);
-        } catch (err) {
-          console.log("single thumb error:", err);
-        }
-      }
-
-      setThumbnails(thumbs);
-    } catch (e) {
-      console.log("generator crash:", e);
-    }
-  };
-
-  const leftPan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onShouldBlockNativeResponder: () => true,
-      onPanResponderGrant: () => {
-        leftHandle.stopAnimation((value) => {
-          leftStartX.current = value;
-        });
-      },
-      onPanResponderMove: (_, gesture) => {
-        let newX = leftStartX.current + gesture.dx;
-        if (newX < 0) newX = 0;
-        if (newX > rightHandleVal.current - 50)
-          newX = rightHandleVal.current - 50;
-        leftHandle.setValue(newX);
-        leftHandleVal.current = newX;
-        const t = positionToTime(newX);
-        startTimeRef.current = t;
-        setStartTime(t);
-        videoRef.current?.seek(t);
-      },
-    }),
-  ).current;
-
-  const rightPan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onShouldBlockNativeResponder: () => true,
-      onPanResponderGrant: () => {
-        rightHandle.stopAnimation((value) => {
-          rightStartX.current = value;
-        });
-      },
-      onPanResponderMove: (_, gesture) => {
-        let newX = rightStartX.current + gesture.dx;
-        if (newX > TRIMMER_WIDTH - HANDLE_WIDTH)
-          newX = TRIMMER_WIDTH - HANDLE_WIDTH;
-        if (newX < leftHandleVal.current + 50)
-          newX = leftHandleVal.current + 50;
-        rightHandle.setValue(newX);
-        rightHandleVal.current = newX;
-        const t = positionToTime(newX + HANDLE_WIDTH);
-        endTimeRef.current = t;
-        setEndTime(t);
-      },
-    }),
-  ).current;
-
   // Handle camera error
   const onError = useCallback((error) => {
     console.log("camera error==>", error);
   }, []);
 
-  // Handle video progress
-  const onProgress = (data) => {
-    setCurrentTime(data.currentTime);
-    // Progress bar update
-    const start = startTimeRef.current;
-    const end = endTimeRef.current;
-    const range = Math.max(end - start, 0.1);
-    const normalized = Math.min(
-      Math.max((data.currentTime - start) / range, 0),
-      1,
-    );
-    progressAnim.setValue(normalized);
-  };
-
   // Handle video load
   const onLoad = (data) => {
-    const dur = data.duration;
+    const dur = data?.duration || 0;
     if (!videoDuration) setVideoDuration(dur.toFixed(2));
-    durationRef.current = dur;
-    setDuration(dur);
-    endTimeRef.current = dur;
-    setEndTime(dur);
-    startTimeRef.current = 0;
-    setStartTime(0);
-    rightHandle.setValue(TRIMMER_WIDTH - HANDLE_WIDTH);
-    rightHandleVal.current = TRIMMER_WIDTH - HANDLE_WIDTH;
-    leftHandle.setValue(0);
-    leftHandleVal.current = 0;
-    scrubberX.setValue(0);
-    progressAnim.setValue(0);
-    if (!thumbnailsGenerated.current && recordedVideo) {
-      thumbnailsGenerated.current = true;
-      generateThumbnails(dur, recordedVideo);
-    }
+    trimRangeRef.current = { start: 0, end: dur };
+    trim.onLoad(dur);
+    setClipDuration(dur);
   };
 
-  // Format time display
-  const formatTime = (secs) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    if (m > 0) return `${m}:${s.toFixed(1).padStart(4, "0")}`;
-    return `${secs.toFixed(1)}s`;
-  };
-
-  const thumbWidth = TRIMMER_WIDTH / THUMB_COUNT;
+  // trimmer: pause while a handle is held, show the frame under it, then
+  // loop the kept part
+  const onTrimStart = useCallback(() => {
+    trim.stop();
+    setIsScrubbing(true);
+  }, [trim]);
+  // scrub seeks may land on the nearest keyframe (0.1 s): exact seeks made
+  // the player decode frame by frame on every move; the release seek is exact
+  const onTrimScrub = useCallback((t) => videoRef.current?.seek(t, 0.1), []);
+  const onTrimChange = useCallback(
+    (start, end) => {
+      trimRangeRef.current = { start, end };
+      trim.setRange(start, end);
+      setIsScrubbing(false);
+      // after the player has left the scrub seeks (a seek sent while the
+      // last scrub seek was still running was dropped: the clip carried on
+      // from the end frame instead of the start of the kept part)
+      setTimeout(() => videoRef.current?.seek(start), 120);
+    },
+    [trim],
+  );
 
   if (!isPermissionChecked) {
     return (
@@ -682,6 +594,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
+        <RecordingAudioGuard />
         <Video
           ref={videoRef}
           source={{ uri: uploadedMediaUri || recordedVideo }}
@@ -689,166 +602,38 @@ const CameraScreen = ({ isCameraActive = true }) => {
           resizeMode="cover"
           repeat={true}
           controls={false}
-          onProgress={onProgress}
+          onProgress={trim.onProgress}
           onLoad={onLoad}
-          paused={false}
-          progressUpdateInterval={16}
+          paused={isScrubbing}
+          progressUpdateInterval={50}
         />
 
         <LinearGradient
-          colors={["rgba(40, 202, 116, 0)", "rgba(18, 255, 170, 1)"]}
+          colors={["rgba(18, 18, 18, 0)", "rgba(18, 18, 18, 1)"]}
           style={styles.bottomGradientSuccess}
           pointerEvents="none"
         />
 
         {/* Progress bar at the top */}
-        <View style={[styles.progressBarContainer, { top: insets.top }]}>
-          <View style={styles.progressBarBackground}>
-            <Animated.View
-              style={[
-                styles.progressBarForeground,
-                {
-                  width: progressAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ["0%", "100%"],
-                  }),
-                },
-              ]}
-            />
-          </View>
-        </View>
+        <TrimProgressBar progress={trim.progress} top={insets.top} />
 
         {/* Video Timeline Trimmer */}
-        <View style={styles.trimmerContainer}>
-          {/* TRIMMER TRACK */}
-          <View style={styles.trimmerWrapper}>
-            <View style={styles.trimmerTrack}>
-              {/* CLIP EVERYTHING EXCEPT HANDLES AND BORDER */}
-              <View style={styles.thumbnailsContainer}>
-                {/* THUMBNAIL STRIP */}
-                {thumbnails.map((item, i) => (
-                  <View key={i} style={[styles.thumb, { width: thumbWidth }]}>
-                    <Image
-                      source={{ uri: item }}
-                      style={{ width: thumbWidth, height: 60 }}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ))}
+        <VideoTrimmer
+          uri={recordedVideo}
+          duration={clipDuration}
+          bottom={insets.bottom + CAPTURE_FOOTER_HEIGHT + 16}
+          onScrubStart={onTrimStart}
+          onScrub={onTrimScrub}
+          onChange={onTrimChange}
+        />
 
-                {/* LEFT DIM OVERLAY */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[styles.dimOverlay, { left: 0, width: leftHandle }]}
-                />
-
-                {/* RIGHT DIM OVERLAY */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dimOverlay,
-                    {
-                      left: Animated.add(
-                        rightHandle,
-                        new Animated.Value(HANDLE_WIDTH),
-                      ),
-                      right: 0,
-                      width: undefined,
-                    },
-                  ]}
-                />
-
-                <Video
-                  source={{ uri: recordedVideo }}
-                  style={styles.timelineVideo}
-                  resizeMode="cover"
-                  paused={true}
-                />
-              </View>
-
-              {/* WHITE BORDER around selected area */}
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.selectedBorder,
-                  {
-                    left: leftHandle,
-                    width: Animated.subtract(
-                      Animated.add(
-                        rightHandle,
-                        new Animated.Value(HANDLE_WIDTH),
-                      ),
-                      leftHandle,
-                    ),
-                  },
-                ]}
-              />
-
-              {/* LEFT HANDLE */}
-              <Animated.View
-                style={[styles.handle, styles.handleLeft, { left: leftHandle }]}
-                {...leftPan.panHandlers}
-              >
-                <View style={[styles.handleBar, { marginRight: 1.5 }]} />
-              </Animated.View>
-
-              {/* RIGHT HANDLE */}
-              <Animated.View
-                style={[
-                  styles.handle,
-                  styles.handleRight,
-                  { left: rightHandle },
-                ]}
-                {...rightPan.panHandlers}
-              >
-                <View style={[styles.handleBar, { marginLeft: 1.5 }]} />
-              </Animated.View>
-            </View>
-          </View>
-
-          <View style={styles.timeRow}>
-            <CustomText
-              label={formatTime(startTime)}
-              color={COLORS.white}
-              fontSize={12}
-              fontFamily={fonts.medium}
-            />
-            <CustomText
-              label={formatTime(endTime - startTime)}
-              color={COLORS.white}
-              fontSize={12}
-              fontFamily={fonts.medium}
-            />
-            <CustomText
-              label={formatTime(endTime)}
-              color={COLORS.white}
-              fontSize={12}
-              fontFamily={fonts.medium}
-            />
-          </View>
-        </View>
-
-        <View style={[styles.previewControls, { bottom: insets.bottom }]}>
-          <TouchableOpacity style={styles.previewButton} onPress={handleRetake}>
-            <View style={styles.previewButtonInner}>
-              <ImageFast
-                source={Images.retake}
-                style={{ height: 24, width: 24, zIndex: 99 }}
-              />
-              <Blur borderRadius={24} />
-            </View>
-          </TouchableOpacity>
-          <CustomButton
-            title={"Continue"}
-            backgroundColor={"white"}
-            color={COLORS.black}
-            isBoarder
-            secondBorderColor={COLORS.white}
-            onPress={handleDone}
-            width="85%"
-            marginLeft={8}
-          />
-        </View>
+        {/* PSC footer: more options (Retake / Delete) · Continue */}
+        <CapturePreviewFooter
+          bottom={insets.bottom}
+          onContinue={handleDone}
+          onRetake={handleRetake}
+          onDelete={handleClose}
+        />
 
         {isUploadingStory && (
           <View style={styles.uploadOverlay}>
@@ -878,32 +663,18 @@ const CameraScreen = ({ isCameraActive = true }) => {
         />
 
         <LinearGradient
-          colors={["rgba(40, 202, 116, 0)", "rgba(18, 255, 170, 1)"]}
+          colors={["rgba(18, 18, 18, 0)", "rgba(18, 18, 18, 1)"]}
           style={styles.bottomGradientSuccess}
           pointerEvents="none"
         />
 
-        <View style={[styles.previewControls, { bottom: insets.bottom }]}>
-          <TouchableOpacity style={styles.previewButton} onPress={handleRetake}>
-            <View style={styles.previewButtonInner}>
-              <ImageFast
-                source={Images.retake}
-                style={{ height: 24, width: 24, zIndex: 99 }}
-              />
-              <Blur borderRadius={24} />
-            </View>
-          </TouchableOpacity>
-          <CustomButton
-            title={"Continue"}
-            backgroundColor={"white"}
-            color={COLORS.black}
-            isBoarder
-            secondBorderColor={COLORS.white}
-            onPress={handleDone}
-            width="85%"
-            marginLeft={8}
-          />
-        </View>
+        {/* PSC footer: more options (Retake / Delete) · Continue */}
+        <CapturePreviewFooter
+          bottom={insets.bottom}
+          onContinue={handleDone}
+          onRetake={handleRetake}
+          onDelete={handleClose}
+        />
 
         {isUploadingStory && (
           <View style={styles.uploadOverlay}>
@@ -926,7 +697,10 @@ const CameraScreen = ({ isCameraActive = true }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      {/* the microphone stays in the recording (see RecordingAudioGuard) */}
+      <RecordingAudioGuard active={isActive || isRecording} />
 
+      <GestureDetector gesture={pinch}>
       <ReanimatedCamera
         ref={cameraRef}
         style={StyleSheet.absoluteFill}
@@ -935,11 +709,12 @@ const CameraScreen = ({ isCameraActive = true }) => {
         photo={true}
         video={true}
         audio={true}
-        enableZoomGesture
+        animatedProps={cameraZoomProps}
         orientation="portrait"
         onError={onError}
         lowLightBoost={device.supportsLowLightBoost}
       />
+      </GestureDetector>
 
       {/* Flash overlay when front camera & flash not off */}
       {cameraPosition === "front" && flash !== "off" && (
@@ -1026,27 +801,42 @@ const CameraScreen = ({ isCameraActive = true }) => {
           />
           <View style={styles.row}>
             {/* Figma 3899:1741: 32 glass, lock 16 white */}
+            {/* idle: glass + white lock; hands-free: white + #121212 lock
+                (Figma 3899:1786). Tap = record hands-free / stop it */}
             <GlassBackButton
               size={32}
               iconSize={16}
               fullOpacity
-              onPress={handleCapture}
-              disabled={isCapturing || isRecording}
-              accessibilityLabel="Lock recording"
-              glyph={<Svg width={16} height={16} viewBox="0 0 16 16"><Path d={CAM_LOCK} fill="#FFFFFF" /></Svg>}
+              fill={locked ? COLORS.white : undefined}
+              onPress={onLockPress}
+              disabled={isCapturing}
+              accessibilityLabel={locked ? "Stop hands-free recording" : "Hands-free recording"}
+              glyph={<Svg width={16} height={16} viewBox="0 0 16 16"><Path d={CAM_LOCK} fill={locked ? "#121212" : "#FFFFFF"} /></Svg>}
             />
             <View style={{ position: "relative" }}>
               <AnimatedRecordingBorder size={64} isRecording={isRecording} />
-              <TouchableOpacity
+              {/* tap = photo · hold = record · slide up = zoom · slide
+                  left onto the lock = hands-free */}
+              <RecordGestureArea
                 style={[
                   styles.captureButton,
                   (isCapturing || isRecording) && styles.capturingButton,
                   isRecording && { borderWidth: 0 },
                 ]}
-                onPress={handleCapture}
-                onLongPress={startRecording}
-                onPressOut={stopRecording}
                 disabled={isCapturing}
+                startDelay={250}
+                onTap={() => {
+                  if (recStateRef.current !== "idle") {
+                    if (lockedRef.current) stopRecording();
+                  } else handleCapture();
+                }}
+                onStart={startRecording}
+                onStop={stopRecording}
+                onZoom={(f) => {
+                  zoom.value = neutralZoom + f * (maxZoom - neutralZoom);
+                }}
+                onLock={() => setHandsFree(true)}
+                isLocked={() => lockedRef.current}
               >
                 {isCapturing ? (
                   <PscSpinner size="small" color={COLORS.white} />
@@ -1058,7 +848,7 @@ const CameraScreen = ({ isCameraActive = true }) => {
                     ]}
                   />
                 )}
-              </TouchableOpacity>
+              </RecordGestureArea>
             </View>
             {/* Figma row 144: lock 32 · 8 · shutter 64 · 8 · hidden 32 */}
             <View style={{ width: 32 }} />
@@ -1099,7 +889,9 @@ const CameraScreen = ({ isCameraActive = true }) => {
   );
 };
 
-export default CameraScreen;
+// memo: page 0 of the tab pager — it re-rendered (1,400 lines of hooks and
+// views) on every pager state change, e.g. each bottom-bar tap
+export default memo(CameraScreen);
 
 const styles = StyleSheet.create({
   container: {
@@ -1320,108 +1112,9 @@ const styles = StyleSheet.create({
     right: 0,
     height: 200,
   },
-  // Video Timeline Trimmer Styles
-  trimmerContainer: {
-    position: "absolute",
-    bottom: 120,
-    left: 0,
-    right: 0,
-    zIndex: 15,
-  },
-  timeRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  trimmerWrapper: {
-    paddingHorizontal: 16,
-  },
-  trimmerTrack: {
-    height: 44,
-    position: "relative",
-  },
-  thumbnailsContainer: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: "#333",
-    flexDirection: "row",
-  },
-  thumb: {
-    height: 60,
-    overflow: "hidden",
-    backgroundColor: "#222",
-  },
-  dimOverlay: {
+  recordRing: {
     position: "absolute",
     top: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    zIndex: 2,
-  },
-  selectedBorder: {
-    position: "absolute",
-    top: -4,
-    bottom: -4,
-    borderWidth: 3,
-    borderColor: "#fff",
-    borderRadius: 8,
-    zIndex: 3,
-  },
-  scrubber: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 4,
-    backgroundColor: "#fff",
-    zIndex: 9,
-    borderRadius: 1,
-  },
-  handle: {
-    position: "absolute",
-    top: -2,
-    bottom: -2,
-    width: HANDLE_WIDTH,
-    backgroundColor: "#fff",
-    zIndex: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  handleLeft: {
-    borderTopLeftRadius: 8,
-    borderBottomLeftRadius: 8,
-  },
-  handleRight: {
-    borderTopRightRadius: 8,
-    borderBottomRightRadius: 8,
-  },
-  handleBar: {
-    width: 2,
-    height: 16,
-    backgroundColor: COLORS.black,
-    borderRadius: 2,
-  },
-  timelineVideo: {
-    height: 60,
-    width: "100%",
-  },
-  progressBarContainer: {
-    position: "absolute",
     left: 0,
-    right: 0,
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    zIndex: 20,
-  },
-  progressBarBackground: {
-    height: 4,
-    borderRadius: 99,
-    backgroundColor: "rgba(255, 255, 255, 0.3)",
-    overflow: "hidden",
-  },
-  progressBarForeground: {
-    height: "100%",
-    backgroundColor: COLORS.white,
   },
 });

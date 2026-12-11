@@ -10,6 +10,50 @@ import { COLORS } from "../utils/COLORS";
 import { useTheme } from "../contexts/ThemeContext";
 import GlassBackButton from "./GlassBackButton";
 
+/**
+ * Figma Header title (31 of 37 header frames): Poppins SemiBold 20, −0.5%,
+ * one line, 16 after the back button.
+ */
+export const HeaderTitle = ({ label, color, fontFamily, textTransform, textAlign }) => {
+  const { colors } = useTheme();
+  return (
+    <CustomText
+      label={label}
+      color={color || colors.text}
+      fontFamily={fontFamily || fonts.semiBold}
+      textTransform={textTransform || "capitalize"}
+      textAlign={textAlign}
+      fontSize={20}
+      letterSpacing={-0.1}
+      numberOfLines={1}
+      containerStyle={styles.titleBox}
+    />
+  );
+};
+
+/**
+ * The header row without the outer padding (for headers that carry their
+ * own container, blur or extra rows): back 40 · 16 · title · right.
+ */
+export const HeaderRow = ({ title, onBack, right, backFill, backColor, titleColor, titleAccessory }) => {
+  const navigation = useNavigation();
+  return (
+    <View style={styles.headerRow}>
+      <View style={styles.left}>
+        <GlassBackButton
+          onPress={onBack || (() => navigation.goBack())}
+          fill={backFill}
+          color={backColor}
+          style={styles.backIcon}
+        />
+        <HeaderTitle label={title} color={titleColor} />
+        {titleAccessory ? <View style={styles.accessory}>{titleAccessory}</View> : null}
+      </View>
+      {right || null}
+    </View>
+  );
+};
+
 const Header = ({
   title,
   hideBackArrow,
@@ -32,6 +76,9 @@ const Header = ({
   paddingTop,
   search,
   textTransform,
+  // space between the back button and the title (Figma: 16 on most
+  // headers, 12 on e.g. Chat › Add-Label)
+  titleGap,
 }) => {
   const navigation = useNavigation();
   const { colors } = useTheme();
@@ -63,11 +110,12 @@ const Header = ({
           backgroundColor,
           marginTop,
           marginBottom,
-          paddingTop: paddingTop || 10,
+          // Figma Header: 52 / 12 / 8 / 12 (status bar 44 + 8)
+          paddingTop: paddingTop || 8,
         },
       ]}
     >
-      <View style={styles.row}>
+      <View style={styles.left}>
         {hideBackArrow ? null : (
           <GlassBackButton
             onPress={onBackPress ? onBackPress : handleGoBack}
@@ -75,6 +123,7 @@ const Header = ({
             color={textColor}
             style={[
               styles.backIcon,
+              titleGap != null ? { marginRight: titleGap } : null,
               borderWidth ? { borderWidth, borderColor: borderColor || colors.surfaceAlt } : null,
             ]}
           />
@@ -90,15 +139,7 @@ const Header = ({
             }}
           />
         )}
-        <CustomText
-          label={title}
-          color={textColor ? textColor : colors.text}
-          fontFamily={fontFamily || fonts.semiBold}
-          textTransform={textTransform || "capitalize"}
-          textAlign={textAlign}
-          fontSize={20}
-          lineHeight={20 * 1.4}
-        />
+        <HeaderTitle label={title} color={textColor} fontFamily={fontFamily} textTransform={textTransform} textAlign={textAlign} />
       </View>
       <View style={styles.row}>
         {onHelpPress ? (
@@ -111,9 +152,7 @@ const Header = ({
               label="Help"
               fontFamily={fonts.medium}
               fontSize={16}
-              lineHeight={16 * 1.4}
               marginRight={6}
-              marginTop={-3}
             />
             <Icons
               name="help-circle"
@@ -132,7 +171,6 @@ const Header = ({
               label="My Cart"
               fontWeight={500}
               color={COLORS.black}
-              lineHeight={14 * 1.4}
               fontFamily={fonts.semiBold}
             />
             <Image
@@ -153,7 +191,6 @@ const Header = ({
               color={COLORS.white}
               fontFamily={fonts.medium}
               fontSize={14}
-              lineHeight={14 * 1.4}
             />
           </TouchableOpacity>
         ) : null}
@@ -166,13 +203,17 @@ const Header = ({
 export default Header;
 
 const styles = StyleSheet.create({
+  // flexGrow: fills the width when the parent is a row (CareerHeader, modal
+  // rows); without it the row shrank to 0 and `right` slid over the back button
+  headerRow: { height: 40, flexDirection: "row", alignItems: "center", gap: 12, flexGrow: 1, flexShrink: 1 },
   mainContainer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     width: "100%",
     paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: 8,
+    gap: 12,
   },
   backIcon: {
     marginRight: 16,
@@ -181,6 +222,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  left: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+  titleBox: { flexShrink: 1 },
+  accessory: { marginLeft: 8 },
   icon: {
     width: 24,
     height: 24,

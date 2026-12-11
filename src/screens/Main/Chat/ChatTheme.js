@@ -9,10 +9,11 @@ import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { updateConversationSettings } from "../../../services/ChatService";
-import { InfoLine } from "../TvShow/molecules/ShowForm";
+
 import { ToastMessage } from "../../../utils/ToastMessage";
 
 import useScrollEdgeBlur from "../../../hooks/useScrollEdgeBlur";
+import { InfoLine } from "../../../components/FormField";
 /**
  * Figma Chat page "Theme" (2212:6208): header pad 72/16/12/16 (#121212 @64%
  * + blur) — 20 chevron · "Theme" Medium 18 −0.5 centred. Content pad 14/12,

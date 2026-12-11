@@ -22,6 +22,7 @@ import { titleCase } from "../../../utils/career";
 import HeaderProgressiveBlur from "../../../components/HeaderProgressiveBlur";
 import GlassBackButton from "../../../components/GlassBackButton";
 import Icons from "../../../components/Icons";
+import FigmaIcon, { hasFigmaIcon } from "../../../components/FigmaIcon";
 import MediaBottomBlur from "../../../components/MediaBottomBlur";
 import ProgressiveBlur from "../../../components/ProgressiveBlur";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -57,6 +58,15 @@ import ConfirmSheet from "./molecules/ConfirmSheet";
 const GOLD = "#A19375";
 const NOTE = "#828186";
 const RED = "#EE1045";
+// Figma draws these with Google's Material Icons Round; Material Symbols
+// (the app font) has different shapes (client, Dec 10: "icons not matching")
+// — the exact vectors live in FigmaIcon, the font is the fallback
+const SettingIcon = ({ name, size = 24, color }) =>
+  hasFigmaIcon(name) ? (
+    <FigmaIcon name={name} size={size} color={color} />
+  ) : (
+    <Icons family="MaterialSymbolsRoundedFilled" name={name} size={size} color={color} />
+  );
 const BANNER = 375;
 // Figma Banner: bottom-left / bottom-right radius 24
 const BANNER_RADIUS = 24;
@@ -132,8 +142,7 @@ const Row = ({
   const content = (
     <View style={[styles.row, dim && { opacity: 0.48 }]}>
       <View style={styles.rowLeft}>
-        <Icons
-          family="MaterialSymbolsRoundedFilled"
+        <SettingIcon
           name={icon}
           size={iconSize}
           color={iconColor}
@@ -187,8 +196,7 @@ const Row = ({
           />
         </View>
       ) : (
-        <Icons
-          family="MaterialSymbolsRounded"
+        <SettingIcon
           name="chevron_right"
           size={32}
           color={chevronColor}
@@ -205,8 +213,7 @@ const Row = ({
           onPress={onPress}
           style={styles.rowLeft}
         >
-          <Icons
-            family="MaterialSymbolsRoundedFilled"
+          <SettingIcon
             name={icon}
             size={iconSize}
             color={iconColor}
@@ -278,8 +285,7 @@ const Tile = ({ icon, color, style, onPress }) => {
           !isDark && { backgroundColor: "rgba(18, 18, 18, 0.08)" },
         ]}
       />
-      <Icons
-        family="MaterialSymbolsRoundedFilled"
+      <SettingIcon
         name={icon}
         size={24}
         color={color || colors.text}
@@ -563,8 +569,7 @@ const ConversationSettings = ({ route }) => {
         />
       </View>
       <View style={styles.subtitle}>
-        <Icons
-          family="MaterialSymbolsRounded"
+        <SettingIcon
           name="tune"
           size={16}
           color="rgba(255, 255, 255, 0.64)"
@@ -701,8 +706,8 @@ const ConversationSettings = ({ route }) => {
 
         <Section title="SHARED MEDIA" count={loaded ? media.total || 0 : ""}>
           <View style={styles.tiles}>
-            {["image", "videocam", "music_note", "link"].map((icon) => (
-              <Tile key={icon} icon={icon} />
+            {["image", "movie", "music_note", "link"].map((icon) => (
+              <Tile key={icon} icon={icon} style={styles.mediaTile} />
             ))}
           </View>
         </Section>
@@ -723,10 +728,19 @@ const ConversationSettings = ({ route }) => {
               onChange={(v) => setFlag("business", v)}
             />
             <Divider />
+            {/* Figma 7937:2590: new_label → Add-Label (one label per
+                chat; the chat then shows under its Inbox tab) */}
             <Row
-              icon="label"
+              icon="new_label"
               label="Add a label"
-              onPress={comingSoon("Labels")}
+              onPress={() =>
+                data
+                  ? navigation.navigate("AddLabel", {
+                      settingsId,
+                      labelId: s?.labelId || null,
+                    })
+                  : ToastMessage("Send a message first", "error")
+              }
             />
             <Divider />
             <Row
@@ -781,21 +795,21 @@ const ConversationSettings = ({ route }) => {
             />
             <Divider />
             <Row
-              icon="content_paste_off"
+              icon="copy_all"
               label="Block copying"
               value={!!s.blockCopying}
               onChange={(v) => setSetting("blockCopying", v)}
             />
             <Divider />
             <Row
-              icon="screenshot"
+              icon="app_blocking"
               label="Block screenshots"
               value={!!s.blockScreenshots}
               onChange={(v) => setSetting("blockScreenshots", v)}
             />
             <Divider />
             <Row
-              icon="person_off"
+              icon="connect_without_contact"
               label="Don’t allow sharing contact"
               value={!!s.blockContacts}
               onChange={(v) => setSetting("blockContacts", v)}
@@ -818,7 +832,7 @@ const ConversationSettings = ({ route }) => {
             />
             <Divider />
             <Row
-              icon="forward"
+              icon="north_east"
               label="Don’t allow forwarding"
               value={!!s.blockForwarding}
               onChange={(v) => setSetting("blockForwarding", v)}
@@ -858,7 +872,7 @@ const ConversationSettings = ({ route }) => {
             />
             <Divider />
             <Row
-              icon="delete"
+              icon="delete_forever"
               iconColor={RED}
               label="Delete All Messages"
               onPress={deleteAll}
@@ -869,7 +883,7 @@ const ConversationSettings = ({ route }) => {
         <Section title="APPEARANCE">
           <View style={styles.rows}>
             <Row
-              icon="dark_mode"
+              icon="notifications_off"
               label="Dark Mode"
               value={themeMode === "dark"}
               onChange={() => toggleTheme()}
@@ -1074,9 +1088,19 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 48,
   },
+  // Figma Frame 9 (351 wide): 4 × 80 spread SPACE_BETWEEN = 10.33 apart.
+  // Keep that gap and let the 4 squares share the rest of the width, so the
+  // row fills the screen on every phone without the gap growing (it was 16
+  // on the 393pt iPhone 15 — client/movebysola, Dec 12)
   tiles: {
     flexDirection: "row",
-    gap: 8,
+    gap: (351 - 4 * 80) / 3,
+  },
+  mediaTile: {
+    flex: 1,
+    width: undefined,
+    height: undefined,
+    aspectRatio: 1,
   },
   tile: {
     width: 80,
@@ -1086,8 +1110,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Figma Info: white 4% + background blur 32
   tileTint: {
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
   },
   rows: {
     gap: 16,

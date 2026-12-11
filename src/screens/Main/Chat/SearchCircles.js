@@ -1,12 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { Animated, FlatList, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Animated, FlatList, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import FastImage from "react-native-fast-image";
 import LinearGradient from "react-native-linear-gradient";
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
 import EmptyState from "../../../components/EmptyState";
-import GlassBackButton, { GlassSurface } from "../../../components/GlassBackButton";
+import GlassBackButton from "../../../components/GlassBackButton";
+import SearchInput from "../../../components/SearchInput";
 import Icons from "../../../components/Icons";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -16,6 +17,10 @@ import { PSC_TOPICS } from "../../../utils/feedTopics";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import CircleJoinSheet from "./molecules/CircleJoinSheet";
 import ConversationBoxSkeleton from "./molecules/ConversationBoxSkeleton";
+import TopicChips from "../SearchScreen/molecules/TopicChips";
+import TrimText from "../../../components/TrimText";
+import FigmaIcon from "../../../components/FigmaIcon";
+import { getPalette } from "@somesoap/react-native-image-palette";
 
 /**
  * Figma Chat page "Search-A-Circle" (7921:9328), from the Circles page search.
@@ -78,6 +83,119 @@ const WAVE = [
 
 const formatCount = (n) =>
   n >= 1000000 ? `${(n / 1000000).toFixed(1).replace(/\.0$/, "")}m` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n || 0);
+
+// Client (Dec 10): the card colour comes from the Circle's picture (a green
+// Careem logo gave a blue card — the old per-topic table). Figma: Health
+// #00283A → #004360, Sport #00562D → #006636 — the picture's dark vibrant
+// tone at the bottom, a darker shade of it at the top. Cached per picture.
+const paletteCache = new Map();
+const hexToRgb = (hex) => {
+  const m = /^#?([0-9a-f]{6})/i.exec(String(hex || ""));
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const shade = (rgb, k) => `rgb(${rgb.map((c) => Math.round(c * k)).join(", ")})`;
+const useCircleGradient = (uri, topic) => {
+  const fallback = CARD_GRADIENTS[topic] || CARD_GRADIENTS.Health;
+  const [colors, setColors] = useState(() => (uri && paletteCache.get(uri)) || null);
+  useEffect(() => {
+    if (!uri) return undefined;
+    if (paletteCache.has(uri)) {
+      setColors(paletteCache.get(uri));
+      return undefined;
+    }
+    let alive = true;
+    getPalette(uri)
+      .then((p) => {
+        const rgb = hexToRgb(p?.darkVibrant) || hexToRgb(p?.vibrant) || hexToRgb(p?.darkMuted);
+        if (!rgb) return;
+        const value = [shade(rgb, 0.62), shade(rgb, 1)];
+        paletteCache.set(uri, value);
+        if (alive) setColors(value);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [uri]);
+  return colors || fallback;
+};
+
+const WAVE_BARS = (keyPrefix, reversed) =>
+  (reversed ? [...WAVE].reverse() : WAVE).map((b, i) => (
+    <View key={`${keyPrefix}${i}`} style={[styles.bar, { height: b.h, backgroundColor: `rgba(255, 255, 255, ${b.o})` }]} />
+  ));
+
+/**
+ * Figma "Search-A-Circle-Empty-Search-Input" card (7921:9328): r24, pad 12,
+ * gap 20 — title SemiBold 24 / −4% + Close-Small 32 (gap 2) · 12 · TOPIC
+ * Medium 12 / −1% @64% · dot · count SemiBold 12 + "members" Medium 12 @64%
+ * (gap 2) · picture 112 r8 between the wave bars · forum 12 + count SemiBold
+ * 12 + "contributions" Medium 12 @64% · 12 · CTA 40 white r100: "Join The
+ * Conversation" (campaign 18) — a member gets "Catch Up & Discuss ✓".
+ */
+const FeaturedCircleCard = ({ item, width, onPress, onDismiss }) => {
+  const gradient = useCircleGradient(item.picture, item.topic);
+  const member = !!item.isMember;
+  return (
+    <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[styles.card, { width }]}>
+      <LinearGradient colors={gradient} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.cardHead}>
+        <View style={styles.cardTopRow}>
+          <TrimText label={item.name} fontSize={24} fontFamily={fonts.semiBold} letterSpacing={-0.96} color="#FFFFFF" numberOfLines={2} containerStyle={{ flex: 1, marginTop: 7 }} />
+          {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
+          <GlassBackButton icon="close" size={32} iconSize={16} onPress={onDismiss} accessibilityLabel="Close" />
+        </View>
+        <View style={styles.cardMeta}>
+          {!!item.topic && (
+            <>
+              <TrimText label={String(item.topic).toUpperCase()} fontSize={12} fontFamily={fonts.medium} letterSpacing={-0.12} color="rgba(255, 255, 255, 0.64)" />
+              <View style={[styles.dot, { backgroundColor: "rgba(255, 255, 255, 0.64)" }]} />
+            </>
+          )}
+          <View style={styles.countPair}>
+            <TrimText label={formatCount(item.memberCount).toUpperCase()} fontSize={12} fontFamily={fonts.semiBold} letterSpacing={-0.12} color="#FFFFFF" />
+            <TrimText label={item.memberCount === 1 ? "member" : "members"} fontSize={12} fontFamily={fonts.medium} letterSpacing={-0.12} color="rgba(255, 255, 255, 0.64)" />
+          </View>
+        </View>
+      </View>
+      <View style={styles.cardWave}>
+        <View style={styles.bars}>{WAVE_BARS("l", false)}</View>
+        {item.picture ? (
+          <FastImage source={{ uri: item.picture }} style={styles.cardImage} />
+        ) : (
+          <View style={[styles.cardImage, styles.center, { backgroundColor: "rgba(255, 255, 255, 0.12)" }]}>
+            <CustomText label={(item.name?.[0] || "?").toUpperCase()} fontSize={40} fontFamily={fonts.semiBold} color="#FFFFFF" />
+          </View>
+        )}
+        <View style={styles.bars}>{WAVE_BARS("r", true)}</View>
+      </View>
+      <View style={styles.cardFoot}>
+        <View style={styles.contribRow}>
+          <FigmaIcon name="forum_12" size={12} color="#FFFFFF" />
+          <View style={styles.countPair}>
+            <TrimText label={formatCount(item.contributions || 0).toUpperCase()} fontSize={12} fontFamily={fonts.semiBold} letterSpacing={-0.12} color="#FFFFFF" />
+            <TrimText label={item.contributions === 1 ? "contribution" : "contributions"} fontSize={12} fontFamily={fonts.medium} letterSpacing={-0.12} color="rgba(255, 255, 255, 0.64)" />
+          </View>
+        </View>
+        <View style={styles.cardButton}>
+          {member ? (
+            <>
+              <CustomText label="Catch Up & Discuss" fontSize={16} fontFamily={fonts.medium} letterSpacing={-0.64} color="#121212" />
+              <FigmaIcon name="check_18" size={18} color="#121212" />
+            </>
+          ) : (
+            <>
+              <Icons family="MaterialSymbolsRoundedFilled" name="campaign" size={18} color="#121212" />
+              <CustomText label="Join The Conversation" fontSize={16} fontFamily={fonts.medium} letterSpacing={-0.64} color="#121212" />
+            </>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
 
 const SearchCircles = () => {
   const navigation = useNavigation();
@@ -176,62 +294,15 @@ const SearchCircles = () => {
   // Space left below the header for the featured list: screen height minus
   // the header, the bottom safe area, the trailing <View height:48/> spacer
   // below the list (line ~307), and the list's own 12+12 padding.
-  const featuredAvailableHeight = windowHeight - headerInset - 24;
-  const featuredCardHeight = featured
-    ? Math.max(260, Math.min(cardSize, (featuredAvailableHeight - 12 * Math.max(circles.length - 1, 0)) / Math.max(circles.length, 1)))
-    : cardSize;
 
-  const renderFeatured = ({ item }) => {
-    const onPress = () => (item.isMember ? openCircle(item) : setJoinTarget(item));
-    const gradient = CARD_GRADIENTS[item.topic] || CARD_GRADIENTS.Health;
-    const bars = (keyPrefix, reversed) =>
-      (reversed ? [...WAVE].reverse() : WAVE).map((b, i) => (
-        <View key={`${keyPrefix}${i}`} style={[styles.bar, { height: b.h, backgroundColor: `rgba(255, 255, 255, ${b.o})` }]} />
-      ));
-    return (
-      <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[styles.card, { width: cardSize, height: featuredCardHeight }]}>
-        <LinearGradient colors={gradient} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
-        <View style={styles.cardTopRow}>
-          <View style={styles.cardHead}>
-            <CustomText label={item.name} fontSize={24} fontFamily={fonts.semiBold} letterSpacing={-0.96} marginBottom={-8} color="#FFFFFF" numberOfLines={2} />
-            <View style={styles.cardMeta}>
-              {!!item.topic && (
-                <>
-                  <CustomText label={String(item.topic).toUpperCase()} fontSize={14} fontFamily={fonts.medium} letterSpacing={-0.14} color="rgba(255, 255, 255, 0.64)" />
-                  <View style={[styles.dot, { backgroundColor: "rgba(255, 255, 255, 0.64)" }]} />
-                </>
-              )}
-              <CustomText label={formatCount(item.memberCount).toUpperCase()} fontSize={14} fontFamily={fonts.semiBold} letterSpacing={-0.14} color="#FFFFFF" />
-              <CustomText label="members" fontSize={14} fontFamily={fonts.medium} letterSpacing={-0.14} color="rgba(255, 255, 255, 0.64)" />
-            </View>
-          </View>
-          {/* Close-Small-Button: 32 glass, close 16 (same as every sheet) */}
-          <GlassBackButton
-            icon="close"
-            size={32}
-            iconSize={16}
-            onPress={() => dismissFeatured(item)}
-            accessibilityLabel="Close"
-          />
-        </View>
-        <View style={styles.cardWave}>
-          <View style={styles.bars}>{bars("l", false)}</View>
-          {item.picture ? (
-            <FastImage source={{ uri: item.picture }} style={styles.cardImage} />
-          ) : (
-            <View style={[styles.cardImage, styles.center, { backgroundColor: "rgba(255, 255, 255, 0.12)" }]}>
-              <CustomText label={(item.name?.[0] || "?").toUpperCase()} fontSize={40} fontFamily={fonts.semiBold} color="#FFFFFF" />
-            </View>
-          )}
-          <View style={styles.bars}>{bars("r", true)}</View>
-        </View>
-        <View style={styles.cardButton}>
-          <Icons family="MaterialSymbolsRoundedFilled" name="campaign" size={18} color="#121212" />
-          <CustomText label="Join The Conversation" fontSize={16} fontFamily={fonts.medium} letterSpacing={-0.64} color="#121212" />
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const renderFeatured = ({ item }) => (
+    <FeaturedCircleCard
+      item={item}
+      width={cardSize}
+      onPress={() => (item.isMember ? openCircle(item) : setJoinTarget(item))}
+      onDismiss={() => dismissFeatured(item)}
+    />
+  );
 
   const renderItem = ({ item }) => {
     const onPress = () => (item.isMember ? openCircle(item) : setJoinTarget(item));
@@ -253,7 +324,7 @@ const SearchCircles = () => {
               )}
               {!!item.topic && <View style={[styles.dot, { backgroundColor: tint(0.48) }]} />}
               <Icons family="MaterialSymbolsRoundedFilled" name="group" size={16} color={tint(0.48)} />
-              <CustomText label={`${formatCount(item.memberCount)} members`} fontSize={10} fontFamily={fonts.medium} letterSpacing={-0.05} color={colors.text} />
+              <CustomText label={`${formatCount(item.memberCount)} ${item.memberCount === 1 ? "member" : "members"}`} fontSize={10} fontFamily={fonts.medium} letterSpacing={-0.05} color={colors.text} />
             </View>
           </View>
           <View style={[styles.action, { backgroundColor: tint(0.04) }]}>
@@ -273,50 +344,27 @@ const SearchCircles = () => {
       onScrollEdgeChange={onHeaderScrollEdgeChange}
       headerUnScrollable={() => (
         <View style={styles.header}>
-          <View style={styles.searchRow}>
-            <View style={styles.searchBar}>
-              <GlassSurface />
-              <Icons family="MaterialSymbolsRounded" name="search" size={20} color={tint(0.64)} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search for Circles..."
-                placeholderTextColor={tint(0.48)}
-                style={[styles.input, { color: colors.text }]}
-                autoCorrect={false}
-                autoFocus
-                returnKeyType="search"
-              />
-              {search.length > 0 && (
-                <TouchableOpacity onPress={() => setSearch("")} hitSlop={8}>
-                  <Icons family="MaterialSymbolsRoundedFilled" name="cancel" size={20} color={tint(0.48)} />
-                </TouchableOpacity>
-              )}
-            </View>
-            <GlassBackButton onPress={() => navigation.goBack()} icon="close" iconSize={20} accessibilityLabel="Close" />
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {PSC_TOPICS.map((t) => {
-              const on = topic === t.name;
-              return (
-                <TouchableOpacity
-                  key={t.name}
-                  activeOpacity={0.7}
-                  onPress={() => setTopic(on ? "" : t.name)}
-                  style={[styles.chip, { backgroundColor: on ? (isDark ? "#FFFFFF" : "#121212") : tint(0.04) }]}
-                >
-                  <CustomText
-                    label={t.name}
-                    fontSize={14}
-                    fontFamily={fonts.BoldItalic}
-                    fontStyle="italic"
-                    letterSpacing={-0.56}
-                    color={on ? (isDark ? "#121212" : "#FFFFFF") : tint(0.64)}
-                  />
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+          {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+          <SearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search for Circles..."
+            autoFocus
+            onClose={() => navigation.goBack()}
+          />
+          {/* the Feed's topic chips (one component app-wide): Figma
+              Search-A-Circle chips are the Search-Posts row — no For You,
+              gap 3; tapping the picked topic again shows the featured cards */}
+          <TopicChips
+            topics={PSC_TOPICS.map((t) => t.name)}
+            value={topic || null}
+            onChange={(t) => setTopic(t || "")}
+            showForYou={false}
+            allowDeselect
+            gap={3}
+            paddingHorizontal={12}
+            style={styles.chipsRow}
+          />
           <Animated.View style={[styles.headerDivider, { opacity: dividerOpacity }]} />
         </View>
       )}
@@ -371,43 +419,10 @@ const styles = StyleSheet.create({
     marginHorizontal: -12, // header has paddingHorizontal 12; line is edge-to-edge
     backgroundColor: "#262626",
   },
-  searchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  searchBar: {
-    flex: 1,
-    height: 40,
-    borderRadius: 100,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    letterSpacing: -0.14,
-    paddingVertical: 0,
-  },
-  close: {
-    width: 40,
-    height: 40,
-    borderRadius: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chips: {
-    gap: 3,
-    alignItems: "center",
-  },
-  chip: {
-    height: 32,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    justifyContent: "center",
+  // edge to edge under the 12pt header padding (chips scroll to the edge)
+  chipsRow: {
+    marginHorizontal: -12,
+    flexGrow: 0,
   },
   row: {
     padding: 16,
@@ -456,11 +471,14 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 24,
     padding: 12,
-    justifyContent: "space-between",
+    gap: 20,
     overflow: "hidden",
   },
-  cardTopRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
-  cardHead: { flex: 1, gap: 12 },
+  cardTopRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 2 },
+  cardHead: { gap: 12 },
+  cardFoot: { gap: 12 },
+  countPair: { flexDirection: "row", alignItems: "center", gap: 2 },
+  contribRow: { flexDirection: "row", alignItems: "center", gap: 2, height: 12 },
   cardClose: { width: 32, height: 32, borderRadius: 100, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255, 255, 255, 0.04)" },
   cardMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
   cardWave: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },

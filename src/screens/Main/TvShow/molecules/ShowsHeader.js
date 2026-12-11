@@ -4,7 +4,6 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,6 +15,7 @@ import HeaderProgressiveBlur, {
   EdgeProgressiveBlur,
 } from "../../../../components/HeaderProgressiveBlur";
 import Icons from "../../../../components/Icons";
+import SearchInput from "../../../../components/SearchInput";
 import { GlassFill, SHOWS } from "./showsLayout";
 
 /**
@@ -166,37 +166,15 @@ const ShowsHeader = ({
 
       {/* Row 1 — title + search, or the search field */}
       {searching ? (
+        // the one PSC search bar (Figma Search-bar component) + Close-Big-Button
         <View style={styles.searchBar}>
-          <GlassFill fill={SHOWS.white04} glass />
-          <Icons
-            family="MaterialSymbolsRounded"
-            name="search"
-            size={22}
-            color={SHOWS.white64}
-          />
-          <TextInput
+          <SearchInput
             ref={inputRef}
             value={search}
             onChangeText={onSearchChange}
             placeholder="Eg. Jordan Peterson..."
-            placeholderTextColor={SHOWS.white48}
-            selectionColor={SHOWS.gold}
-            returnKeyType="search"
-            autoCorrect={false}
-            style={styles.searchInput}
+            onClose={onSearchClose}
           />
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={onSearchClose}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Icons
-              family="MaterialSymbolsRoundedFilled"
-              name="cancel"
-              size={22}
-              color={SHOWS.white48}
-            />
-          </TouchableOpacity>
         </View>
       ) : (
         <Animated.View
@@ -340,21 +318,7 @@ const styles = StyleSheet.create({
   searchBar: {
     height: SHOWS_HEADER_ROW1,
     marginHorizontal: 12,
-    paddingHorizontal: 12,
-    borderRadius: 100,
-    overflow: "hidden",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    height: SHOWS_HEADER_ROW1,
-    padding: 0,
-    fontSize: 16,
-    fontFamily: fonts.medium,
-    letterSpacing: -0.16,
-    color: SHOWS.white,
+    justifyContent: "center",
   },
   chipsScroll: {
     flexGrow: 0,

@@ -30,25 +30,12 @@ import { nichesForIndustries } from "../../../utils/matchingFilters";
 import { awaitPick } from "../../../utils/pickerBus";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { GlassFill } from "../BandMateMatching/molecules/matchLayout";
-import {
-  CareerHeader,
-  FieldBox,
-  GOLD,
-  HelperRow,
-  INK,
-  LogoBox,
-  MS,
-  MSF,
-  TextFieldBox,
-  WHITE_4,
-  WHITE_48,
-  WHITE_64,
-  WHITE_8,
-  X,
-} from "../Career/molecules/CareerUI";
+import { CareerHeader, GOLD, INK, LogoBox, MS, MSF, WHITE_4, WHITE_48, WHITE_64, WHITE_8, X } from "../Career/molecules/CareerUI";
 import { AnswerBox } from "./JobDetail";
 import JobOptionSheet from "./molecules/JobOptionSheet";
 import { LanguageValue } from "./molecules/LanguageSheet";
+import { FieldLabel, FieldShell, InfoLine, InputField, SelectField } from "../../../components/FormField";
+import FigmaIcon from "../../../components/FigmaIcon";
 
 const ERROR = "#EE1045";
 const TITLE_MAX = 60;
@@ -82,27 +69,22 @@ const Line = () => <View style={styles.line} />;
 const Group = ({ children, helper, error }) => (
   <View style={styles.group}>
     {children}
-    {!!helper && <HelperRow label={helper} letterSpacing={-0.24} color={error ? ERROR : WHITE_48} />}
+    {!!helper && <InfoLine flush label={helper} color={error ? ERROR : undefined} />}
   </View>
 );
 
-/** Figma 171.5 × 56 date box: label · 16 `event` + date Medium 16 */
+/** Figma 171.5 × 56 date box — the shared field with a 16 `event` icon */
 const DateBox = ({ label, value, onPress }) => (
-  <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={styles.dateBox}>
-    <GlassFill borderRadius={12} />
-    <CustomText label={label} fontSize={12} fontFamily={fonts.medium} textTransform="uppercase" color={WHITE_64} marginTop={(8 - 16.8) / 2} marginBottom={(8 - 16.8) / 2} />
-    <View style={styles.dateRow}>
-      <Icons family={MS} name="event" size={16} color="#FFFFFF" />
-      <CustomText
-        label={value ? moment(value).format("MMM D, YYYY") : "Select"}
-        fontSize={16}
-        fontFamily={fonts.medium}
-        color={value ? "#FFFFFF" : WHITE_48}
-        marginTop={(11 - 22.4) / 2}
-        marginBottom={(11 - 22.4) / 2}
-      />
-    </View>
-  </TouchableOpacity>
+  <View style={styles.dateBox}>
+    <SelectField
+      label={label}
+      value={value ? moment(value).format("MMM D, YYYY") : ""}
+      placeholder="Select"
+      onPress={onPress}
+      trailing="none"
+      leading={<FigmaIcon name="event" size={16} color="#FFFFFF" />}
+    />
+  </View>
 );
 
 /**
@@ -264,7 +246,6 @@ const CreateJob = ({ route }) => {
           <View style={styles.header}>
             <CareerHeader
               title={isEdit ? "Edit Job Offer" : "New Job Offer"}
-              gap={16}
               backFill={WHITE_8}
               onBack={() => (step === 2 ? setStep(1) : navigation.goBack())}
             />
@@ -330,14 +311,11 @@ const CreateJob = ({ route }) => {
                 <Title label="General Details" />
                 <View style={styles.fields16}>
                   <Group helper="The company hiring for this position.">
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Company"
                       value={company?.name || ""}
                       placeholder="Select a company"
                       leading={company ? <LogoBox uri={company.logo} name={company.name} size={12} radius={100} /> : null}
-                      valueRowGap={4}
-                      valueLetterSpacing={0}
                       onPress={() =>
                         navigation.navigate("SelectCompany", {
                           returnTo: "CreateJob",
@@ -348,11 +326,9 @@ const CreateJob = ({ route }) => {
                     />
                   </Group>
                   <Group helper="Choose the most relevant option." error={err("workMode")}>
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Location Based"
                       value={workModeLabel(workMode)}
-                      valueLetterSpacing={0}
                       onPress={() =>
                         openSheet({
                           title: "Location-Based",
@@ -364,23 +340,18 @@ const CreateJob = ({ route }) => {
                     />
                   </Group>
                   <Group helper="Where" error={err("location")}>
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Based In"
                       value={[location.country, location.city].filter(Boolean).join(" ") || ""}
                       placeholder="Select an address"
                       leading={location.country ? <FlagImage code={location.country} size={12} /> : null}
-                      valueRowGap={4}
-                      valueLetterSpacing={0}
                       onPress={() => setPlaces(true)}
                     />
                   </Group>
                   <Group helper="Choose the most relevant industry" error={err("topic")}>
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Industry"
                       value={topic}
-                      valueLetterSpacing={0}
                       onPress={() =>
                         openSheet({
                           title: "Industry",
@@ -396,12 +367,10 @@ const CreateJob = ({ route }) => {
                     />
                   </Group>
                   <Group helper="Choose the most relevant industry">
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Field"
                       value={field}
                       placeholder={topic ? "Select" : "Pick an industry first"}
-                      valueLetterSpacing={0}
                       onPress={() =>
                         niches.length &&
                         openSheet({ title: "Field", options: niches, value: field, onConfirm: (v) => v && setField(v) })
@@ -409,7 +378,7 @@ const CreateJob = ({ route }) => {
                     />
                   </Group>
                   <Group helper={`${title.length}/${TITLE_MAX} characters.`} error={err("title")}>
-                    <TextFieldBox label="Job Title" value={title} onChangeText={setTitle} placeholder="UI/UX Designer" maxLength={TITLE_MAX} />
+                    <InputField label="Job Title" value={title} onChangeText={setTitle} placeholder="UI/UX Designer" maxLength={TITLE_MAX} />
                   </Group>
                   <AnswerBox label="Job Description" value={description} editable maxLength={TEXT_MAX} onChangeText={setDescription} />
                   <AnswerBox label="Key Responsibilities" value={responsibilities} editable maxLength={TEXT_MAX} onChangeText={setResponsibilities} />
@@ -421,20 +390,16 @@ const CreateJob = ({ route }) => {
               <View style={styles.section}>
                 <Title label="Skills" icon="location_on" />
                 <View style={styles.fields8}>
-                  <FieldBox
-                    chevronColor={WHITE_64}
+                  <SelectField
                     label="Education Degree"
                     value={educationDegree}
-                    valueLetterSpacing={0}
                     onPress={() =>
                       openSheet({ title: "Education Degree", options: EDUCATION_DEGREES, value: educationDegree, onConfirm: (v) => setEducationDegree(v || "") })
                     }
                   />
-                  <FieldBox
-                    chevronColor={WHITE_64}
+                  <SelectField
                     label="Experience"
                     value={experience}
-                    valueLetterSpacing={0}
                     onPress={() => openSheet({ title: "Experience", options: EXPERIENCE_LEVELS, value: experience, onConfirm: (v) => setExperience(v || "") })}
                   />
                   <Line />
@@ -446,11 +411,9 @@ const CreateJob = ({ route }) => {
                           <Group helper="Select a language candidates need.">
                             <LanguageValue code={l.code} onPress={() => pickLanguage(i)} />
                           </Group>
-                          <FieldBox
-                            chevronColor={WHITE_64}
+                          <SelectField
                             label="Language Proficiency"
                             value={l.proficiency}
-                            valueLetterSpacing={0}
                             onPress={() =>
                               openSheet({
                                 title: "Language Proficiency",
@@ -516,20 +479,18 @@ const CreateJob = ({ route }) => {
                 <Title label="Payment" icon="location_on" />
                 <View style={styles.fields12}>
                   <Group helper="Choose the most relevant option." error={err("employmentType")}>
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Contract Type"
                       value={employmentType}
-                      valueLetterSpacing={0}
                       onPress={() =>
                         openSheet({ title: "Contract Types", options: CONTRACT_TYPES, value: employmentType, onConfirm: (v) => v && setEmploymentType(v) })
                       }
                     />
                   </Group>
                   <Group helper="Tap the currency to change it.">
-                    <View style={styles.salaryBox}>
+                    <FieldShell>
                       <View style={styles.salaryColumn}>
-                        <CustomText label="Salary (Yearly)" fontSize={12} fontFamily={fonts.medium} textTransform="uppercase" color={WHITE_64} marginTop={(8 - 16.8) / 2} marginBottom={(8 - 16.8) / 2} />
+                        <FieldLabel label="Salary (Yearly)" />
                         <View style={styles.salaryRow}>
                           <TouchableOpacity
                             activeOpacity={0.7}
@@ -550,14 +511,12 @@ const CreateJob = ({ route }) => {
                         </View>
                       </View>
                       <Icons family={MS} name="chevron_right" size={24} color={WHITE_64} />
-                    </View>
+                    </FieldShell>
                   </Group>
                   <Group helper="How often the salary is paid.">
-                    <FieldBox
-                      chevronColor={WHITE_64}
+                    <SelectField
                       label="Payment Terms"
                       value={paymentTerms}
-                      valueLetterSpacing={0}
                       onPress={() => openSheet({ title: "Payment Terms", options: PAYMENT_TERMS, value: paymentTerms, onConfirm: (v) => setPaymentTerms(v || "") })}
                     />
                   </Group>
@@ -567,7 +526,7 @@ const CreateJob = ({ route }) => {
 
               <View style={styles.fields16}>
                 <Group helper="Set a limit for ease of management.">
-                  <TextFieldBox
+                  <InputField
                     label="Set Maximum Applicants"
                     value={maxApplicants}
                     onChangeText={(t) => setMaxApplicants(t.replace(/[^0-9]/g, ""))}
@@ -577,11 +536,9 @@ const CreateJob = ({ route }) => {
                   />
                 </Group>
                 <Group helper="Choose the most relevant option.">
-                  <FieldBox
-                    chevronColor={WHITE_64}
+                  <SelectField
                     label="Range Of Application"
                     value={applicationRange}
-                    valueLetterSpacing={0}
                     onPress={() =>
                       openSheet({
                         title: "Range of Application",
@@ -597,11 +554,9 @@ const CreateJob = ({ route }) => {
               </View>
               <Line />
 
-              <FieldBox
-                chevronColor={WHITE_64}
+              <SelectField
                 label="Privacy"
                 value={privacy}
-                valueLetterSpacing={0}
                 onPress={() => openSheet({ title: "Privacy", options: PRIVACY_OPTIONS, value: privacy, onConfirm: (v) => v && setPrivacy(v) })}
               />
             </View>
@@ -684,13 +639,11 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 32, borderRadius: 100, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: "#FFFFFF" },
   dates: { flexDirection: "row", gap: 8 },
-  dateBox: { flex: 1, height: 56, borderRadius: 12, padding: 12, gap: 10, overflow: "hidden" },
-  dateRow: { flexDirection: "row", alignItems: "center", gap: 4, height: 16 },
-  salaryBox: { height: 56, borderRadius: 12, padding: 12, backgroundColor: WHITE_4, flexDirection: "row", alignItems: "center", gap: 10 },
+  dateBox: { flex: 1 },
   salaryColumn: { flex: 1, gap: 10 },
   salaryRow: { flexDirection: "row", alignItems: "center", gap: 4, height: 12 },
   currency: { flexDirection: "row", alignItems: "center", gap: 4 },
-  salaryInput: { flex: 1, padding: 0, height: 22, marginVertical: -5, fontFamily: fonts.medium, fontSize: 16, color: "#FFFFFF" },
+  salaryInput: { flex: 1, padding: 0, height: 22, marginVertical: -5.5, fontFamily: fonts.medium, fontSize: 16, color: "#FFFFFF" },
   footer: { paddingTop: 12, paddingHorizontal: 12, gap: 8, overflow: "hidden" },
   cta: { height: 48, borderRadius: 100, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   ctaGold: { backgroundColor: GOLD },

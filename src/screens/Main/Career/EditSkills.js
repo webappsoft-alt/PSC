@@ -5,14 +5,14 @@ import { useDispatch } from "react-redux";
 
 import fonts from "../../../assets/fonts";
 import CustomText from "../../../components/CustomText";
-import GlassBackButton from "../../../components/GlassBackButton";
+import SearchInput from "../../../components/SearchInput";
 import Icons from "../../../components/Icons";
 import ScreenWrapper, { ScreenFlatList, ScreenHeaderSpacer } from "../../../components/ScreenWrapper";
 import { get, post, put } from "../../../services/ApiRequest";
 import { getProfile } from "../../../utils/constants";
 import { ToastMessage } from "../../../utils/ToastMessage";
 import { SkillRowsSkeleton } from "../Jobs/molecules/JobSkeletons";
-import { GOLD, HEADER_TOP_GAP, INK, MS, MSF, SHEET_BG, SearchPill, Separator, WHITE_16, WHITE_48, WHITE_64, X } from "./molecules/CareerUI";
+import { GOLD, HEADER_TOP_GAP, INK, MS, MSF, SHEET_BG, Separator, WHITE_16, WHITE_48, WHITE_64, X } from "./molecules/CareerUI";
 
 const MAX_SKILLS = 50;
 const PAGE = 40;
@@ -168,21 +168,13 @@ const EditSkills = ({ route }) => {
       headerUnScrollable={() => (
         <View style={styles.header}>
           <View style={styles.searchRow}>
-            <SearchPill
+            {/* the one PSC search bar (Figma Search-bar component) + Close-Big-Button */}
+            <SearchInput
               value={query}
               onChangeText={setQuery}
               placeholder="UI/UX..."
-              height={40}
-              iconSize={20}
-              fontSize={14}
-              letterSpacing={0}
-              paddingHorizontal={10}
-              gap={4}
-              clearFamily={MSF}
-              clearSize={20}
-              clearColor={WHITE_48}
+              onClose={() => navigation.goBack()}
             />
-            <GlassBackButton icon="close" iconSize={20} color={WHITE_64} accessibilityLabel="Close" onPress={() => navigation.goBack()} />
           </View>
         </View>
       )}

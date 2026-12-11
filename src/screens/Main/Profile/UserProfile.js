@@ -210,6 +210,9 @@ const UserProfile = ({ route }) => {
   };
 
   useEffect(() => {
+    // the effect also ran when the screen LOST focus (one extra download
+    // per navigation away); only (re)load while the screen is in front
+    if (!isFocus) return;
     fetchProfileData();
   }, [userId, isFocus]);
 
@@ -460,7 +463,7 @@ const UserProfile = ({ route }) => {
 
   const openComments = useCallback(
     (item, postData) =>
-      navigation.navigate("CommentScreen", { item, postData }),
+      navigation.navigate("DetailPage", { item, focusComments: true }),
     [navigation],
   );
 

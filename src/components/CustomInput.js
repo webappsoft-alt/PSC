@@ -8,9 +8,11 @@ import ImageFast from "./ImageFast";
 import InitialsFill from "./InitialsFill";
 
 import fonts from "../assets/fonts";
-import { Images } from "../assets/images";
 import { COLORS } from "../utils/COLORS";
 import { useTheme } from "../contexts/ThemeContext";
+import { FieldAction } from "./FormField";
+import FigmaIcon from "./FigmaIcon";
+import { GlassSurface } from "./GlassBackButton";
 import ErrorComponent from "./ErrorComponent";
 import { BlurView } from "@react-native-community/blur";
 import Svg, { Path } from "react-native-svg";
@@ -242,16 +244,21 @@ const CustomInput = ({
             ? "#EE10450A"
             : showSuccessColor
             ? "#64CD750A"
-            : colors.surfaceAlt,
+            : Blur
+            ? colors.surfaceAlt
+            : "transparent",
           borderColor: error
             ? "#EE1045"
             : showSuccessColor
             ? "#64CD75"
             : resolvedBorderColor,
           borderWidth: error ? 1 : 0,
-          overflow: blurRadius && "hidden",
+          overflow: blurRadius || !Blur ? "hidden" : undefined,
         }}
       >
+        {!Blur && !error && !showSuccessColor ? (
+          <GlassSurface borderRadius={borderRadius || 12} glass={false} fill={colors.surfaceAlt} />
+        ) : null}
         {Blur && (
           <BlurView
             blurType="light"
@@ -280,8 +287,11 @@ const CustomInput = ({
             fontFamily={fonts.medium}
             fontSize={12}
             textTransform={"uppercase"}
-            marginTop={8}
-            lineHeight={12 * 1.4}
+            numberOfLines={1}
+            // shared field label (components/FormField): cap box 8 tall,
+            // 12 below the top of the box — no lineHeight (CustomText 1.4)
+            marginTop={12 + (8 - 12 * 1.4) / 2}
+            marginBottom={(8 - 12 * 1.4) / 2}
           />
         )}
         {mentionChips?.length > 0 && (
@@ -421,6 +431,7 @@ const CustomInput = ({
                   ? "#64CD75"
                   : colors.text,
               },
+              withLabel ? { fontFamily: fonts.medium } : null,
               inputTextStyle,
               mentionLineHeight ? { lineHeight: mentionLineHeight } : null,
             ]}
@@ -452,19 +463,18 @@ const CustomInput = ({
           </TextInput>
 
           {isClear && value?.length > 0 && (
-            <ImageFast
-              source={Images.crossGray}
-              resizeMode="contain"
-              style={{
-                width: 22,
-                height: 22,
-                marginRight: 12,
-              }}
+            <TouchableOpacity
+              hitSlop={8}
+              activeOpacity={0.6}
+              style={{ marginRight: 12 }}
               onPress={() => {
                 onChangeText?.("");
-                isClear?.();
+                if (typeof isClear === "function") isClear();
               }}
-            />
+              accessibilityLabel="Clear"
+            >
+              <FigmaIcon name="cancel" size={20} color="rgba(255, 255, 255, 0.48)" />
+            </TouchableOpacity>
           )}
         </View>
         {secureTextEntry && (
@@ -483,28 +493,24 @@ const CustomInput = ({
           />
         )}
         {Isicon ? (
+          // shared field trailing: chevron_right 24 @64%, or the gold field
+          // action (32, gold 16%) when the row has an action icon
           <View
+            pointerEvents="none"
             style={{
-              backgroundColor: iconSrc ? colors.primary + "29" : "transparent",
-              height: 32,
-              width: 32,
-              borderRadius: 100,
               position: "absolute",
-              right: 10,
-              zIndex: 999,
-              top: withLabel ? 12 : 17,
+              right: 12,
+              top: 0,
+              bottom: withLabel ? 6 : 0,
               justifyContent: "center",
-              alignItems: "center",
+              zIndex: 999,
             }}
           >
-            <ImageFast
-              resizeMode={"contain"}
-              source={iconSrc || Images.Arrow}
-              style={{
-                width: iconSrc ? 16 : 6,
-                height: iconSrc ? 16 : 11,
-              }}
-            />
+            {iconSrc ? (
+              <FieldAction icon="directions" />
+            ) : (
+              <FigmaIcon name="chevron_right" size={24} color="rgba(255, 255, 255, 0.64)" />
+            )}
           </View>
         ) : null}
         {publishPost && (

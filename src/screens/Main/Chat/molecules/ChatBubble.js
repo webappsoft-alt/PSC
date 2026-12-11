@@ -2,7 +2,7 @@ import PscSpinner from "../../../../components/PscSpinner";
 import PscLoader from "../../../../components/PscLoader";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import moment from "moment";
-import { useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import { PanGestureHandler, State } from "react-native-gesture-handler";
 import LinearGradient from "react-native-linear-gradient";
-import Video from "react-native-video";
 import fonts from "../../../../assets/fonts";
 import { BlurView } from "@react-native-community/blur";
 import CustomText from "../../../../components/CustomText";
@@ -27,6 +26,7 @@ import { ToastMessage } from "../../../../utils/ToastMessage";
 import { translateText } from "../../../../utils/translate";
 import MeetingCard from "../meeting/MeetingCard";
 import AudioPlayer from "./AudioPlayer";
+import ChatVideoCard from "./ChatVideoCard";
 import InitialsFill from "../../../../components/InitialsFill";
 import { openPagerTab } from "../../../../navigation/TabStack";
 import { MENTION_COLOR, mentionSegments } from "../../../../utils/mentions";
@@ -96,7 +96,8 @@ const ChatBubble = ({
   };
 
   const navigation = useNavigation();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const tint = (o) => (isDark ? `rgba(255, 255, 255, ${o})` : `rgba(18, 18, 18, ${o})`);
   const isLiked = item?.reactions?.["❤️"]?.[userId];
   const translateX = useRef(new Animated.Value(0)).current;
@@ -162,30 +163,33 @@ const ChatBubble = ({
   // Figma sent bubble / picture frame: white 4% → 20%, top to bottom
   const sentGradient = <LinearGradient pointerEvents="none" colors={[tint(0.04), tint(0.2)]} style={StyleSheet.absoluteFill} />;
 
-  const media = isMedia && (item.attachment?.url || item.attachment?.uri) && (
+  // client: media picked from the gallery (not just shot) says so
+  const galleryTag = item.attachment?.source === "gallery" ? (
+    <View style={styles.galleryTag}>
+      <CustomText label="From the gallery" fontSize={10} fontFamily={fonts.medium} color="#FFFFFF" />
+    </View>
+  ) : null;
+  const isVideo = isMedia && item?.type !== "image";
+  const media = isVideo && (item.attachment?.url || item.attachment?.uri) ? (
+    // Figma video card: 16:9 / 9:16 sizes, inline play + volume, PSC loader
+    <ChatVideoCard
+      uri={item.attachment.url || item.attachment.uri}
+      dimensions={item.attachment?.dimensions}
+      duration={item.attachment?.duration}
+      sending={item.status === "sending"}
+      gradientColors={[tint(0.04), tint(0.2)]}
+      galleryTag={galleryTag}
+      onLongPress={canHold ? hold : undefined}
+    />
+  ) : isMedia && (item.attachment?.url || item.attachment?.uri) && (
     <View style={styles.mediaBox}>
       {sentGradient}
-      {item?.type === "image" ? (
-        <ImageFast isView onLongPress={canHold ? hold : undefined} source={{ uri: item.attachment.url || item.attachment.uri }} style={styles.media} />
-      ) : (
-        <Video
-          source={{ uri: item.attachment.url || item.attachment.uri }}
-          style={styles.media}
-          resizeMode="cover"
-          controls
-          muted
-          playInBackground={false}
-          playWhenInactive={false}
-        />
-      )}
-      {/* client: media picked from the gallery (not just shot) says so */}
-      {item.attachment?.source === "gallery" && (
+      <ImageFast isView onLongPress={canHold ? hold : undefined} source={{ uri: item.attachment.url || item.attachment.uri }} style={styles.media} />
+      {galleryTag ? (
         <View pointerEvents="none" style={styles.galleryTagWrap}>
-          <View style={styles.galleryTag}>
-            <CustomText label="From the gallery" fontSize={10} fontFamily={fonts.medium} color="#FFFFFF" />
-          </View>
+          {galleryTag}
         </View>
-      )}
+      ) : null}
       {item.status === "sending" && (
         <View style={styles.mediaLoading}>
           <PscSpinner color="#FFFFFF" size="small" />
@@ -262,6 +266,14 @@ const ChatBubble = ({
                 })
               : null}
           </TrimText>
+        </View>
+      )}
+      {/* Figma 8980:4623: "Edited" Regular 10 −2% @48% · 2 · edit 12 @64%,
+          a 12 row 6 under the bubble (above the time) */}
+      {!!item?.editedAt && item?.type === "text" && (
+        <View style={styles.edited}>
+          <CustomText label="Edited" fontSize={10} letterSpacing={-0.2} color={tint(0.48)} />
+          <Icons family="MaterialSymbolsRoundedFilled" name="edit" size={12} color={tint(0.64)} />
         </View>
       )}
     </>
@@ -398,7 +410,38 @@ const ChatBubble = ({
   );
 };
 
-export default ChatBubble;
+// Perf: the conversation screen re-renders on every keystroke (its input
+// text is screen state) and on every socket event; without this every
+// visible bubble re-rendered each time (typing lag in long chats). The
+// callbacks are re-created per render by the list's renderItem and only
+// close over the bubble's own message plus stable setters, so they are
+// ignored here; everything else (incl. the small meetingWith / replied-to
+// objects, compared by value) must be equal for the bubble to be skipped.
+const shallowEq = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.is(a[k], b[k]));
+};
+const BY_VALUE = new Set(["meetingWith", "repliedToMessage"]);
+const bubblePropsEqual = (prev, next) => {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  for (const k of keys) {
+    const a = prev[k];
+    const b = next[k];
+    if (typeof a === "function" && typeof b === "function") continue;
+    if (BY_VALUE.has(k)) {
+      if (!shallowEq(a, b)) return false;
+      continue;
+    }
+    if (!Object.is(a, b)) return false;
+  }
+  return true;
+};
+
+export default memo(ChatBubble, bubblePropsEqual);
 
 const createStyles = (colors, isDark) =>
   StyleSheet.create({
@@ -484,6 +527,12 @@ const createStyles = (colors, isDark) =>
       overflow: "hidden",
     },
     galleryTagWrap: { position: "absolute", top: 8, left: 0, right: 0, alignItems: "center" },
+    edited: {
+      height: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
   galleryTag: {
     height: 20,
     paddingHorizontal: 8,

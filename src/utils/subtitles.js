@@ -111,3 +111,32 @@ export function captionWords(post, durationMs = 0) {
   if (timed.length) return timed;
   return wordsFromPlainText(post?.subtitlesText, durationMs);
 }
+
+/**
+ * Translated caption phrases ([{ startMs, endMs, text }] from the server) →
+ * the same line shape as buildSubtitleLines. Word order changes between
+ * languages, so each phrase keeps its time span and its words share it
+ * evenly (the yellow highlight still travels across the pill). Languages
+ * without spaces (Chinese) highlight the whole phrase.
+ */
+export function linesFromTranslation(lines) {
+  if (!Array.isArray(lines)) return [];
+  return lines
+    .filter((l) => l && String(l.text || "").trim() && Number.isFinite(l.startMs))
+    .map((l) => {
+      const parts = String(l.text).trim().split(/\s+/);
+      const start = l.startMs;
+      const end = Math.max(start + 80, Number(l.endMs) || start + 80);
+      const slice = (end - start) / parts.length;
+      return {
+        startMs: start,
+        endMs: end,
+        text: parts.join(" "),
+        words: parts.map((word, i) => ({
+          word,
+          startMs: Math.round(start + i * slice),
+          endMs: Math.round(start + (i + 1) * slice),
+        })),
+      };
+    });
+}

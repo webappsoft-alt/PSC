@@ -144,7 +144,7 @@ const ChangeUsername = () => {
                 <ErrorComponent
                   errorTitle={isAvailable ? "Available" : "Not available"}
                   isValid={isAvailable}
-                  color={isAvailable ? "#64CD75" : colors.textSecondary}
+                  color={isAvailable ? "#64CD75" : undefined}
                 />
 
                 <ErrorComponent

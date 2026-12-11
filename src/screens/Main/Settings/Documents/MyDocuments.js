@@ -94,7 +94,7 @@ const MyDocuments = () => {
         headerBlurColor={INK}
         headerUnScrollable={() => (
           <View style={styles.header}>
-            <CareerHeader title="My Documents" titleLetterSpacing={-0.1} />
+            <CareerHeader title="My Documents" />
             <View style={styles.chips}>
               {CHIPS.map((c) => (
                 <FilterChip key={c} label={c} active={chip === c} onPress={() => setChip(c)} />
@@ -110,7 +110,7 @@ const MyDocuments = () => {
             <View key={s.kind}>
               {i > 0 && <View style={styles.rule} />}
               <View style={styles.section}>
-                <SectionTitle label={s.title} letterSpacing={-0.5} />
+                <SectionTitle label={s.title} />
                 {!loaded ? (
                   <DocumentRowsSkeleton />
                 ) : items.length ? (

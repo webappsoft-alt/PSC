@@ -1165,23 +1165,11 @@ const MeetingView = ({
   }, []);
 
   const handleCommentTabChange = useCallback(
-    (tabIndex) => {
-      const currentTabIndex =
-        commentsSortBy === "mostLiked"
-          ? 0
-          : commentsSortBy === "mostRecent"
-          ? 1
-          : -1;
-      if (currentTabIndex === tabIndex) {
-        setCommentsSortBy("");
-        fetchLiveComments("");
-        return;
-      }
-      const sortParam = tabIndex === 0 ? "mostLiked" : "mostRecent";
-      setCommentsSortBy(sortParam);
-      fetchLiveComments(sortParam);
+    (sortQuery) => {
+      setCommentsSortBy(sortQuery);
+      fetchLiveComments(sortQuery);
     },
-    [commentsSortBy, fetchLiveComments],
+    [fetchLiveComments],
   );
 
   const handleCommentReply = useCallback((comment) => {
@@ -2815,21 +2803,10 @@ const MeetingView = ({
               initialIndex={1}
               enablePanDownToClose={false}
             >
-              <View style={styles.commentSheetHeader}>
-                <CustomText
-                  fontFamily={fonts.semiBold}
-                  label={`${comments.length || 0} Comment${
-                    comments.length !== 1 ? "s" : ""
-                  }`}
-                  fontSize={20}
-                />
-                <ImageFast
-                  onPress={handleCloseComments}
-                  source={Images.commentCross}
-                  style={styles.commentCloseIcon}
-                />
-              </View>
               <CommentModal
+                count={comments.length}
+                onClose={handleCloseComments}
+                onSortChange={handleCommentTabChange}
                 isBottom
                 comments={comments}
                 loading={commentsLoading}
@@ -2838,13 +2815,7 @@ const MeetingView = ({
                 onLike={handleLiveCommentLike}
                 userData={commentUserData}
                 onTabChange={handleCommentTabChange}
-                currentTab={
-                  commentsSortBy === "mostLiked"
-                    ? 0
-                    : commentsSortBy === "mostRecent"
-                    ? 1
-                    : null
-                }
+                currentSort={commentsSortBy}
               />
             </BottomSheetComponent>
           </View>

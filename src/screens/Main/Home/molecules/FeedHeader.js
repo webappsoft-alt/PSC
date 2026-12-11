@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSocket } from "../../../../components/SocketProvider";
 import { getConversations } from "../../../../services/ChatService";
 import {
@@ -18,8 +18,6 @@ import FlagImage from "../../../../components/FlagImage";
 import Icons from "../../../../components/Icons";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { COLORS } from "../../../../utils/COLORS";
-import { awaitPick } from "../../../../utils/pickerBus";
-import { getFeedLanguage, setFeedLanguage } from "../../../../utils/feedLanguage";
 
 /**
  * Figma `Home-Feed` header (375×170 @ 44pt status bar):
@@ -155,6 +153,7 @@ const FeedHeader = ({
   onLocationPress,
   onAddTopicPress,
   onFilterPress,
+  onLanguagePress,
   // active elections → "🇫🇷 PRÉSIDENTIELLE 2027" chips (Figma Home-Feed)
   elections = [],
   electionId = null,
@@ -202,33 +201,38 @@ const FeedHeader = ({
 
   const locationLabel = feedLocationLabel(location);
 
-  // Feed / Shorts color cross-fade while swiping pages
-  const feedColor = pagerProgress
-    ? pagerProgress.interpolate({
+  // Feed / Shorts cross-fade while swiping pages. Perf (measured): these
+  // four were JS-driven interpolations of pagerProgress — on Fabric every
+  // JS setValue on that value committed the whole tree once per attached
+  // prop (~150 ms per tab tap, and per frame while swiping). They now read
+  // the native pager position; gray48 is white at 48 %, so the colour fade
+  // is a native opacity fade of a white title.
+  const titleSrc = pagerNative || pagerProgress;
+  const feedTitleOpacity = titleSrc
+    ? titleSrc.interpolate({
         inputRange: [1, 2],
-        outputRange: [COLORS.white, COLORS.gray48],
+        outputRange: [1, 0.48],
         extrapolate: "clamp",
       })
     : isShort || isLive
-    ? COLORS.gray48
-    : COLORS.white;
+    ? 0.48
+    : 1;
 
-  const shortsColor = pagerProgress
-    ? pagerProgress.interpolate({
+  const shortsTitleOpacity = titleSrc
+    ? titleSrc.interpolate({
         inputRange: [1, 2, 3],
-        outputRange: [COLORS.gray48, COLORS.white, COLORS.gray48],
+        outputRange: [0.48, 1, 0.48],
         extrapolate: "clamp",
       })
     : isShort
-    ? COLORS.white
-    : COLORS.gray48;
+    ? 1
+    : 0.48;
 
   // Viral Reels/Live title morph (client, Dec 2026: "Shorts is a tab, the
   // text transforms like Viral"): both titles are laid out at Feed's 32pt
   // and scaled — the active one at 1, the other at 18/32 (Figma's 18pt
   // "Shorts") — swapping with the swipe; Shorts follows Feed's right edge.
   const [feedW, setFeedW] = useState(0);
-  const titleSrc = pagerNative || pagerProgress;
   const feedScale = useMemo(
     () =>
       titleSrc
@@ -261,8 +265,8 @@ const FeedHeader = ({
     [titleSrc, feedW, isShort, isLive],
   );
 
-  const homeIconsOpacity = pagerProgress
-    ? pagerProgress.interpolate({
+  const homeIconsOpacity = titleSrc
+    ? titleSrc.interpolate({
         inputRange: [1, 1.2, 2],
         outputRange: [1, 0, 0],
         extrapolate: "clamp",
@@ -271,8 +275,8 @@ const FeedHeader = ({
     ? 0
     : 1;
 
-  const shortsIconsOpacity = pagerProgress
-    ? pagerProgress.interpolate({
+  const shortsIconsOpacity = titleSrc
+    ? titleSrc.interpolate({
         inputRange: [1, 1.8, 2],
         outputRange: [0, 0, 1],
         extrapolate: "clamp",
@@ -420,7 +424,8 @@ const FeedHeader = ({
                   letterSpacing: -1.9,
                   fontFamily: fonts.semiBoldItalic,
                   fontStyle: "italic",
-                  color: feedColor,
+                  color: COLORS.white,
+                  opacity: feedTitleOpacity,
                   includeFontPadding: false,
                   // the italic "d" overhangs the text box (negative tracking
                   // trims its advance) and iOS clips it — give it room
@@ -442,7 +447,8 @@ const FeedHeader = ({
                   letterSpacing: -0.7 / TITLE_SMALL,
                   fontFamily: fonts.semiBoldItalic,
                   fontStyle: "italic",
-                  color: shortsColor,
+                  color: COLORS.white,
+                  opacity: shortsTitleOpacity,
                   marginLeft: 2, // Figma: ~4pt gap after the italic "d"
                   paddingRight: 3,
                   includeFontPadding: false,
@@ -474,22 +480,9 @@ const FeedHeader = ({
             >
               {/* client (Dec 7): the language translated posts are shown
                   in — the app's language list, plus "Original Language" */}
-              <IconCircle
-                name="language"
-                size={20}
-                onPress={() => {
-                  awaitPick("language", (lang) =>
-                    setFeedLanguage(lang?.code && lang.code !== "__original" ? lang.code : null),
-                  );
-                  navigation.navigate("Language", {
-                    pick: true,
-                    allowOriginal: true,
-                    value: getFeedLanguage(),
-                    title: "Translate Posts",
-                    info: "Show posts in this language",
-                  });
-                }}
-              />
+              {/* globe → Feed Language modal (client, Dec 10): the language
+                  posts and video subtitles are shown in */}
+              <IconCircle name="language" size={20} onPress={onLanguagePress} />
               <IconCircle name="tune" size={20} onPress={onFilterPress} />
             </Animated.View>
 
@@ -504,11 +497,16 @@ const FeedHeader = ({
               pointerEvents={isShort || isLive ? "auto" : "none"}
             >
               <TouchableOpacity
-                onPress={() => navigation.navigate("CameraScreen")}
+                // Shorts: the camera records a Short (the "+" menu is not on
+                // this page — Figma Shorts); Live keeps the story camera
+                onPress={() =>
+                  navigation.navigate(isShort ? "CreateShort" : "CameraScreen")
+                }
                 activeOpacity={0.7}
               >
+                {/* Figma Shorts header: filled photo_camera 24 */}
                 <Icons
-                  family="MaterialSymbolsRounded"
+                  family="MaterialSymbolsRoundedFilled"
                   name="photo_camera"
                   size={24}
                   color={COLORS.white}
@@ -674,7 +672,9 @@ const FeedHeader = ({
   );
 };
 
-export default FeedHeader;
+// memo: the header sits in the pager container and re-rendered (~60 ms) on
+// every pager render; its props are stable now (TabStack)
+export default memo(FeedHeader);
 
 const styles = StyleSheet.create({
   container: {

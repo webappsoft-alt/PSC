@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { useDisplayMoney } from "../../../../utils/currencies";
 import { View, Image, TouchableOpacity, StyleSheet } from "react-native";
 import ImageFast from "../../../../components/ImageFast";
 import moment from "moment";
@@ -10,7 +12,8 @@ import { useTheme } from "../../../../contexts/ThemeContext";
 
 const EventCard = ({ item, onPress }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const imageSource = item?.media?.[0]?.url
     ? { uri: item.media[0].url }
     : item?.image;
@@ -24,6 +27,8 @@ const EventCard = ({ item, onPress }) => {
 
   const ticketsDetails = item?.ticketing?.ticketsDetails;
   const price = ticketsDetails?.[0]?.ticketPrice || item?.price || 0;
+  // Settings › Preferred Currency
+  const money = useDisplayMoney();
   const availableTickets =
     (Array.isArray(ticketsDetails)
       ? ticketsDetails.reduce((acc, curr) => acc + (curr?.stock || 0), 0)
@@ -171,7 +176,7 @@ const EventCard = ({ item, onPress }) => {
         {/* Price + Tickets Left */}
         <View style={styles.row}>
           <CustomText
-            label={`$${price}`}
+            label={money(price, ticketsDetails?.[0]?.currency || item?.currency || "USD")}
             fontSize={12}
             color="rgba(29, 144, 83, 1)"
             fontFamily={fonts.medium}

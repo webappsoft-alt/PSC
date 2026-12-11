@@ -3,8 +3,9 @@ import FastImage from "react-native-fast-image";
 import fonts from "../../../../assets/fonts";
 import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
-import { InfoLine } from "./ShowForm";
+
 import { SHOWS, baseline, capGap, capTop } from "./showsLayout";
+import { InfoLine } from "../../../../components/FormField";
 
 /**
  * Figma Shows › "Delete-A-Product" (7580:13200) — "Delete Show": SHOW
@@ -76,7 +77,6 @@ const DeleteShowSheet = ({ show, visible, onDismiss, onConfirm, deleting }) => (
       </TouchableOpacity>
       <InfoLine
         center
-        color={SHOWS.white48}
         style={{ marginTop: 8 }}
         parts={[
           { text: "Deleting this item now will be " },

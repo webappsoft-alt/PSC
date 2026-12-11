@@ -9,8 +9,6 @@ import {
 } from "react-native";
 import FastImage from "react-native-fast-image";
 import { openPicker } from "react-native-image-crop-picker";
-import fonts from "../../../../assets/fonts";
-import CustomText from "../../../../components/CustomText";
 import FloatingSheet from "../../../../components/FloatingSheet";
 import Icons from "../../../../components/Icons";
 import RNFS from "react-native-fs";
@@ -18,15 +16,12 @@ import { uploadAndGetUrl } from "../../../../utils/constants";
 import { ToastMessage } from "../../../../utils/ToastMessage";
 import { SHOW_VISIBILITY } from "../../../../utils/showPicks";
 import {
-  FieldBox,
-  InfoLine,
-  InputField,
-  SelectField,
   SheetButtons,
 } from "./ShowForm";
-import { GlassFill, SHOWS, capTop } from "./showsLayout";
+import { GlassFill, SHOWS } from "./showsLayout";
 
 import { titleCase } from "../../../../utils/career";
+import { FieldLabel, FieldShell, InfoLine, InputField, SelectField } from "../../../../components/FormField";
 /**
  * Figma Shows › "New-Show-Collection" (7580:13796 empty / 7580:13846 filled):
  * floating sheet "New Show" + "Organize your episodes into a Show.";
@@ -149,16 +144,9 @@ const NewShowSheet = ({
       <View style={styles.fields}>
         <View>
           <TouchableOpacity activeOpacity={0.8} onPress={pickLogo}>
-            <FieldBox style={styles.logoField}>
+            <FieldShell style={styles.logoField}>
               <View style={styles.logoLabel}>
-                <CustomText
-                  label="Word logo"
-                  textTransform="uppercase"
-                  fontSize={12}
-                  fontFamily={fonts.medium}
-                  color={SHOWS.white64}
-                  marginTop={capTop(12)}
-                />
+                <FieldLabel label="Word logo" />
               </View>
               <View style={[styles.logoSlot, logoUri && styles.logoSlotFilled]}>
                 <GlassFill fill={SHOWS.white04} borderRadius={6} />
@@ -193,7 +181,7 @@ const NewShowSheet = ({
                   />
                 ) : null}
               </View>
-            </FieldBox>
+            </FieldShell>
           </TouchableOpacity>
           <InfoLine label="Align your word logo on the left. 18:1 ratio only." />
         </View>
@@ -204,14 +192,12 @@ const NewShowSheet = ({
           // client: names always capitalise the first letter of each word
           onChangeText={(showName) => onChange({ showName: titleCase(showName) })}
           placeholder="American Glory"
-          valueSize={16}
           maxLength={80}
         />
 
         <SelectField
           label="Visible to"
           value={visibility.title}
-          valueSize={16}
           onPress={onVisibleToPress}
         />
 
@@ -223,7 +209,6 @@ const NewShowSheet = ({
               onChange({ synopsis: synopsis.slice(0, SHOW_SYNOPSIS_MAX) })
             }
             placeholder="Playing music across America"
-            valueSize={16}
             height={120}
             multiline
             maxLength={SHOW_SYNOPSIS_MAX}

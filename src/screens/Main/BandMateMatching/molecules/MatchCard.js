@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import {
+import { memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   Animated,
+  Easing,
   Dimensions,
   PanResponder,
   Pressable,
@@ -50,12 +51,16 @@ import {
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
-const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
+// `isActive` (false while the Matching page is built in the background or
+// another tab is shown): the photo slideshow and its progress animation only
+// run on screen — they used to run for the whole session once the page was
+// preloaded, a JS-driven 3s timing every 3s behind every other tab.
+const MatchCard = ({ data, onExtrasNeeded, onMatch, isActive = true }) => {
   const insets = useSafeAreaInsets();
   const navClearance = getNavBarClearance(insets.bottom);
   const dispatch = useDispatch();
   const navigation = useNavigation();
-  const { userData } = useSelector((state) => state.users);
+  const userData = useSelector((state) => state.users.userData);
   // The PanResponder (created once) calls into these handlers, so they read
   // the latest user (super like / boost counts) through a ref, not a stale
   // first-render copy
@@ -141,29 +146,38 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
     },
   ];
 
-  // Auto-advance slider every 3 seconds
+  // Auto-advance slider every 3 seconds (only while the page is shown)
   useEffect(() => {
+    if (!isActive) return undefined;
     const interval = setInterval(() => {
       goToNextImage();
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [currentImageIndex]);
+  }, [currentImageIndex, isActive]);
 
-  // Start slider animation when image changes
+  // Start slider animation when image changes / the page comes on screen
   useEffect(() => {
+    if (!isActive) {
+      sliderAnimation.stopAnimation();
+      return undefined;
+    }
     startSliderAnimation();
-  }, [currentImageIndex]);
+  }, [currentImageIndex, isActive]);
 
   const startSliderAnimation = () => {
     // Reset animation
     sliderAnimation.setValue(0);
 
     // Start the fill animation
+    // native driver (scaleX): a JS-driven width only reached the screen when
+    // the card re-rendered — since the card is memo'd the bar sat empty for
+    // 3 s and then jumped to full in one frame
     Animated.timing(sliderAnimation, {
       toValue: 1,
       duration: 3000, // 3 seconds
-      useNativeDriver: false,
+      easing: Easing.linear,
+      useNativeDriver: true,
     }).start();
   };
 
@@ -1044,10 +1058,9 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
                     style={[
                       styles.barFill,
                       {
-                        width: sliderAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: ["0%", "100%"],
-                        }),
+                        right: 0,
+                        transformOrigin: "left",
+                        transform: [{ scaleX: sliderAnimation }],
                       },
                     ]}
                   />
@@ -1269,7 +1282,9 @@ const MatchCard = ({ data, onExtrasNeeded, onMatch }) => {
   );
 };
 
-export default MatchCard;
+// memo: the card stack re-rendered on every tab switch (its page flips
+// isActive); all its props are stable except that flag
+export default memo(MatchCard);
 
 const COUNTRY_CODES = COUNTRIES.reduce((map, item) => {
   if (item?.name && item?.code) map[item.name.toLowerCase()] = item.code;

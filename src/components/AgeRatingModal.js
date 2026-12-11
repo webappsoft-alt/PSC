@@ -6,6 +6,7 @@ import { COLORS } from "../utils/COLORS";
 import CustomModal from "./CustomModal";
 import CustomText from "./CustomText";
 import GlassBackButton from "./GlassBackButton";
+import { HeaderRow } from "./Header";
 
 const AgeRatingModal = ({
   isVisible,
@@ -64,23 +65,11 @@ const AgeRatingModal = ({
           <View
             style={[
               styles.row,
-              { paddingTop: insests.top, paddingHorizontal: 12 },
+              { paddingTop: insests.top + 8, paddingBottom: 8, paddingHorizontal: 12 },
             ]}
           >
-            <GlassBackButton
-              onPress={onDisable}
-              fill="#FFFFFF14"
-              iconSize={26}
-              style={styles.backIcon}
-            />
-
-            <CustomText
-              label={title}
-              color={COLORS.white}
-              fontFamily={fonts.semiBold}
-              textTransform="capitalize"
-              fontSize={20}
-            />
+            {/* the shared header row (components/Header) */}
+            <HeaderRow title={title} onBack={onDisable} />
           </View>
 
           <ScrollView

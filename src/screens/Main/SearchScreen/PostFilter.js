@@ -1,6 +1,6 @@
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import moment from "moment/moment";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { Dimensions, FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { SocialFeedSvg } from "../../../assets/svgs";
 import fonts from "../../../assets/fonts";
@@ -23,7 +23,8 @@ const SCREEN_HEIGHT = Dimensions.get("window").height;
 
 const PostFilter = ({ route }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const isFocus = useIsFocused();
   const navigation = useNavigation();
   const scrollRef = useRef(null);
@@ -36,6 +37,8 @@ const PostFilter = ({ route }) => {
   const [viewablePostId, setViewablePostId] = useState(null);
 
   useEffect(() => {
+    // reload only while the screen is in front (this also ran on blur)
+    if (!isFocus) return;
     fetchPosts(true);
   }, [hashtag, isFocus]);
 
@@ -163,19 +166,7 @@ const PostFilter = ({ route }) => {
           savedCount={stats.saved || 0}
           profileColor={profileColor}
           onCommentPress={() =>
-            navigation.navigate("CommentScreen", {
-              item: post,
-              postData: {
-                displayName,
-                username,
-                description,
-                likesCount: stats.upvotes || 0,
-                commentsCount: stats.comments || 0,
-                repostsCount: stats.reposts || 0,
-                timeAgo,
-                images,
-              },
-            })
+            navigation.navigate("DetailPage", { item: post, focusComments: true })
           }
           onDeletePress={() => handleDeletePost(post?._id)}
           onEditPress={() => handleEditPost(post)}

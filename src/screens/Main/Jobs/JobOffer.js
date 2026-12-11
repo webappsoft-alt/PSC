@@ -13,7 +13,7 @@ import ScreenWrapper from "../../../components/ScreenWrapper";
 import SwipeTabPages from "../../../components/SwipeTabPages";
 import { del, get, patch, put } from "../../../services/ApiRequest";
 import { ToastMessage } from "../../../utils/ToastMessage";
-import { CareerHeader, FieldBox, INK, MSF, SHEET_BG, WHITE_16, WHITE_4, WHITE_48, WHITE_64, X } from "../Career/molecules/CareerUI";
+import { CareerHeader, INK, MSF, SHEET_BG, WHITE_16, WHITE_4, WHITE_48, WHITE_64, X } from "../Career/molecules/CareerUI";
 import { FilterChip } from "./JobMarketplace";
 import { JobInfoSections } from "./JobDetail";
 import {
@@ -26,6 +26,7 @@ import {
   candidateChip,
 } from "./molecules/OfferUI";
 import { OfferSkeleton } from "./molecules/JobSkeletons";
+import { SelectField } from "../../../components/FormField";
 
 const BLUE = "#007BFF";
 const TABS = ["Overview", "Details"];
@@ -173,7 +174,6 @@ const JobOffer = ({ route }) => {
           <View style={styles.header}>
             <CareerHeader
               title={job?.title || ""}
-              titleLetterSpacing={-0.8}
               right={
                 job ? (
                   <GlassBackButton icon="more_vert" iconSize={20} color={WHITE_64} accessibilityLabel="More options" onPress={() => setSheet(true)} />
@@ -196,22 +196,20 @@ const JobOffer = ({ route }) => {
             <SwipeTabPages progress={tabProgress} index={TABS.indexOf(tab)} onChange={(i) => setTab(TABS[i])}>
               <View style={styles.tabPage}>
                 <View style={styles.overviewTop}>
-                  <FieldBox
+                  <SelectField
                     label="Pause this offer"
                     value={pauseLabel}
                     trailing="switch"
                     switchValue={job.status === "paused"}
                     switchDisabled={job.status === "expired"}
                     onSwitch={(v) => setPaused(v)}
-                    valueLetterSpacing={0}
                   />
-                  <FieldBox
+                  <SelectField
                     label="Strictly filter candidates"
                     value={job.strictFilter === false ? "No" : "Yes"}
                     trailing="switch"
                     switchValue={job.strictFilter !== false}
                     onSwitch={(v) => setStrict(v)}
-                    valueLetterSpacing={0}
                   />
                   <View style={styles.filters}>
                     {CANDIDATE_FILTERS.map((f) => (

@@ -1,7 +1,7 @@
 import PscSpinner from "../../../components/PscSpinner";
 import { useIsFocused } from "@react-navigation/native";
 import moment from "moment";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -22,6 +22,9 @@ import { useSocket } from "../../../components/SocketProvider";
 import { useDispatch } from "react-redux";
 import { setNotificationDot } from "../../../store/reducer/NotiSlice";
 import NotificationSkeleton from "./molecules/NotificationSkeleton";
+
+// one page of notifications (the next page loads at the end of the list)
+const PAGE_SIZE = 40;
 
 const Notification = ({ navigation }) => {
   const socket = useSocket();
@@ -45,19 +48,37 @@ const Notification = ({ navigation }) => {
       }
 
       const currentPage = isRefresh ? 1 : page + 1;
-      const response = await get(`notification?page=${currentPage}&limit=300`);
-      console.log(`res page ${currentPage}--`, response.data?.data);
+      // Perf: this asked for 300 notifications on every visit and logged
+      // the whole payload (a multi-second dev stall); pages of PAGE_SIZE,
+      // the next one loaded at the end of the list
+      const response = await get(`notification?page=${currentPage}&limit=${PAGE_SIZE}`);
 
       if (response?.data?.success) {
         const newData = response.data.data || [];
         if (isRefresh) {
-          setNotifications(newData);
+          // an unchanged first page keeps the list objects on screen
+          setNotifications((prev) => {
+            if (
+              Array.isArray(prev) &&
+              prev.length === newData.length &&
+              prev.every(
+                (n, i) =>
+                  n?._id === newData[i]?._id &&
+                  n?.isRead === newData[i]?.isRead &&
+                  n?.read === newData[i]?.read &&
+                  n?.updatedAt === newData[i]?.updatedAt,
+              )
+            ) {
+              return prev;
+            }
+            return newData;
+          });
           setPage(1);
-          setHasNextPage(newData.length === 20);
+          setHasNextPage(newData.length === PAGE_SIZE);
         } else {
           setNotifications((prev) => [...prev, ...newData]);
           setPage(currentPage);
-          setHasNextPage(newData.length === 20);
+          setHasNextPage(newData.length === PAGE_SIZE);
         }
         dispatch(setNotificationDot(false));
 
@@ -76,7 +97,6 @@ const Notification = ({ navigation }) => {
 
   const handleNotificationPress = (item) => {
     const type = item?.type;
-    console.log("type----->", type);
 
     if (type === "message") {
       navigation.navigate("InboxScreen", {
@@ -111,9 +131,13 @@ const Notification = ({ navigation }) => {
     }
   };
 
+  // skeleton only the first time; a return to the screen keeps the list
+  // and refreshes it quietly
+  const loadedOnceRef = useRef(false);
   useEffect(() => {
     if (isFocus) {
-      fetchNotifications();
+      fetchNotifications(!loadedOnceRef.current, true);
+      loadedOnceRef.current = true;
     }
   }, [isFocus]);
 
@@ -136,15 +160,22 @@ const Notification = ({ navigation }) => {
     return { today, yesterday, more };
   }, [notifications]);
 
-  const checkNotificationSocket = () => {
-    socket?.socket?.on("notification", (data) => {
-      fetchNotifications(false, true);
-    });
-  };
-
+  // one "notification" handler per socket, removed when the screen leaves
+  // (it used to be added on every socket change and never removed — each
+  // reconnect / revisit added another fetch per incoming notification)
+  const fetchNotificationsRef = useRef(fetchNotifications);
+  fetchNotificationsRef.current = fetchNotifications;
+  const liveSocket = socket?.socket;
   useEffect(() => {
-    checkNotificationSocket();
-  }, [socket]);
+    if (!liveSocket) return undefined;
+    const onNotification = () => {
+      fetchNotificationsRef.current?.(false, true);
+    };
+    liveSocket.on("notification", onNotification);
+    return () => {
+      liveSocket.off("notification", onNotification);
+    };
+  }, [liveSocket]);
 
   return (
     <ScreenWrapper

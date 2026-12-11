@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { createThumbnail } from "react-native-create-thumbnail";
+import { getVideoThumbnail } from "../../../../utils/mediaCache";
 import Video from "react-native-video";
 import ImageFast from "../../../../components/ImageFast";
 import fonts from "../../../../assets/fonts";
@@ -15,6 +15,7 @@ import CustomText from "../../../../components/CustomText";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { get } from "../../../../services/ApiRequest";
 import { COLORS } from "../../../../utils/COLORS";
+import { SeeMore } from "../../../../components/SectionTitle";
 
 const ReelCard = ({ onSetPage, isScreenActive = true }) => {
   const navigation = useNavigation();
@@ -32,9 +33,9 @@ const ReelCard = ({ onSetPage, isScreenActive = true }) => {
       const uri = r?.video || r?.uri;
       const key = r?._id || uri;
       if (!uri || r?.thumbnail || thumbs[key]) return;
-      createThumbnail({ url: uri, timeStamp: 1000 })
-        .then((res) => {
-          if (!cancelled) setThumbs((p) => ({ ...p, [key]: res.path }));
+      getVideoThumbnail(uri, 1000)
+        .then((path) => {
+          if (!cancelled && path) setThumbs((p) => ({ ...p, [key]: path }));
         })
         .catch(() => {});
     });
@@ -95,32 +96,12 @@ const ReelCard = ({ onSetPage, isScreenActive = true }) => {
             fontSize={18}
           />
 
-          <TouchableOpacity
+          <SeeMore
             onPress={() => {
               navigation.setParams({ selectedReel: null });
               onSetPage?.(2);
             }}
-            style={styles.row}
-          >
-            {/* Figma: "See more" SemiBold 12 white 48% · 16 circle white 4%
-                with a gold chevron (same as Trending Individuals) */}
-            <CustomText
-              label={"SEE MORE"}
-              fontFamily={fonts.semiBold}
-              fontSize={12}
-              color={COLORS.gray48}
-            />
-            <View
-              style={[styles.seeMoreIcon, { backgroundColor: colors.surface }]}
-            >
-              <Icons
-                family="MaterialSymbolsRounded"
-                name="chevron_right"
-                size={12}
-                color={COLORS.gray48}
-              />
-            </View>
-          </TouchableOpacity>
+          />
         </View>
 
         {/* Reels */}
@@ -180,14 +161,6 @@ const ReelCard = ({ onSetPage, isScreenActive = true }) => {
 export default React.memo(ReelCard);
 
 const styles = StyleSheet.create({
-  seeMoreIcon: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    marginLeft: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   reelContainer: {
     height: 220,
     width: 140,

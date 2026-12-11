@@ -6,7 +6,7 @@ import ScreenWrapper from "../../../components/ScreenWrapper";
 import Header from "../../../components/Header";
 import CustomText from "../../../components/CustomText";
 import Divider from "../../../components/Divider";
-import CustomToggle from "../../../components/CustomToggle";
+import CustomSwitch from "../../../components/CustomSwitch";
 
 import fonts from "../../../assets/fonts";
 import { COLORS } from "../../../utils/COLORS";
@@ -98,9 +98,9 @@ const TwoFactorAuth = () => {
               marginTop={4}
             />
           </View>
-          <CustomToggle
-            activeColor={COLORS.buttonColor}
-            inactiveColor={colors.iconMuted}
+          <CustomSwitch
+            bgColor={COLORS.buttonColor}
+            inbgColor={colors.iconMuted}
             value={emailPinEnabled}
             setValue={toggleEmailPin}
           />

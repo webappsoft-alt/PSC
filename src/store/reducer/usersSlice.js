@@ -33,7 +33,20 @@ export const usersSlice = createSlice({
 
   reducers: {
     setUserData(state, action) {
-      state.userData = action.payload;
+      // Perf: getProfile() runs on every feed return / minute refresh and
+      // most of the time brings back the same profile. Replacing the object
+      // anyway re-rendered every subscriber (every post card, the tab bar,
+      // the sheets…). Keep the current object when nothing changed.
+      const next = action.payload;
+      const prev = state.userData;
+      if (prev && next && typeof next === "object") {
+        try {
+          if (JSON.stringify(prev) === JSON.stringify(next)) return;
+        } catch (e) {
+          /* not comparable — replace */
+        }
+      }
+      state.userData = next;
     },
     setLocation(state, action) {
       const payload = { ...action.payload };

@@ -1,6 +1,6 @@
 import PscSpinner from "./PscSpinner";
 import { useNavigation } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -49,10 +49,13 @@ const API_KEY = "AIzaSyB3Tj9fWzywtOncQ7vNjcErxRM5E--WlDA";
 const SkeletonLoader = ({ type = "default", style }) => {
   const animatedValue = useRef(new Animated.Value(0)).current;
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   useEffect(() => {
-    Animated.loop(
+    // the loop is stopped on unmount: a started-and-forgotten loop keeps
+    // running (JS timers + native animated nodes) after the view is gone
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
@@ -65,7 +68,9 @@ const SkeletonLoader = ({ type = "default", style }) => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [animatedValue]);
 
   const opacity = animatedValue.interpolate({
@@ -170,7 +175,8 @@ const CustomModalGooglePlaces = ({
     !code ||
     String(code).toUpperCase() === String(restrictCountry).toUpperCase();
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -619,8 +625,14 @@ const CustomModalGooglePlaces = ({
 
       const distance = 0;
 
+      // privacy (client, Dec 10): the device's own position is shown as
+      // "City, Country" only — never the street address it geocodes to
+      const cityCountry = [locationData?.city, locationData?.country]
+        .filter(Boolean)
+        .join(", ");
       const fullLocationData = {
         ...locationData,
+        address: cityCountry || locationData?.address,
         distance: distance,
       };
 
@@ -975,9 +987,8 @@ const CustomModalGooglePlaces = ({
               onChangeText={handleInputChange}
               placeholder="Search location..."
               autoFocus
-              isCross
-              CrossPress={() => handleInputChange("")}
-              CrossPressBack={closeModal}
+              onClear={() => handleInputChange("")}
+              onClose={closeModal}
             />
           </View>
         </View>

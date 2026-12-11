@@ -44,6 +44,7 @@ import { ToastMessage } from "../../../utils/ToastMessage";
 import { blockedMessage } from "../../../utils/moderation";
 import { isProAccount } from "../../../utils/political";
 import { useTheme } from "../../../contexts/ThemeContext";
+import { SelectField } from "../../../components/FormField";
 
 // Categories were shipped misspelled ("Accociation", "Infulancer"): map a
 // stored value onto the corrected label so the picker still matches.
@@ -505,41 +506,14 @@ const AccountInfoForm = ({
       case "membershipRow":
         return (
           <>
-            <TouchableOpacity
-              style={styles.membershipRow}
-              activeOpacity={0.6}
-              onPress={() => navigation.navigate("Monetization")}
-            >
-              {/* Figma 2264:777: same field as USER TYPE / CATEGORY
-                  (label Medium 12 @64 % → 10 → value Medium 16), with a
-                  chevron_right 24 @64 % — client (Dec 3): the three looked
-                  like three different components */}
-              <View style={{ flex: 1, gap: 10 }}>
-                <CustomText
-                  label={item.label}
-                  fontSize={12}
-                  fontFamily={fonts.medium}
-                  color={colors.textSecondary}
-                  textTransform="uppercase"
-                  marginTop={(8 - 12 * 1.4) / 2}
-                  marginBottom={(8 - 12 * 1.4) / 2}
-                />
-                <CustomText
-                  label={item.value}
-                  fontSize={16}
-                  fontFamily={fonts.medium}
-                  color={colors.text}
-                  marginTop={(11 - 16 * 1.4) / 2}
-                  marginBottom={(11 - 16 * 1.4) / 2}
-                />
-              </View>
-              <Icons
-                family="MaterialSymbolsRounded"
-                name="chevron_right"
-                size={24}
-                color={colors.iconMuted}
+            {/* the one shared field (components/FormField) */}
+            <View style={{ marginBottom: 6 }}>
+              <SelectField
+                label={item.label}
+                value={item.value}
+                onPress={() => navigation.navigate("Monetization")}
               />
-            </TouchableOpacity>
+            </View>
             <ErrorComponent
               marginBottom={12}
               errorTitle={
@@ -1255,16 +1229,6 @@ const styles = StyleSheet.create({
     padding: 4,
     borderRadius: 99,
     paddingHorizontal: 8,
-  },
-  membershipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: COLORS.inputBg,
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 6,
-    minHeight: 56,
   },
   datePickerContainer: {
     flexDirection: "row",

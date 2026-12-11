@@ -200,14 +200,9 @@ const Friends = () => {
             {/* Search Input */}
             <View style={styles.searchWrapper}>
               <SearchInput
-                height={46}
                 placeholder="Eg. Viktor, Ana..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                isChange
-                CrossPress={() => {
-                  setSearchQuery(""), navigation.goBack();
-                }}
               />
             </View>
 

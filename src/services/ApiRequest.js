@@ -14,10 +14,23 @@ let instance = axios.create({
   },
 });
 
+// Perf: every request awaited a fresh NetInfo.fetch() (a native round trip,
+// tens of ms on iOS) before it could start — dozens of times per feed load.
+// The connection state is kept from NetInfo's own listener instead; only
+// when nothing is known yet (very first request) is it fetched.
+let connectionState = null; // null = unknown
+NetInfo.addEventListener((state) => {
+  connectionState = state?.isConnected !== false;
+});
 const checkInternetConnection = async () => {
   try {
-    const state = await NetInfo.fetch();
-    if (!state.isConnected) {
+    let isConnected = connectionState;
+    if (isConnected === null) {
+      const state = await NetInfo.fetch();
+      isConnected = state?.isConnected !== false;
+      connectionState = isConnected;
+    }
+    if (!isConnected) {
       ToastMessage("No Internet Connection", "error");
       throw new Error("No Internet Connection");
     }
@@ -82,9 +95,11 @@ instance.interceptors.request.use(
   async (config) => {
     try {
       await checkInternetConnection();
-      const token = await AsyncStorage.getItem("token");
-
-      const socketId = await AsyncStorage.getItem("socketId");
+      // both reads in parallel (they were sequential)
+      const [token, socketId] = await Promise.all([
+        AsyncStorage.getItem("token"),
+        AsyncStorage.getItem("socketId"),
+      ]);
       if (token) {
         config.headers["Authorization"] = `Bearer ${token}`;
         config.headers["socket-id"] = socketId;

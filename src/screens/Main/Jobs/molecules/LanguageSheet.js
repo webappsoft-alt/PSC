@@ -7,21 +7,19 @@ import FloatingSheet from "../../../../components/FloatingSheet";
 import Icons from "../../../../components/Icons";
 import { LANGUAGE_PROFICIENCIES, languageLabel, languageOf } from "../../../../utils/languages";
 import { awaitPick } from "../../../../utils/pickerBus";
-import { FieldBox, MSF, WHITE_64 } from "../../Career/molecules/CareerUI";
+import { MSF, WHITE_64 } from "../../Career/molecules/CareerUI";
 import { OptionList, SheetFooter } from "./JobOptionSheet";
+import { SelectField } from "../../../../components/FormField";
 
 /** Figma LANGUAGE field value: 12 round flag · 4 · "French (FR)" */
 export const LanguageValue = ({ code, placeholder = "Select a language", onPress }) => {
   const lang = languageOf(code);
   return (
-    <FieldBox
-      chevronColor={WHITE_64}
+    <SelectField
       label="Language"
       value={languageLabel(lang)}
       placeholder={placeholder}
       leading={lang ? <FlagImage code={lang.flag} size={12} /> : null}
-      valueRowGap={4}
-      valueLetterSpacing={0}
       onPress={onPress}
     />
   );
@@ -88,11 +86,9 @@ const LanguageSheet = ({ visible, onDismiss, value, onConfirm, onRemove, levels 
         <>
           <View style={styles.fields}>
             <LanguageValue code={draft.code} onPress={pickLanguage} />
-            <FieldBox
-              chevronColor={WHITE_64}
+            <SelectField
               label="Language Proficiency"
               value={draft.proficiency}
-              valueLetterSpacing={0}
               onPress={() => setStep("levels")}
             />
             {/* editing a saved language: same red bar as the job form's language removal */}

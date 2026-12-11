@@ -1,6 +1,6 @@
 import GlassBackButton from "../../../../components/GlassBackButton";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import CustomText from "../../../../components/CustomText";
 import fonts from "../../../../assets/fonts";
 import { COLORS } from "../../../../utils/COLORS";
@@ -35,7 +35,8 @@ const FilterCategoryModal = ({
   initialDate,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  // styles built once per theme (StyleSheet.create ran on every render)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [selectedSort, setSelectedSort] = useState(
     initialSort || SORT_OPTIONS[0].value,
   );
